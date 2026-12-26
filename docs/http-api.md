@@ -33,7 +33,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BOX = "http://192.168.1.50"
+BOX = "http://YOUR_BOX_ADDRESS"
 TOKEN_FILE = pathlib.Path.home() / ".freetvbox-token"
 
 def main():

@@ -122,7 +122,7 @@ The installer tells you what went wrong and how to fix it. These are the usual o
 
 Check the address on the TV first, because it changes each time the box restarts. Service Mode can also take a minute to start.
 
-- Plug the box into your router, not into your computer.
+- Plug the box into your router, not into your computer. If it's plugged into a network switch or a mesh Wi-Fi unit, try the main router.
 - Put the computer on your main Wi-Fi. Guest networks often keep devices apart.
 - Turn off any VPN.
 - If you use a program that asks before others go online, such as Little Snitch, allow the Freetvbox installer in it.

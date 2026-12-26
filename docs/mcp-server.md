@@ -26,7 +26,7 @@ MCP (Model Context Protocol) is the standard that AI apps use to connect to othe
 > [!IMPORTANT]<br>
 > You'll only see the key once. If you lose it, remove it and make a new one.
 
-In the examples below, `192.168.1.50` and `YOUR_KEY` stand for your own address and key.
+In the examples below, `YOUR_BOX_ADDRESS` and `YOUR_KEY` stand for your own address and key.
 
 ### Claude Desktop
 
@@ -44,7 +44,7 @@ Claude Desktop reaches the box through a small helper program, which needs Node.
          "args": [
            "-y",
            "mcp-remote@0.19.0",
-           "http://192.168.1.50/mcp",
+           "http://YOUR_BOX_ADDRESS/mcp",
            "--header",
            "Authorization:${AUTH_HEADER}",
            "--allow-http",
@@ -70,7 +70,7 @@ Leave `${AUTH_HEADER}` as it is. If the file already has `mcpServers`, add only 
 Run this in a terminal:
 
 ```sh
-claude mcp add --scope user --transport http freetvbox http://192.168.1.50/mcp --header "Authorization: Bearer YOUR_KEY"
+claude mcp add --scope user --transport http freetvbox http://YOUR_BOX_ADDRESS/mcp --header "Authorization: Bearer YOUR_KEY"
 ```
 
 Then start Claude Code and type `/mcp`. It should list `freetvbox` as connected.
@@ -82,7 +82,7 @@ Most apps that support MCP ask for these:
 | Value        | What to type                      |
 | ------------ | --------------------------------- |
 | Type         | HTTP, also called Streamable HTTP |
-| Address      | `http://192.168.1.50/mcp`         |
+| Address      | `http://YOUR_BOX_ADDRESS/mcp`     |
 | Header name  | `Authorization`                   |
 | Header value | `Bearer YOUR_KEY`                 |
 

@@ -25,6 +25,8 @@ Once Freetvbox is on the box, you can use Wi-Fi and put the cable away. If Fetch
 
 The cable goes from the port labelled INTERNET on the back of the box to any free LAN port on your router. [Connect the box](/install#_1-connect-the-box) has the steps.
 
+A network switch or a mesh Wi-Fi unit with an Ethernet port should work too, as long as it's on the same home network as your computer. That's currently untested, so if the installer can't find the box, plug it into the main router for the install.
+
 If you don't have a cable, look in the box your modem or router came in. Otherwise, any standard Ethernet cable will do, such as Cat 5e or Cat 6. Officeworks, JB Hi-Fi and Bunnings sell them. Measure the distance first, because the box has to be near your TV and aerial while the cable reaches the router.
 
 ## Does it need the internet?
