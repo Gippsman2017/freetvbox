@@ -137,7 +137,7 @@ export const PROBLEMS = {
   'more-drives': ['More than one drive is connected to the box.',
     `Take every USB drive out of the box. ${RESTART}`],
   'unknown-port': ['The hard drive is on a connection the installer doesn\'t recognise.',
-    'Open an issue on GitHub and add this text: '],
+    'Start a discussion on GitHub and add this text: '],
   'not-service-mode': ['The box isn\'t in Service Mode, so its hard drive can\'t be set up.',
     'Put the box in Service Mode, then run install again.'],
   'too-small': ['The hard drive is too small.', 'The installer sets up drives from 100 GB to 2 TB.'],

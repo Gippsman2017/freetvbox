@@ -394,7 +394,7 @@ const finish = async ({shell, ui, state, loadState, chosen, onStart, onLevel, as
   }
   if (code !== 0) {
     throw withAdvice(new Error(`The uninstall stopped: ${stopReasonIn(output)}`),
-      'Run this command again. If it stops again, open an issue and add what the TV shows.')
+      'Run this command again. If it stops again, start a discussion on GitHub and say what the TV shows.')
   }
   return {finished: true, level: state.level, mac: state.mac,
     filesStay: output.split('\n').some((line) => line.trim() === HANDED_OVER)}

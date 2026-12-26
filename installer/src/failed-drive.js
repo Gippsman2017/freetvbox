@@ -98,11 +98,11 @@ export const originalOf = ({copies, onBox, onComputer}) => {
     copies.every((copy) => stripOurTokens(copy.MEMCONFIG || '') === original)
   if (!matches) {
     throw withAdvice(new Error('The boot settings on the box do not match the saved original.'),
-      `${NOTHING_CHANGED} Open an issue on GitHub and say what the TV shows.`)
+      `${NOTHING_CHANGED} Start a discussion on GitHub and say what the TV shows.`)
   }
   if (!sameApartFromStartUp(copies)) {
     throw withAdvice(new Error('The two copies of the box boot settings disagree.'),
-      `${NOTHING_CHANGED} Open an issue on GitHub and say what the TV shows.`)
+      `${NOTHING_CHANGED} Start a discussion on GitHub and say what the TV shows.`)
   }
   return original
 }
