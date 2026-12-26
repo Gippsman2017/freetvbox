@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>Free-to-air TV on your old Fetch box,<br/>rebuilt to be quick, simple and free.</strong><br/>
+  <strong>Free-to-air TV on your old Fetch box, rebuilt to be quick, simple and free.</strong><br/>
   Freetvbox replaces the software on a Fetch Mighty set-top box. Watch live TV, browse the guide, set up recordings and skip the ad breaks. There's a companion web app with mobile remote, built-in games, parental controls and so much more. No Fetch&nbsp;account required.
 </p>
 
@@ -256,7 +256,7 @@ If the web app won't open, check that your phone is on the home network, then ch
 
 For anything else, Settings › System › Status shows problems with the signal, disk and network, and [Troubleshooting](https://furey.github.io/freetvbox/troubleshooting) has the fixes.
 
-To report a bug, open an [issue](https://github.com/furey/freetvbox/issues) and add the report from `freetvbox doctor <box-address>`. There are no passwords in it.
+You can also ask in [Discussions](https://github.com/furey/freetvbox/discussions). For a bug, add the report from `freetvbox doctor <box-address>`. There are no passwords in it.
 
 ## Disclaimer
 
@@ -273,6 +273,10 @@ Freetvbox:
 Fetch and Telstra are trade marks of their owners.
 
 ## Support
+
+If you hit a problem, have an idea or want to compare notes, start a thread in [Discussions](https://github.com/furey/freetvbox/discussions). This is a one-person project, so issues and pull requests are turned off: we talk it through there, and I make the fix if it needs one. You're welcome to fork Freetvbox and change your own copy.
+
+To report a security problem in private, see [SECURITY.md](SECURITY.md).
 
 To support the author's work on this project:
 

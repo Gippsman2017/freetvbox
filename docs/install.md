@@ -167,7 +167,7 @@ The installer shows what went wrong and how to fix it. Do that, then click **Try
 
 If the box doesn't come back after its first restart, switch it off at the wall and on again. The TV may then show the Service Mode screen with a new IP address, so click **Find the box again** and type that one. If there's no TV signal, check that the aerial cable is in the RF IN socket on the back of the box.
 
-If it still won't finish, click **Copy the details for a bug report** and paste them into an issue on [GitHub](https://github.com/furey/freetvbox/issues). There are no passwords in there.
+If it still won't finish, click **Copy the details for a bug report** and paste them into a thread in [Discussions](https://github.com/furey/freetvbox/discussions) on GitHub. There are no passwords in there.
 
 ## Fetch recordings
 

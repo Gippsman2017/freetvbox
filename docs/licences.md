@@ -59,7 +59,7 @@ To read the folder, turn on [SSH access](/developer-mode) and sign in over SSH. 
 
 Each release of Freetvbox publishes its complete corresponding source with the release on GitHub, at `https://github.com/furey/freetvbox/releases/tag/v<version>`. The source bundle holds the Freetvbox source, the emulator cores at their pinned versions, FFmpeg, LVGL, apk-tools and ca-certificates. It also holds the libraries in `freetvbox-media`: exFAT for FUSE, libfuse, Mbed TLS, zlib and musl. The voice kit release holds the glibc and GCC sources.
 
-For three years from a release, the same source is also available on request. Open an issue at [github.com/furey/freetvbox/issues](https://github.com/furey/freetvbox/issues). `SOURCE-OFFER.txt` in the licences folder holds this offer for the installed version.
+For three years from a release, the same source is also available on request. Ask in [Discussions](https://github.com/furey/freetvbox/discussions). `SOURCE-OFFER.txt` in the licences folder holds this offer for the installed version.
 
 ## Credits
 

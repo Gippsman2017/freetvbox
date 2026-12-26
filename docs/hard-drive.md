@@ -86,7 +86,7 @@ It can take 15 minutes. If it stops or the power goes out, do what the message s
 The TV may show an error about the hard drive once the box is back on Fetch. That's fine: [change the drive](#_2-change-the-drive) next.
 
 > [!WARNING]<br>
-> If you no longer have that computer, or a copy of its `~/.config/freetvbox` folder, I don't know of a way to get the box back on Fetch. [Ask me](https://github.com/furey/freetvbox/issues) before you buy a drive.
+> If you no longer have that computer, or a copy of its `~/.config/freetvbox` folder, I don't know of a way to get the box back on Fetch. [Ask me](https://github.com/furey/freetvbox/discussions) before you buy a drive.
 
 ### 2. Change the drive
 
@@ -150,7 +150,7 @@ If the TV shows "Critical Hardware Fault" or "HDD failed to mount" instead, rese
 
 When the drive is ready, the installer goes straight on to the [normal install](/install#steps). Click **Choose file** and pick your backup, or choose **Your last install** if the installer lists it. You'll have to [pair your phones and set your PIN](/backup#after-a-restore) again.
 
-If it says the box has no hard drive, unplug the box and check that the drive is pushed all the way onto the connector. If you're stuck, or if it all works, [tell me how it went](https://github.com/furey/freetvbox/issues).
+If it says the box has no hard drive, unplug the box and check that the drive is pushed all the way onto the connector. If you're stuck, or if it all works, [tell me how it went](https://github.com/furey/freetvbox/discussions).
 
 ## What you can't get back
 

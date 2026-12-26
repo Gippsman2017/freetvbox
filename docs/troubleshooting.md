@@ -132,7 +132,7 @@ If the installer says there's still a spare address on your computer, restart th
 
 ## Bug reports
 
-If you're stuck, [open an issue on GitHub](https://github.com/furey/freetvbox/issues) and say what you did and what the TV showed. On a computer at home, run this and paste in the report it prints:
+If you're still stuck, or you think it's a bug, start a thread in [Discussions](https://github.com/furey/freetvbox/discussions) on GitHub. Say what you did and what the TV showed. On a computer at home, run this and paste in the report it prints:
 
 ```sh
 freetvbox doctor <box-address>

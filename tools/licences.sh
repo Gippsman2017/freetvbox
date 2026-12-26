@@ -10,5 +10,5 @@ cp LICENSE THIRD-PARTY-NOTICES.md "$out/"
 cp voice/NOTICES.txt "$out/VOICE-KIT-NOTICES.txt"
 cp licences/texts/*.txt "$out/"
 printf '%s\n' \
-  "The complete corresponding source for this release is published with it at https://github.com/furey/freetvbox/releases/tag/v$version. For three years from this release, the same source is also available on request through the issue tracker at https://github.com/furey/freetvbox/issues." \
+  "The complete corresponding source for this release is published with it at https://github.com/furey/freetvbox/releases/tag/v$version. For three years from this release, the same source is also available on request at https://github.com/furey/freetvbox/discussions." \
   > "$out/SOURCE-OFFER.txt"

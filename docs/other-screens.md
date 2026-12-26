@@ -64,7 +64,7 @@ If you run Plex or Jellyfin at home, it can use the box as a TV tuner.
 2. In Plex, open Settings › Live TV & DVR and add a tuner. In Jellyfin, open Dashboard › Live TV, add a tuner device and choose HDHomeRun as the type.
 3. Type the address from the TV. The apps can't find the box by themselves.
 
-Jellyfin has only been tested with sample recordings and Plex only as far as the channel list, so tell me on [GitHub](https://github.com/furey/freetvbox/issues) if something doesn't work.
+Jellyfin has only been tested with sample recordings and Plex only as far as the channel list, so tell me in [Discussions](https://github.com/furey/freetvbox/discussions) if something doesn't work.
 
 Record on the box and not in the app, because the app gets cut off when the box needs the tuner.
 

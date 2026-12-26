@@ -109,4 +109,4 @@ To go all the way back to the Fetch software, [uninstall Freetvbox](/uninstall) 
 | Change between the two with the stick                               | Not tested                                               |
 | Download recordings from the PhoenixDVR page on port 9981           | Not tested                                               |
 
-These steps are for PhoenixDVR build 50, from December 2026. If you try the move, please say how it went in an issue on [GitHub](https://github.com/furey/freetvbox/issues), even if it all just worked.
+These steps are for PhoenixDVR build 50, from December 2026. If you try the move, please say how it went in [Discussions](https://github.com/furey/freetvbox/discussions), even if it all just worked.
