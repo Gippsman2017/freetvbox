@@ -11,7 +11,8 @@ Allow about half an hour. You're only busy for the first few minutes, and then i
 
 ## Requirements
 
-- A Fetch Mighty (model `M616T`) that [belongs to you](/faq#is-my-box-mine-to-change) and that you no longer use with a Fetch subscription. Other Fetch boxes won't work, and neither will the newer Mighty (model `M681T`). [Check your model](/faq#which-fetch-boxes-does-it-work-on).
+- A Fetch Mighty (model `M616T`) that [belongs to you](/faq#is-my-box-mine-to-change). Other Fetch boxes won't work, and neither will the newer Mighty (model `M681T`). [Check your model](/faq#which-fetch-boxes-does-it-work-on).
+- A closed Fetch account. Paused or suspended [isn't enough](/faq#does-my-fetch-account-have-to-be-closed).
 - The Fetch remote.
 - A network (Ethernet) cable that reaches from the box to your router. [Wi-Fi won't work for the install](/faq#can-i-install-over-wi-fi), but you can switch to it afterwards.
 - The TV aerial cable, plugged into the box.

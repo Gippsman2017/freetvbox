@@ -115,6 +115,7 @@ Prefer to read? The [guide](https://furey.github.io/freetvbox/overview) is on th
 ## Prerequisites
 
 - A Fetch Mighty (`M616T`) that [belongs to you](https://furey.github.io/freetvbox/faq#is-my-box-mine-to-change), with its hard drive inside and at least 4&nbsp;GB free.
+- A closed Fetch account. Paused or suspended [isn't enough](https://furey.github.io/freetvbox/faq#does-my-fetch-account-have-to-be-closed).
 - The Fetch remote.
 - A TV with HDMI, and the aerial cable that the Fetch box used.
 - A network cable from the box to your router. If the box was on Wi-Fi, you only need the cable during the install.

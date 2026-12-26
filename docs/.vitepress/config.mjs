@@ -44,8 +44,7 @@ const sidebar = [
       { text: 'Remotes', link: '/remotes' },
       { text: 'TV power', link: '/tv-power' },
       { text: 'Kids menu', link: '/kids' },
-      { text: 'Parental controls and PIN', link: '/parental-controls' },
-      { text: 'Developer tools', link: '/developer-tools' }
+      { text: 'Parental controls and PIN', link: '/parental-controls' }
     ]
   },
   {
@@ -72,6 +71,7 @@ const sidebar = [
   {
     text: 'For developers',
     items: [
+      { text: 'Developer tools', link: '/developer-tools' },
       { text: 'MCP server', link: '/mcp-server' },
       { text: 'HTTP API', link: '/http-api' },
       { text: 'SSH access', link: '/developer-mode' },
@@ -196,10 +196,7 @@ export default defineConfig({
   themeConfig: {
     siteTitle: 'Freetvbox',
 
-    nav: [
-      { text: 'Guide', link: '/overview', activeMatch: '^/(?!developer-mode|mcp-server|http-api|building)[a-z]' },
-      { text: 'For developers', link: '/developer-mode', activeMatch: '/(developer-mode|mcp-server|http-api|building)' }
-    ],
+    nav: [{ text: 'Install', link: '/install' }],
 
     sidebar,
 

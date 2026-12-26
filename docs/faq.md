@@ -15,7 +15,17 @@ A box from Optus or another provider should work if it's an `M616T`, because Fre
 
 ## Do I need a Fetch account?
 
-No. You don't need a Fetch account or a subscription.
+No. You don't need a Fetch account or a subscription. If you still have an account, [close it first](#does-my-fetch-account-have-to-be-closed).
+
+## Does my Fetch account have to be closed?
+
+Yes. Freetvbox is only for boxes with a closed Fetch account. While an account is open, Fetch's terms limit changes to the box software, even if you own the box. A paused or suspended account isn't the same as a closed one, so check with Fetch or your provider if you're not sure.
+
+If your old Fetch login shows "User is disabled", the account is already closed.
+
+Save anything you need from Fetch before you close the account, because you may not be able to get it back. Freetvbox can still [bring in your Fetch recordings](/install#fetch-recordings) afterwards.
+
+I tested this on a box with a closed account and Fetch firmware `3.7.12096`. A box that says "suspended" or "not activated" is currently untested.
 
 ## Can I install over Wi-Fi?
 
@@ -25,7 +35,7 @@ Once Freetvbox is on the box, you can use Wi-Fi and put the cable away. If Fetch
 
 The cable goes from the port labelled INTERNET on the back of the box to any free LAN port on your router. [Connect the box](/install#_1-connect-the-box) has the steps.
 
-A network switch or a mesh Wi-Fi unit with an Ethernet port should work too, as long as it's on the same home network as your computer. That's currently untested, so if the installer can't find the box, plug it into the main router for the install.
+A network switch or a mesh Wi-Fi unit with an Ethernet port should work too, as long as it's on the same home network as your computer. That's currently untested, so if the installer can't connect after you [type the address from the TV](/service-mode#find-the-box), plug the box into the main router for the install.
 
 If you don't have a cable, look in the box your modem or router came in. Otherwise, any standard Ethernet cable will do, such as Cat 5e or Cat 6. Officeworks, JB Hi-Fi and Bunnings sell them. Measure the distance first, because the box has to be near your TV and aerial while the cable reaches the router.
 
@@ -49,7 +59,7 @@ Some internet providers supplied boxes on hire instead, and asked for them back 
 
 If you still pay for the box in monthly instalments, the provider terms we have read pass ownership to you only after the last payment.
 
-An open Fetch account comes with Fetch's terms, which limit changes to the box software. Read the terms you accepted before you install.
+Your Fetch account also has to be [closed](#does-my-fetch-account-have-to-be-closed), because an open one comes with Fetch's terms, which limit changes to the box software.
 
 To check how you got the box:
 
@@ -82,7 +92,7 @@ You lose the recordings, the settings and Freetvbox itself, because they're all 
 ## Terms and the law
 
 - Freetvbox receives only unencrypted free-to-air broadcasts. It has no decryption.
-- Install it only on a box that you own.
+- Install it only on a box that you own, and only after its Fetch account is closed.
 - A change to the box software may breach the terms of a Fetch or Telstra service. You install Freetvbox by your own choice.
 - Recordings are for your own household.
 - Freetvbox comes with no console games. Add only games that you have the right to play.
