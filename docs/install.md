@@ -212,19 +212,19 @@ After an install via the command line, the computer has a `freetvbox` command. F
 freetvbox check <box-address>
 ```
 
-On Windows, open a new PowerShell window first. If you don't have the command, put the same words after the install command instead.
+On Windows, open a new PowerShell window first.
 
-macOS or Linux:
+If you don't have the command on macOS or Linux, put the same words after the install command instead:
 
 ```sh
 curl -fsSL https://github.com/furey/freetvbox/releases/latest/download/install.sh | sh -s -- check <box-address>
 ```
 
-Windows:
+If you don't have the command on Windows, get it like this:
 
-```powershell
-& ([scriptblock]::Create((irm https://github.com/furey/freetvbox/releases/latest/download/install.ps1))) check <box-address>
-```
+1. Run the [install command](#via-the-command-line).
+2. At its first question, press Ctrl+C. The computer has the `freetvbox` command by then, and nothing on the box has changed.
+3. Open a new PowerShell window and run `freetvbox check <box-address>`.
 
 ### Commands
 

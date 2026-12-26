@@ -90,11 +90,7 @@ Without the command, put the installer command after `sh -s --` on macOS and Lin
 curl -fsSL https://github.com/furey/freetvbox/releases/latest/download/install.sh | sh -s -- find
 ```
 
-On Windows, pass the command to the script block:
-
-```powershell
-& ([scriptblock]::Create((irm https://github.com/furey/freetvbox/releases/latest/download/install.ps1))) find
-```
+On Windows, run the install command and press Ctrl+C at its first question. That leaves the `freetvbox` command on the computer. Then run `freetvbox find` in a new PowerShell window.
 
 `freetvbox --help` lists the commands. [Building and deploying](https://furey.github.io/freetvbox/building#installer-options) lists the options.
 

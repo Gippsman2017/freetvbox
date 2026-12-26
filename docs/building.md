@@ -116,15 +116,13 @@ The installer keeps the details and logins of your box on the computer, in `~/.c
 | `--finish`            | Finishes an uninstall that stopped, without asking. You don't need it: a second run offers to finish. Either way, it can't change "Delete them" to "Keep them" |
 | `--cancel`            | Cancels a request that has not started. A request also expires after 10 minutes without a restart                                                              |
 
-To use an option without the `freetvbox` command, add it like this:
+To use an option without the `freetvbox` command on macOS or Linux, add it like this:
 
 ```sh
 curl -fsSL https://github.com/furey/freetvbox/releases/latest/download/uninstall.sh | sh -s -- --dry-run
 ```
 
-```powershell
-& ([scriptblock]::Create((irm https://github.com/furey/freetvbox/releases/latest/download/uninstall.ps1))) --dry-run
-```
+On Windows, [get the `freetvbox` command](/install#run-commands-later) first, then run `freetvbox uninstall --dry-run`.
 
 `--dry-run` shows what "Delete them" would do. Add `--keep-recordings` to see the other one.
 
