@@ -7,8 +7,8 @@ export const OWNERSHIP_BOX_LINE = 'The box is yours: you bought it, or your inte
   'let you keep it. Boxes on hire, or with instalments still owing, belong to the provider ' +
   'until paid off.'
 
-export const OWNERSHIP_SUBSCRIPTION_LINE = 'You no longer use a Fetch subscription on this box. ' +
-  'While a Fetch account is active, Fetch’s terms limit changes to the box software.'
+export const OWNERSHIP_SUBSCRIPTION_LINE = 'Your Fetch account is closed, not just paused or ' +
+  'suspended. While an account is open, Fetch’s terms limit changes to the box software.'
 
 const FETCH_STAYS = 'Freetvbox runs instead of the Fetch software, which stays on the box.'
 const BACK_TO_FETCH_START = `${FETCH_STAYS} To go back to Fetch at any time,`
@@ -28,7 +28,7 @@ export const cliBackToFetchLine = `${BACK_TO_FETCH_START} run: freetvbox uninsta
 export const cliOwnershipLines = [OWNERSHIP_BOX_LINE, OWNERSHIP_SUBSCRIPTION_LINE,
   cliBackToFetchLine]
 
-export const OWNERSHIP_TICK = 'This box is mine to change, and I no longer use Fetch on it.'
+export const OWNERSHIP_TICK = 'This box is mine to change, and my Fetch account is closed.'
 
 export const OWNERSHIP_LINK_LABEL = 'Is my box mine to change?'
 

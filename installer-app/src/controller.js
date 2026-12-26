@@ -1,5 +1,6 @@
 import {redactSecrets} from '../../installer/src/redact.js'
 import {regionForTimeZone} from '../../installer/src/regions.js'
+import {packagesNotice} from '../../installer/src/finish-words.js'
 import {weakChannelsNotice} from '../../installer/src/weak-channels.js'
 import path from 'node:path'
 import {createReach} from './reach-controller.js'
@@ -486,6 +487,7 @@ export const installedView = (result) => {
     channels: result.summary?.channels ?? 0,
     across: cameBackOf({across: result.across, channels: result.summary?.channels ?? 0}),
     weakNotice: weakChannelsNotice(result.summary?.weakGroups),
+    packagesNotice: packagesNotice(result.summary?.alpine),
     mac: result.mac,
     autoPicks: result.autoPicks ?? []
   }

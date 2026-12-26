@@ -8,6 +8,8 @@ packages="alpine-base tvheadend minidlna dropbear openssh-sftp-server curl libjp
 mirrors="https://dl-cdn.alpinelinux.org/alpine https://mirror.aarnet.edu.au/pub/alpine https://mirrors.dotsrc.org/alpine"
 ca_bundle=$work/etc/ssl/certs/ca-certificates.crt
 day_seconds=86400
+no_mirror="no Alpine mirror worked over HTTPS (is the box online, with the right date?)"
+mirror_answered=
 
 main() {
   mkdir -p $work/cache && cd $work || stop "cannot use $work"
@@ -25,7 +27,7 @@ main() {
     say "MIRROR $mirror failed"
     mirror=""
   done
-  [ -n "$mirror" ] || stop "no Alpine mirror worked over HTTPS (is the box online, with the right date?)"
+  [ -n "$mirror" ] || keep_installed_packages
   configure
   [ -x $root/usr/bin/tvheadend ] || stop "tvheadend missing after install"
   say "DONE $(cat $root/etc/alpine-release)"
@@ -53,11 +55,30 @@ use_mirror() {
 install_packages() {
   if [ -f $root/lib/apk/db/installed ]; then
     say "UPGRADE existing Alpine"
-    apk update && apk upgrade && apk add $packages
+    apk update || return 1
+    mirror_answered=yes
+    apk upgrade && apk add $packages && reinstall_damaged_packages
   else
     say "INSTALL fresh Alpine $release"
     apk add --initdb --update-cache $packages
   fi
+}
+
+keep_installed_packages() {
+  [ -z "$mirror_answered" ] || stop "the Alpine packages did not install: $(tail -1 $work/apk.log)"
+  [ -f $root/lib/apk/db/installed ] || stop "$no_mirror"
+  use_mirror ${mirrors%% *}
+  apk --no-network add $packages || stop "$no_mirror"
+  apk audit --system > /dev/null || stop "the installed Alpine packages could not be checked"
+  local damaged=$(sed -n 's/^[UXe] //p' $work/apk.log | head -1)
+  [ -z "$damaged" ] || stop "damaged file on the box: /$damaged"
+  say "NOT_UPDATED no Alpine mirror answered, so the installed packages stay as they are"
+}
+
+reinstall_damaged_packages() {
+  apk audit --system --packages > /dev/null
+  local damaged=$(sed -n 's/-[^-]*-r[0-9]*$//p' $work/apk.log)
+  [ -z "$damaged" ] || apk fix $damaged || say "DAMAGED packages stay: $damaged"
 }
 
 apk() {

@@ -11,6 +11,7 @@ import {findBoxes, freetvboxdStatus, localSubnets} from './discover.js'
 import {loadPayload, receiverOf, updatesPossible, cleanRebootCommand, goodBootCopyCommand} from './payload.js'
 import {withAdvice} from './ui.js'
 import * as tvh from './tvheadend.js'
+import {bootstrapAlpine, requireInternet} from './alpine.js'
 import {frequencyPlan} from './regions.js'
 import {installVoiceKit} from './voice-kit.js'
 import {installGameArt} from './game-art.js'
@@ -46,7 +47,7 @@ import {findPhoenixSigns, phoenixNotice, requireStickOut} from './phoenix-dvr.js
 import {DRIVE_GUIDE, agreeInTerminal, inspectDrive, setUpDrive} from './drive-setup.js'
 
 export const install = async ({host, mac: expected = null, ui, options = {}, connect = connectToBox,
-  look = checkBox, readPayload = loadPayload}) => {
+  look = checkBox, readPayload = loadPayload, fetchImpl = fetch}) => {
   const payload = await readPayload()
   const shell = await ui.step(`Connect to the box at ${host}`, () => connect({host, ui}))
   const facts = await ui.step('Check the box', async () => {
@@ -65,6 +66,11 @@ export const install = async ({host, mac: expected = null, ui, options = {}, con
       shell.close?.()
       throw error
     })
+  await requireInternet({shell, ui, storage: facts.storage, payload, fetchImpl,
+    ignore: options.skipInternetCheck}).catch((error) => {
+    shell.close?.()
+    throw error
+  })
   if (facts.storage.drive) {
     const agreed = await prepareDrive({shell, ui, facts}).catch((error) => {
       shell.close?.()
@@ -196,8 +202,8 @@ const runFirstBoot = async ({ui, facts, secrets, payload, options, host, needsCo
     receiver: receiverOf(payload), tag: payload.manifest.gameArtTag, source: updateSource,
     updateKeyHex: payload.home['update-key.pub']?.toString()}))
   const timezone = options.timezone || facts.fetchTimezone
-  await ui.step('Build Alpine Linux on the box (downloads about 40 MB)',
-    () => bootstrapAlpine({shell: session, timezone}))
+  const alpine = await ui.step('Build Alpine Linux on the box (downloads about 58 MB)',
+    () => bootstrapAlpine({shell: session, timezone, isUnconfirmed: needsCommit}))
   await ui.step('Install the SSH key for this computer', () => installSshKey({shell: session, secrets}))
   await ui.step('Start TVHeadend', () => startAlpine({shell: session, address}))
   secrets.tvheadendPassword = await ui.step('Read the TVHeadend login from the box',
@@ -225,7 +231,7 @@ const runFirstBoot = async ({ui, facts, secrets, payload, options, host, needsCo
   await ui.step('Wait for TVHeadend to restart with the live channel list',
     () => finishTvheadendSetup({shell: session, client: admin()}))
   if (needsCommit && trial) await confirm()
-  return {address, session, summary}
+  return {address, session, summary: {...summary, alpine}}
 }
 
 export const saveReleaseSource = async ({shell, source, env = process.env}) => {
@@ -736,26 +742,6 @@ const removeLegacyLayout = async ({address}) => {
   await shell.run(`rm -rf ${box.LEGACY_INSTALL_DIR}; [ -L ${box.LEGACY_DATA_DIR} ] && ` +
     `rm ${box.LEGACY_DATA_DIR}; sync`)
   shell.close()
-}
-
-export const bootstrapCommand = ({timezone, now = new Date()}) => {
-  const zone = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  const epoch = Math.floor(now.getTime() / 1000)
-  const iso = now.toISOString()
-  const utc = iso.slice(0, 19).replace('T', ' ')
-  const stamp = `${iso.slice(5, 7)}${iso.slice(8, 10)}${iso.slice(11, 13)}${iso.slice(14, 16)}` +
-    `${iso.slice(0, 4)}.${iso.slice(17, 19)}`
-  return `TIMEZONE='${zone.replace(/'/g, '')}' COMPUTER_EPOCH=${epoch} COMPUTER_UTC='${utc}' ` +
-    `COMPUTER_STAMP=${stamp} sh ${box.DATA_DIR}/bootstrap-alpine.sh 2>&1 | tail -4`
-}
-
-const bootstrapAlpine = async ({shell, timezone}) => {
-  const {code, output} = await shell.run(bootstrapCommand({timezone}), {timeoutMs: 900000})
-  if (code !== 0 || !/BOOTSTRAP DONE/.test(output)) {
-    throw withAdvice(new Error(`Building Alpine failed: ${output.split('\n').pop()}`),
-      'The box needs internet access over HTTPS (port 443) to dl-cdn.alpinelinux.org, and this ' +
-      'computer\'s clock must be right. Run install again.')
-  }
 }
 
 const installSshKey = async ({shell, secrets}) => {

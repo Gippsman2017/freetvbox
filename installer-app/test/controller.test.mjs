@@ -230,7 +230,7 @@ test('an install against the fake box runs all 8 parts and returns the Done deta
   const {result} = await installWith({controller, answers: {source: 'fresh', 'import-recordings': true}})
   assert.deepEqual(result, {address: '192.0.2.40', wifiAddress: '192.0.2.41',
     webApp: 'http://192.0.2.41/', remoteLearnt: true, welcomeWaits: true, channels: 34,
-    weakNotice: '',
+    weakNotice: '', packagesNotice: '',
     mac: '02:00:00:00:00:40', autoPicks: [], across: {isBack: false,
       cameBack: ['34 TV channels and 32 Fetch recordings.'], missing: [], setAgain: [],
       onDrive: ['Your Fetch settings. Freetvbox isn’t using them.'], onComputer: [],
@@ -470,6 +470,12 @@ test('skipped weak channels reach the Done screen', async () => {
   const {controller} = makeController({env: {FREETVBOX_FAKE_WEAK: '1'}})
   const {result} = await installWith({controller})
   assert.match(result.weakNotice, /^SBS has a weak signal, so its 4 channels were skipped\./)
+})
+
+test('a repair without internet says on its last screen that the packages were not updated', async () => {
+  const {controller} = makeController({env: {FREETVBOX_FAKE_OFFLINE: '1'}})
+  const {result} = await controller.run({...SERVICE_BOX, action: 'repair'})
+  assert.match(result.packagesNotice, /^The recorder packages on the box were not updated/)
 })
 
 test('the pairing code from the install waits for the answer from the window', async () => {

@@ -423,6 +423,7 @@ const done = (state) => {
     ${result.across ? cameBackHtml(result.across)
     : `<p class="done-facts">${countWords(result.channels, 'TV channel')}</p>`}
     ${weakChannelsWarning(result)}
+    ${packagesWarning(result)}
     ${autoPicksHint(result)}
   </section>`
   return `
@@ -430,6 +431,7 @@ const done = (state) => {
     <h1>${readyTitle(result.across)}</h1>
     ${cameBackHtml(result.across)}
     ${weakChannelsWarning(result)}
+    ${packagesWarning(result)}
     ${autoPicksHint(result)}
     ${nextSteps(result)}
   </section>`
@@ -443,6 +445,7 @@ const updated = ({action, result}) => `
     <p class="lead">Your recordings, channels and settings are as they were.${
   result.welcomeWaits ? ` ${tvStep(result)}` : ''}</p>
     ${weakChannelsWarning(result)}
+    ${packagesWarning(result)}
   </section>`
 
 const nextSteps = (result) => `
@@ -463,6 +466,10 @@ const nextThing = ({icon, title, html}) => `<li><span class="prep-icon">${lineIc
 
 const weakChannelsWarning = ({weakNotice}) => weakNotice
   ? warningHtml(escapeHtml(weakNotice))
+  : ''
+
+const packagesWarning = ({packagesNotice}) => packagesNotice
+  ? warningHtml(escapeHtml(packagesNotice))
   : ''
 
 const autoPicksHint = ({autoPicks = []}) => autoPicks.length

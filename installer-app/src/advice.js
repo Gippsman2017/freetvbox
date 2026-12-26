@@ -55,7 +55,8 @@ const RULES = [
   [/Old Fetch recordings live in \/tmp\/sda1\/PVR, and PhoenixDVR recordings in \/tmp\/sda1\/phoenix-pvr\. Copy off any you want, then free space\./,
     'Old Fetch recordings and PhoenixDVR recordings fill the hard drive. Copy off the ones ' +
     'you want, delete some in the Fetch software or in PhoenixDVR, then click Try again.'],
-  [/run install again with --ignore-phoenix-stick\./, 'try again and choose Install anyway.'],
+  [/run install again with --(ignore-phoenix-stick|skip-internet-check)\./,
+    'try again and choose Install anyway.'],
   [/Nothing was changed\. Restart the box once and try again\./,
     'Nothing was changed. Switch the box off and on at the wall, put it in Service Mode again, ' +
     'then click Try again.'],

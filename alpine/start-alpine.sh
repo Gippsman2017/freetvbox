@@ -181,20 +181,33 @@ without_hidden() {
 recordings_shown() {
   find /recordings -type f "$@" | without_hidden | sort
 }
+link_of() {
+  case "$1" in
+    $shared/*) printf '%s' "$1" ;;
+    /recordings/Imported/*) printf '%s' "$shared${1#/recordings}" ;;
+    *) printf '%s' "$shared/Recordings${1#/recordings}" ;;
+  esac
+}
+recordings_linked() {
+  find $shared -type l | sed -e "s|^$shared/Recordings/|/recordings/|" \
+    -e "s|^$shared/Imported/|/recordings/Imported/|" | sort
+}
 sync_shared() {
   mkdir -p $shared $lists
   cat $hidden_file > $lists/hidden 2> /dev/null || : > $lists/hidden
-  find $shared -type l | sed "s|^$shared|/recordings|" | sort > $lists/linked
+  recordings_linked > $lists/linked
   recordings_shown > $lists/present
   recordings_shown -mmin +1 > $lists/settled
   comm -23 $lists/linked $lists/present | while IFS= read -r path; do
-    rm -f "$shared${path#/recordings}"
-    folder=$(dirname "$shared${path#/recordings}")
+    link=$(link_of "$path")
+    rm -f "$link"
+    folder=$(dirname "$link")
     [ "$folder" = $shared ] || rmdir "$folder" 2> /dev/null
   done
   comm -13 $lists/linked $lists/settled | while IFS= read -r path; do
-    mkdir -p "$(dirname "$shared${path#/recordings}")"
-    ln -s "$path" "$shared${path#/recordings}"
+    link=$(link_of "$path")
+    mkdir -p "$(dirname "$link")"
+    ln -s "$path" "$link"
   done
   seconds_since_sync=0
 }
@@ -203,6 +216,23 @@ sync_shared_when_due() {
   [ $seconds_since_sync -ge $sync_every ] || ! cmp -s $hidden_file $lists/hidden || return 0
   [ $seconds_since_sync -lt $sync_every ] && [ ! -f $hidden_file ] && return 0
   sync_shared
+}
+shared_videos() {
+  find $shared -type l -name '*.ts' | sort
+}
+listed_videos() {
+  wget -q -T 5 -O - http://127.0.0.1:8200/ 2> /dev/null |
+    sed -n 's|.*<td>Video files</td><td>\([0-9]*\)</td>.*|\1|p'
+}
+video_missed() {
+  [ $seconds_since_sync = 0 ] || return 1
+  shared_now=$(shared_videos)
+  settled=$([ "$shared_now" = "$shared_last" ] && echo yes)
+  shared_last=$shared_now
+  [ -n "$settled" ] && [ "$shared_now" != "$rescanned_for" ] || return 1
+  listed=$(listed_videos)
+  [ -n "$listed" ] && [ "$listed" -lt "$(printf '%s' "$shared_now" | grep -c .)" ] || return 1
+  ! streaming
 }
 wanted_name() {
   name=
@@ -220,6 +250,9 @@ streaming() {
   awk '$2 ~ /:2008$/ && $4 == "01" { found = 1 } END { exit !found }' /proc/net/tcp /proc/net/tcp6 \
     2> /dev/null
 }
+shared_last=
+rescanned_for=
+rescan=
 while true; do
   if sharing_off; then
     sleep 2
@@ -228,12 +261,18 @@ while true; do
   running_name=$(wanted_name)
   write_config "$running_name"
   sync_shared
-  /usr/sbin/minidlnad -S -f /etc/minidlna.conf -P /run/minidlna.pid > /dev/null 2>&1 &
+  /usr/sbin/minidlnad -S $rescan -f /etc/minidlna.conf -P /run/minidlna.pid > /dev/null 2>&1 &
   child=$!
   renamed=
+  rescan=
   while kill -0 $child 2> /dev/null; do
     sharing_off && kill $child
     sync_shared_when_due
+    if video_missed; then
+      rescanned_for=$shared_now
+      rescan=-r
+      kill $child
+    fi
     if [ "$(wanted_name)" != "$running_name" ] && ! streaming; then
       renamed=1
       kill $child
@@ -242,9 +281,9 @@ while true; do
   done
   wait $child
   status=$?
-  sharing_off || [ -n "$renamed" ] ||
+  sharing_off || [ -n "$renamed$rescan" ] ||
     echo "$(date '+%F %T') minidlnad exited with $status" >> /var/lib/minidlna/exits.log
-  [ -n "$renamed" ] || sleep 2
+  [ -n "$renamed$rescan" ] || sleep 2
 done
 SUPERVISOR
   chmod 755 $root/usr/sbin/dlna-supervise

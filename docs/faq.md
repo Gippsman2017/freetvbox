@@ -25,7 +25,7 @@ If your old Fetch login shows "User is disabled", the account is already closed.
 
 Save anything you need from Fetch before you close the account, because you may not be able to get it back. Freetvbox can still [bring in your Fetch recordings](/install#fetch-recordings) afterwards.
 
-I tested this on a box with a closed account and Fetch firmware `3.7.12096`. A box that says "suspended" or "not activated" is currently untested.
+If your box [doesn't show "Welcome to Fetch"](/service-mode#no-welcome-screen) when it starts, you may not be able to install yet.
 
 ## Can I install over Wi-Fi?
 
@@ -75,7 +75,7 @@ A provider's name or logo on the box or its start-up screen shows who supplied t
 
 ## Can I install on a box with the newest Fetch firmware?
 
-Probably. I haven't tested every version, but one box with Fetch firmware `3.7.12096` installed with no problem. Freetvbox doesn't run on the Fetch firmware at all.
+Yes, as far as I know. Somebody has installed it on a box with Fetch 4.9 (Jervis Bay), the update from November 2026. Freetvbox doesn't run on the Fetch firmware at all.
 
 The catch is [Service Mode](/service-mode). You press those keys while the Fetch firmware is starting, and a future Fetch update could take them away. I haven't heard of one that has.
 

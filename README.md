@@ -119,7 +119,7 @@ Prefer to read? The [guide](https://furey.github.io/freetvbox/overview) is on th
 - The Fetch remote.
 - A TV with HDMI, and the aerial cable that the Fetch box used.
 - A network cable from the box to your router. If the box was on Wi-Fi, you only need the cable during the install.
-- A Mac, Windows PC or Linux PC on the same network, with an internet connection for about 130&nbsp;MB of downloads.
+- A Mac, Windows PC or Linux PC on the same network, with an internet connection for about 160&nbsp;MB of downloads as well as the installer.
 
 ## Quick start
 

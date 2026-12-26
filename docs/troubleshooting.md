@@ -12,7 +12,7 @@ If you're not sure what's wrong, open Settings › System › Status. It checks 
 ## No picture
 
 1. Check that the TV is on the right HDMI input for the box.
-2. Press Power on the box's remote, in case the box is in standby.
+2. Press Back on the box's remote, in case the box is in standby. Any button except Volume and Mute wakes it, but Power also turns it off again.
 3. Check that the HDMI cable is pushed in at both ends.
 4. Switch the box off at the wall, wait a few seconds and switch it on again. This cuts off anything it's recording.
 
@@ -110,6 +110,8 @@ It has to be that computer, because pairing a different one needs the PIN. If yo
 The installer tells you what went wrong and how to fix it. These are the usual ones:
 
 - "The PhoenixDVR USB stick is in the box": take it out and try again. See [Move from PhoenixDVR](/from-phoenix#installer-messages).
+- "This computer can't reach the servers that the box downloads from": nothing has changed on the box. Check that your internet works, then try again. If a firewall blocks only your computer, choose **Install anyway**.
+- "The box couldn't download from any Alpine server": check that your router gives the box internet access, then try again. To go back to Service Mode instead, switch the box off at the wall and on again.
 - "The box did not come back": switch the box off at the wall and on again. If the TV shows the Service Mode screen, click **Find the box again** and type the new IP address. If it shows Freetvbox, click **Try again**.
 
   ![The install stopped page of the installer, after the box did not come back](/installer/installer-stopped.png)

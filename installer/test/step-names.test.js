@@ -22,7 +22,7 @@ test('the command shows the step names of the app, with no technical line betwee
   await ui.step('Save the box details and logins on this computer', async () => null)
   await ui.step('Copy Freetvbox to the box', async () => { clock.ms += 30000 })
   await ui.step('Restart the box', async () => ui.info('tuning 226.500 MHz (8/32), signal on 2 so far'))
-  await ui.step('Build Alpine Linux on the box (downloads about 40 MB)', async () => {
+  await ui.step('Build Alpine Linux on the box (downloads about 58 MB)', async () => {
     clock.ms += 180000
     ui.warn('The start-up picture was not changed.')
   })

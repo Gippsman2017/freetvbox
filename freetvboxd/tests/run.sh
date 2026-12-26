@@ -658,13 +658,14 @@ run_watchdog_test() {
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/wifi_network_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/dlna_name_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/dlna_shared_test.sh
+    docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/dlna_missed_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/hostname_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/tvheadend_loopback_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/recorder_program_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/disk_retry_test.sh
   else
     echo "watchdog_test, update_runner_test, update_script_restore_test, wifi_network_test," \
-      "dlna_name_test, dlna_shared_test, hostname_test," \
+      "dlna_name_test, dlna_shared_test, dlna_missed_test, hostname_test," \
       "tvheadend_loopback_test, recorder_program_test, disk_retry_test:" \
       "skipped, need docker for BusyBox sh"
   fi

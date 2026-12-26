@@ -20,6 +20,7 @@ import {RESTART_NOTE, hasSourceToOffer} from '../src/source-choice.js'
 import {bringInStopped, stoppedLineOf} from '../src/stopped-lines.js'
 import {DETAILS_HINT, withStepNames} from '../src/step-names.js'
 import {REGIONS} from '../src/regions.js'
+import {packagesNotice} from '../src/finish-words.js'
 import {weakChannelsNotice} from '../src/weak-channels.js'
 import {phoenixNotice, STICK_MESSAGE} from '../src/phoenix-dvr.js'
 import {chooseBox, finishSteps, showServiceModeSteps} from '../src/guide.js'
@@ -64,6 +65,8 @@ Options:
   --strict              install: accept tested factory versions only
   --ignore-phoenix-stick
                         install: go on when the installer finds a PhoenixDVR USB stick by mistake
+  --skip-internet-check
+                        install: go on when only this computer can't reach the download servers
   --region <code>       Channel plan: ${Object.keys(REGIONS).join(', ')} (default from your time zone)
   --backup <file>       install: take the settings, favourites, series recordings and remote
                         buttons from a backup file saved in the web app, and from nowhere else
@@ -101,6 +104,7 @@ const OPTIONS = {
   'service-mode': {type: 'boolean'}, finish: {type: 'boolean'}, cancel: {type: 'boolean'},
   redact: {type: 'boolean'}, 'fix-imported': {type: 'boolean'},
   strict: {type: 'boolean'}, details: {type: 'boolean'}, 'ignore-phoenix-stick': {type: 'boolean'},
+  'skip-internet-check': {type: 'boolean'},
   help: {type: 'boolean', short: 'h'},
 }
 
@@ -235,7 +239,8 @@ const runInstall = async ({ui, address, values}) => {
   const result = await install({host, ui: steps, options: {region: values.region, timezone: values.timezone,
     skipRecordingTest: values['skip-recording-test'], skipRebootTest: values['skip-reboot-test'],
     skipImport: values['skip-import'], updateSource: values['update-source'],
-    strict: values.strict, backup, ignorePhoenixStick: values['ignore-phoenix-stick']}})
+    strict: values.strict, backup, ignorePhoenixStick: values['ignore-phoenix-stick'],
+    skipInternetCheck: values['skip-internet-check']}})
   if (result.cancelled) return ui.info('Nothing was changed.')
   steps.finish?.()
   ui.title(readyTitle(cameBackOf({across: result.across, channels: result.summary.channels})))
@@ -246,6 +251,8 @@ const runInstall = async ({ui, address, values}) => {
   ])
   const weakNotice = weakChannelsNotice(result.summary.weakGroups)
   if (weakNotice) ui.info(weakNotice)
+  const notUpdated = packagesNotice(result.summary.alpine)
+  if (notUpdated) ui.warn(notUpdated)
   showCameBack({ui, result})
   ui.title('What to do next')
   for (const [where, text] of finishSteps({address: result.wifiAddress || result.address,

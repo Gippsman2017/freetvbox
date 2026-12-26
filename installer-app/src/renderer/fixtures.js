@@ -2,6 +2,7 @@ import {CONNECTING, reachFailure, secondAddressQuestion}
   from '../../../installer/src/reach-words.js'
 import {answersFor} from '../../../installer/src/source-choice.js'
 import {cameBackOf} from '../../../installer/src/came-back.js'
+import {PACKAGES_NOT_UPDATED} from '../../../installer/src/finish-words.js'
 import {describeFailure} from '../advice.js'
 import {DRIVE_STEPS} from './views.js'
 
@@ -328,6 +329,8 @@ export const fixtures = {
     across: acrossOf({sources: noSources, source: 'fresh'})}},
   'done-repair': {...doneScreen, steps: installedSteps, step: 4, action: 'repair', box: sameBox,
     result: {...doneScreen.result, across: null}},
+  'done-repair-offline': {...doneScreen, steps: installedSteps, step: 4, action: 'repair', box: sameBox,
+    result: {...doneScreen.result, across: null, packagesNotice: PACKAGES_NOT_UPDATED}},
   'done-update': {...doneScreen, steps: installedSteps, step: 4, action: 'update', box: installedBox,
     result: {...doneScreen.result, across: null}},
   'done-reinstall': {...doneScreen, result: {...doneScreen.result, across: reinstalled}},

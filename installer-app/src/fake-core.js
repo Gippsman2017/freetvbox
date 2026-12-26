@@ -30,7 +30,7 @@ const INSTALL_STEPS = [
   'Wait for the box to come back on the network', 'Reconnect at {host}',
   'Check that everything started after the restart', 'Save the release source for updates',
   'Copy game art',
-  'Build Alpine Linux on the box (downloads about 40 MB)',
+  'Build Alpine Linux on the box (downloads about 58 MB)',
   'Install the SSH key for this computer', 'Start TVHeadend',
   'Read the TVHeadend login from the box', 'Confirm the boot settings once SSH works',
   'Find TV channels on each frequency (takes 2 to 5 minutes)',
@@ -191,7 +191,7 @@ export const createFakeCore = ({env = process.env} = {}) => {
       return {address: host, wifiAddress: '192.0.2.41', mac: FAKE_MAC, across,
         remoteLearnt: env.FREETVBOX_FAKE_REMOTE_SETUP !== '1', welcomeWaits: true,
         tvhUrl: `http://${host}:9981`,
-        summary: {channels: 34, weakGroups: env.FREETVBOX_FAKE_WEAK === '1' ? [WEAK_GROUP] : []}}
+        summary: {channels: 34, alpine: {isUpdated: env.FREETVBOX_FAKE_OFFLINE !== '1'}, weakGroups: env.FREETVBOX_FAKE_WEAK === '1' ? [WEAK_GROUP] : []}}
     },
     uninstall: async ({host, ui, options}) => {
       if (options.finish) {

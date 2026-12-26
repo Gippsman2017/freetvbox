@@ -10,7 +10,10 @@ main() {
   add_recording "/recordings/Muriel's Wedding.ts"
   add_recording "/recordings/Hard Quiz/one.ts"
   add_recording "/recordings/Hard Quiz/two.ts"
+  add_recording "/recordings/Imported/Old Show.ts"
   : > "/recordings/still recording.ts"
+  mkdir -p "$shared/Hard Quiz"
+  ln -s "/recordings/Hard Quiz/one.ts" "$shared/Hard Quiz/one.ts"
   /usr/sbin/dlna-supervise > /dev/null 2>&1 &
   test_every_recording_is_shared
   test_deleted_recording_is_hidden
@@ -37,31 +40,32 @@ add_recording() {
 }
 
 test_every_recording_is_shared() {
-  wait_for_links "Hard Quiz/one.ts,Hard Quiz/two.ts,Muriel's Wedding.ts" \
+  wait_for_links "Imported/Old Show.ts,Recordings/Hard Quiz/one.ts,Recordings/Hard Quiz/two.ts,Recordings/Muriel's Wedding.ts" \
     "finished recordings are shared, one that still records is not"
-  expect "$(cat "$shared/Muriel's Wedding.ts")" picture "a link opens the recording"
+  expect "$(cat "$shared/Recordings/Muriel's Wedding.ts")" picture "a link opens the recording"
+  [ -e "$shared/Hard Quiz" ] && { echo "FAIL a link of the old layout stayed"; failures=$((failures + 1)); }
   grep -q "^media_dir=V,$shared$" /etc/minidlna.conf ||
     { echo "FAIL MiniDLNA does not share $shared"; failures=$((failures + 1)); }
 }
 
 test_deleted_recording_is_hidden() {
   printf '%s\n' "/recordings/Muriel's Wedding.ts" "/recordings/Hard Quiz/one.ts" > $data/dlna-hidden
-  wait_for_links "Hard Quiz/two.ts" "recordings in Deleted leave the share"
+  wait_for_links "Imported/Old Show.ts,Recordings/Hard Quiz/two.ts" "recordings in Deleted leave the share"
   expect "$(cat "/recordings/Muriel's Wedding.ts")" picture "the file itself stays"
 }
 
 test_restored_recording_returns() {
   : > $data/dlna-hidden
-  wait_for_links "Hard Quiz/one.ts,Hard Quiz/two.ts,Muriel's Wedding.ts" \
+  wait_for_links "Imported/Old Show.ts,Recordings/Hard Quiz/one.ts,Recordings/Hard Quiz/two.ts,Recordings/Muriel's Wedding.ts" \
     "a restored recording returns"
 }
 
 test_purged_recording_goes() {
-  rm "/recordings/Muriel's Wedding.ts" "/recordings/Hard Quiz/one.ts" "/recordings/Hard Quiz/two.ts"
+  rm "/recordings/Muriel's Wedding.ts" "/recordings/Hard Quiz/one.ts" "/recordings/Hard Quiz/two.ts" "/recordings/Imported/Old Show.ts"
   echo /recordings/gone.ts > $data/dlna-hidden
   wait_for_links "" "links to purged recordings go"
   [ -d $shared ] || { echo "FAIL the shared folder went"; failures=$((failures + 1)); }
-  [ -d "$shared/Hard Quiz" ] && { echo "FAIL an empty folder stayed"; failures=$((failures + 1)); }
+  [ -d "$shared/Recordings/Hard Quiz" ] && { echo "FAIL an empty folder stayed"; failures=$((failures + 1)); }
 }
 
 links() {

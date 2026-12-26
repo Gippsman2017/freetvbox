@@ -556,7 +556,8 @@ static void *schedule_thread(void *argument) {
     }
     loaded |= refresh();
     finish_requests(taken, count);
-    wait_for_work(loaded ? next_check_seconds : FIRST_RESULT_RETRY_SECONDS);
+    wait_for_work(stopped_episodes_next_check(
+      loaded ? next_check_seconds : FIRST_RESULT_RETRY_SECONDS));
   }
   return NULL;
 }

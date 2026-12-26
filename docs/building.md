@@ -96,6 +96,7 @@ The installer keeps the details and logins of your box on the computer, in `~/.c
 | `--region <code>`        | The channel plan: `au` (7 MHz) or `eu` (7 and 8 MHz). The default comes from the time zone of the computer |
 | `--timezone <zone>`      | The time zone of the box. The default is the one from Fetch, or else the one of the computer               |
 | `--ignore-phoenix-stick` | Goes on when a USB stick is [taken for a PhoenixDVR stick](/from-phoenix#installer-messages) by mistake    |
+| `--skip-internet-check`  | Goes on when only this computer can't reach the download servers, for example because of a firewall        |
 | `--skip-recording-test`  | Skips the test recording                                                                                   |
 | `--skip-reboot-test`     | Skips the last restart                                                                                     |
 | `--skip-import`          | Skips the Fetch import                                                                                     |

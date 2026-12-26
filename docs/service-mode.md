@@ -12,6 +12,7 @@ Before you can [install Freetvbox](/install), you have to put your Fetch Mighty 
 - [Key sequence](#key-sequence)
 - [Remotes with a 123 button](#remotes-with-a-123-button)
 - [If nothing happens](#if-nothing-happens)
+- [No welcome screen](#no-welcome-screen)
 - [Reading the screen](#reading-the-screen)
 - [Find the box](#find-the-box)
 - [Leave Service Mode](#leave-service-mode)
@@ -45,6 +46,16 @@ The installer shows the same keys when you choose **It has a 123 button**:
 ## If nothing happens
 
 After the last key, the box restarts by itself within a few seconds. If you're still waiting after that, the keys didn't work. Switch the box off and on, wait for "Welcome to Fetch" and try again. Press each key once, firmly and at a quick, steady pace. It usually fails because a key got pressed too slowly, twice or by mistake, and it can take a few tries.
+
+## No welcome screen
+
+On my box the keys only work on "Welcome to Fetch". Some boxes show something else when they start, such as "Your Account is Currently Suspended" or "This Fetch box has not been activated".
+
+If yours doesn't show "Welcome to Fetch":
+
+1. Check that your Fetch account is [closed](/faq#does-my-fetch-account-have-to-be-closed), not just suspended. Freetvbox is only for boxes with a closed account.
+2. Switch the box off at the wall, then on again, and watch the whole start. The screen might only show for a moment.
+3. If it still doesn't come up, tell me what the TV shows in [Discussions](https://github.com/furey/freetvbox/discussions).
 
 ## Reading the screen
 

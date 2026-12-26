@@ -20,7 +20,7 @@ To watch a recording away from home, [download it](#take-a-recording-with-you) b
 
 1. Connect the smart TV to your home network.
 2. Open its list of media servers. Every brand puts this somewhere different, so look for DLNA, Media server or Media player, or check the list of inputs.
-3. Choose `Freetvbox`, then a recording.
+3. Choose `Freetvbox`, then `Recordings`, then a recording.
 
 If you gave the menu your own title, the box shows up under that name. Recordings you brought across from Fetch are in the `Imported` folder.
 
@@ -42,17 +42,17 @@ VLC on the Apple TV finds the box by itself:
 
 1. Install VLC from the App Store and open it.
 2. Choose Local Network.
-3. For live TV, choose the server that starts with `Freetvbox Live TV`, then a channel. For recordings, choose `Freetvbox`.
+3. For live TV, choose the server that starts with `Freetvbox Live TV`, then a channel. For recordings, choose `Freetvbox`, then `Recordings`.
 
 To change channel, press Back and pick another one. VLC doesn't show a guide, so use the [web app](/using-web-app) to see what's on.
 
 ### Infuse
 
-If you already use Infuse on an Apple TV, iPhone, iPad or Mac, it can play your recordings too, but not live TV. This is currently untested, and the steps come from Infuse's own instructions:
+If you already use Infuse on an Apple TV, iPhone, iPad or Mac, it can play your recordings too, but not live TV:
 
 1. In Infuse, choose the Add button, then Shares.
 2. Choose `Freetvbox`, and leave the username and password empty.
-3. On an Apple TV, hold Select on the top level of the share and add it as a favourite. Infuse only shows videos from favourites.
+3. Choose Add Favorites, hold Select on `Recordings` and add it. Do the same for `Imported` if you brought recordings across from Fetch. On an Apple TV, Infuse only plays videos from favourites.
 
 Recordings from SD channels may play without sound in Infuse. If that happens, use VLC.
 
@@ -87,9 +87,10 @@ Smart TVs, VLC on an Apple TV, Infuse, Plex and Jellyfin connect without a passw
 
 ## Problems
 
-| Problem                            | Try this                                                                                                                                             |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Freetvbox` isn't in the list      | Check that both devices are on the same home network and that sharing is on. Parental controls and a locked kids menu pause it. Then restart the app |
-| A channel won't start, or it stops | Another screen is watching live TV, or the tuners are busy. Stop one, or wait for a recording to finish                                              |
-| There's a picture but no sound     | Some players have no sound on SD channels. Use VLC                                                                                                   |
-| Subtitles don't show               | Most other players can't show the subtitles on Australian TV. Watch on the box if you need them                                                      |
+| Problem                                                | Try this                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Freetvbox` isn't in the list                          | Check that both devices are on the same home network and that sharing is on. Parental controls and a locked kids menu pause it. Then restart the app                                                                                                               |
+| VLC on an Apple TV shows computers but not `Freetvbox` | Install any update in the Apple TV's Settings › System › Software Updates, which also restarts it, then open VLC again. If it still isn't there, choose Network Stream in VLC and type the [playlist URL](#phone-tablet-or-computer), or use Infuse for recordings |
+| A channel won't start, or it stops                     | Another screen is watching live TV, or the tuners are busy. Stop one, or wait for a recording to finish                                                                                                                                                            |
+| There's a picture but no sound                         | Some players have no sound on SD channels. Use VLC                                                                                                                                                                                                                 |
+| Subtitles don't show                                   | Most other players can't show the subtitles on Australian TV. Watch on the box if you need them                                                                                                                                                                    |

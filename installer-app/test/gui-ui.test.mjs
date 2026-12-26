@@ -1,3 +1,4 @@
+import {OFFLINE_QUESTION} from '../../installer/src/alpine.js'
 import {CODE_AGAIN_QUESTION, CODE_QUESTION} from '../../installer/src/computer-pairing.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -25,6 +26,13 @@ const makeUi = ({answers = [], confirmed = null, clock} = {}) => {
   })
   return {ui, events, prompts}
 }
+
+test('the question about the internet has its own words and names its buttons', () => {
+  const {title, detail, yesLabel, noLabel, cautious} = promptCopy(OFFLINE_QUESTION)
+  assert.equal(title, 'Check the internet connection')
+  assert.match(detail, /choose Install anyway\.$/)
+  assert.deepEqual([yesLabel, noLabel, cautious], ['Install anyway', 'Stop', true])
+})
 
 const stepLabels = () => coreSourcesInApp().flatMap((file) =>
   [...fs.readFileSync(file, 'utf8').matchAll(/ui\.step\(\s*(['`])((?:(?!\1).)*)\1/g)]

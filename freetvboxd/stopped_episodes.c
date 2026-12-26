@@ -25,6 +25,8 @@
 #define NO_ID_SECONDS 300
 #define REMOVE_AFTER_SECONDS 60
 #define REMOVE_RETRY_SECONDS (24 * 60 * 60)
+#define FIRST_LOOK_SECONDS 45
+#define SECOND_LOOK_SECONDS 90
 #define UUID_TEXT 40
 #define FORM_TEXT 160
 #define LINE_SIZE (2 * UUID_TEXT + RECORDED_EPISODE_ID_SIZE + 32)
@@ -46,6 +48,8 @@ static int stopped_count;
 static struct aborted aborted[ABORTED_LIMIT];
 static int aborted_count;
 static int64_t next_removal;
+static int64_t last_skip;
+static int skipped_once;
 static int loaded;
 static pthread_mutex_t stopped_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -70,6 +74,8 @@ int stopped_episodes_note(const char *uuid) {
   pthread_mutex_lock(&stopped_lock);
   load();
   remember(&airing);
+  last_skip = monotonic_seconds();
+  skipped_once = 1;
   const int failed = save_stopped();
   pthread_mutex_unlock(&stopped_lock);
   printf("FREETVBOXD STOPPED_EPISODE CHANNEL=%s START=%lld ID=%s RC=%d\n", airing.channel,
@@ -110,6 +116,20 @@ int stopped_episodes_turn_off(const cJSON *entry) {
   const int failed = tvh_post_form("/api/idnode/save", form);
   printf("FREETVBOXD STOPPED_EPISODE REPEAT UUID=%s RECORDING=%d RC=%d\n", uuid, recording, failed);
   return !failed;
+}
+
+int stopped_episodes_next_check(int longest_wait) {
+  pthread_mutex_lock(&stopped_lock);
+  const int64_t since_skip = skipped_once ? monotonic_seconds() - last_skip : SECOND_LOOK_SECONDS;
+  pthread_mutex_unlock(&stopped_lock);
+  return stopped_episodes_wait_after(since_skip, longest_wait);
+}
+
+int stopped_episodes_wait_after(int64_t since_skip, int longest_wait) {
+  if (since_skip >= SECOND_LOOK_SECONDS) return longest_wait;
+  const int next_look = since_skip < FIRST_LOOK_SECONDS ? FIRST_LOOK_SECONDS : SECOND_LOOK_SECONDS;
+  const int wait = next_look - (int)since_skip;
+  return wait < longest_wait ? wait : longest_wait;
 }
 
 void stopped_episodes_remove_aborted(void) {

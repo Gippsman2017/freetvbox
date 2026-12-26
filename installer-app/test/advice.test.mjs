@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import {guiAdvice, describeFailure, markExact, nameButton} from '../src/advice.js'
 import {StepError, withAdvice} from '../../installer/src/ui.js'
 import {fullDriveAdvice, notBackAdvice} from '../../installer/src/install.js'
+import {bootstrapAlpine, requireInternet} from '../../installer/src/alpine.js'
 import {PROBLEMS} from '../../installer/src/drive-setup.js'
 import {coreSourcesInApp} from './core-sources.mjs'
 
@@ -73,6 +74,26 @@ test('the aerial advice says to click Try again', () => {
   assert.equal(guiAdvice('Check the aerial cable is plugged into the box\'s RF IN socket, then ' +
     'run install again.'), 'Check that the aerial cable is in the RF IN socket on the back of the ' +
     'box. Then click Try again.')
+})
+
+test('the internet advice names the button that goes on without the check', async () => {
+  const shell = {run: async () => ({code: 0, output: ''})}
+  const payload = {data: {'bootstrap-alpine.sh': fs.readFileSync(
+    new URL('../../alpine/bootstrap-alpine.sh', import.meta.url))}}
+  const fetchImpl = async () => { throw new TypeError('fetch failed') }
+  const {advice} = await requireInternet({shell, ui: {}, storage: {}, payload, fetchImpl})
+    .catch((error) => error)
+  assert.equal(guiAdvice(advice), 'Nothing was changed. Check that the internet works in your ' +
+    'home. Then click Try again. If the internet works for the box and only this computer is ' +
+    'blocked, try again and choose Install anyway.')
+})
+
+test('a box that reaches no download server gets advice for the app', async () => {
+  const shell = {run: async () => ({code: 1, output: 'BOOTSTRAP STOP no Alpine mirror worked'})}
+  const {advice} = await bootstrapAlpine({shell, isUnconfirmed: true}).catch((error) => error)
+  assert.equal(guiAdvice(advice), 'The box needs internet access to download the recorder, and ' +
+    'the clock of this computer must be right. Check both, then click Try again. To go back to ' +
+    'Service Mode instead, switch the box off and on at the wall.')
 })
 
 test('the PhoenixDVR advice has its own words in the app', () => {

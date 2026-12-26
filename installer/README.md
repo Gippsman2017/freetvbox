@@ -125,6 +125,8 @@ Set `FREETVBOX_RELEASES` to another release address to test the install scripts 
 
 The script also writes the embedded payload as `freetvbox-installer-payload.js`, listed in the signed checksums. When a release with that file is published, the `Desktop installer` workflow (`.github/workflows/desktop-installer.yml`) builds `Freetvbox-Installer-Mac-Apple-silicon.dmg` (arm64), `Freetvbox-Installer-Mac-Intel.dmg` (x64) and `Freetvbox-Installer-Windows.exe` (NSIS) from `installer-app/`, and attaches them to the release. If the files went onto an existing release with `gh release upload`, start the workflow by hand with `gh workflow run desktop-installer.yml -f tag=v<version>`.
 
+The signed list of checksums is made before the workflow runs, so it does not cover the `.dmg` and `.exe` files. To list them, download the three files of the release into a folder and run `node tools/desktop-app-sums.mjs <folder> <version>`. It writes `freetvbox-desktop-SHA256SUMS.txt` and prints the commands that sign and publish that list.
+
 To build both apps on a Mac from a local payload, run `npm ci` and then `npm run dist -- --mac --win` in `installer-app/`. They go to `build/desktop-installer/`. The Windows build from a Mac keeps the default Electron icon. `npm run fake` opens the app against a fake box, and `npm test` and `npm run test:e2e` test it.
 
 ## Tests

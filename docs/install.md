@@ -17,7 +17,7 @@ Allow about half an hour. You're only busy for the first few minutes, and then i
 - A network (Ethernet) cable that reaches from the box to your router. [Wi-Fi won't work for the install](/faq#can-i-install-over-wi-fi), but you can switch to it afterwards.
 - The TV aerial cable, plugged into the box.
 - A Mac (macOS 13 or later), a Windows 10 or 11 PC, or a [Linux PC](#via-the-command-line), on the same home network. It's fine if the computer is on Wi-Fi. You'll need an administrator account on it.
-- An internet connection, for about 130&nbsp;MB of downloads.
+- An internet connection, for about 160&nbsp;MB of downloads as well as the installer.
 
 If you've put PhoenixDVR on the box, read [Move from PhoenixDVR](/from-phoenix) first.
 

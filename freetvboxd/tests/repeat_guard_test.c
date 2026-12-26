@@ -53,6 +53,7 @@ struct tvheadend {
   int networks;
   int note_during_read;
   int skips_seen[4];
+  int64_t last_wait;
   char asked_channel[8];
   int64_t asked_start;
   char told[40];
@@ -70,6 +71,7 @@ int __wrap_pthread_cond_timedwait(pthread_cond_t *condition, pthread_mutex_t *lo
   const struct timespec *until);
 static void test_stopped_airing_stays_stopped(void);
 static void test_cancelled_airing_stays_cancelled(void);
+static void test_a_skip_is_checked_again_soon(void);
 static void test_started_repeat_stops_when_freetvboxd_starts(void);
 static void test_removals_are_spaced(void);
 static void test_running_recording_survives_a_restart(void);
@@ -112,6 +114,7 @@ int main(void) {
   now = (int64_t)time(NULL);
   test_stopped_airing_stays_stopped();
   test_cancelled_airing_stays_cancelled();
+  test_a_skip_is_checked_again_soon();
   test_started_repeat_stops_when_freetvboxd_starts();
   test_removals_are_spaced();
   test_running_recording_survives_a_restart();
@@ -173,6 +176,21 @@ static void test_cancelled_airing_stays_cancelled(void) {
   expect(!entry_named("b2")->enabled, test, "a reboot does not bring it back");
   expect(entry_named("b3")->enabled, test, "the next episode records");
   expect(manual->enabled, test, "Record on the cancelled airing records");
+}
+
+static void test_a_skip_is_checked_again_soon(void) {
+  const char *test = "check after a skip";
+  reset("freetvbox");
+  add("b1", "", now + HOUR, SCHEDULED);
+  run_freetvboxd(nothing);
+  expect(tvheadend->last_wait > 290, test, "no skip keeps the usual wait");
+  run_freetvboxd(cancel_first);
+  expect(!entry_named("b1")->enabled, test, "the skip turns it off");
+  expect(tvheadend->last_wait > 0 && tvheadend->last_wait <= 45, test, "the first look is soon");
+  expect(stopped_episodes_wait_after(44, 300) == 1, test, "the first look is at 45 seconds");
+  expect(stopped_episodes_wait_after(45, 300) == 45, test, "the second look is at 90 seconds");
+  expect(stopped_episodes_wait_after(90, 300) == 300, test, "the usual wait comes back");
+  expect(stopped_episodes_wait_after(10, 3) == 3, test, "a shorter wait stays");
 }
 
 static void test_started_repeat_stops_when_freetvboxd_starts(void) {
@@ -569,6 +587,9 @@ static int settle(void) {
 
 int __wrap_pthread_cond_timedwait(pthread_cond_t *condition, pthread_mutex_t *lock,
   const struct timespec *until) {
+  struct timespec time_now;
+  clock_gettime(CLOCK_MONOTONIC, &time_now);
+  tvheadend->last_wait = (int64_t)(until->tv_sec - time_now.tv_sec);
   atomic_fetch_add(&idle_waits, 1);
   return __real_pthread_cond_timedwait(condition, lock, until);
 }

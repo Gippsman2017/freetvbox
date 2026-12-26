@@ -99,6 +99,7 @@ Object.assign(HEADINGS, {
   'drive-ready-file': 'Saved on 23 December 2026, 6:05 pm.',
   'done-update': 'Freetvbox is updated',
   'done-repair': 'Freetvbox is repaired',
+  'done-repair-offline': 'Freetvbox is repaired',
   'confirm-no-return': 'To go back to Fetch, finish the install first, then choose Uninstall.',
   'confirm-going-back': 'Going back to Fetch…',
   'progress-stopped-check': 'Nothing was changed on the box, and your recordings are safe.',
@@ -321,7 +322,7 @@ test('Get ready goes on only with the ownership tick', () => {
   assert.match(actions, /Tick the line above to go on\./)
   assert.match(renderParts(fixtures['before-you-start-ticked']).actions,
     /data-action="show-service-mode">Next</)
-  assert.match(view.replace(/\s+/g, ' '), /While a Fetch account is active, Fetch’s terms limit changes/)
+  assert.match(view.replace(/\s+/g, ' '), /While an account is open, Fetch’s terms limit changes/)
 })
 
 const keyOrder = (name) => renderParts(fixtures[name]).view.match(/class="keys" role="img" aria-label="([^"]+)"/)?.[1]
@@ -587,6 +588,12 @@ test('Done warns about skipped channels only when there are some', () => {
   assert.doesNotMatch(renderParts(fixtures.done).view, /weak signal/)
 })
 
+test('a repair without internet warns that the packages were not updated', () => {
+  assert.match(renderParts(fixtures['done-repair-offline']).view,
+    /is-warning[\s\S]*<span>The recorder packages on the box were not updated/)
+  assert.doesNotMatch(renderParts(fixtures['done-repair']).view, /not updated/)
+})
+
 test('Confirm itself does not show the ownership check', () => {
   const {view, actions, overlay} = renderParts(fixtures.confirm)
   assert.match(actions, /data-action="install">Install</)
@@ -607,8 +614,8 @@ test('the ownership check has the three lines, the tick label and the link', () 
   const overlay = renderParts(fixtures.ownership).overlay.replace(/\s+/g, ' ')
   assert.match(overlay, /Is this box yours to change\?/)
   assert.match(overlay, /The box is yours: you bought it, or your internet provider let you keep it\. Boxes on hire, or with instalments still owing, belong to the provider until paid off\./)
-  assert.match(overlay, /You no longer use a Fetch subscription on this box\. While a Fetch account is active, Fetch’s terms limit changes to the box software\./)
-  assert.match(overlay, /This box is mine to change, and I no longer use Fetch on it\./)
+  assert.match(overlay, /Your Fetch account is closed, not just paused or suspended\. While an account is open, Fetch’s terms limit changes to the box software\./)
+  assert.match(overlay, /This box is mine to change, and my Fetch account is closed\./)
   assert.match(overlay, /data-action="open-ownership">Is my box mine to change\?/)
 })
 

@@ -15,7 +15,7 @@ test('the CLI prints the three ownership lines under a title', () => {
   assert.equal(ui.said[0], `# ${OWNERSHIP_TITLE}`)
   assert.deepEqual(ui.said.slice(1, 4), cliOwnershipLines)
   assert.match(ui.said[1], /^The box is yours: you bought it, or your internet provider let you keep it\./)
-  assert.match(ui.said[2], /^You no longer use a Fetch subscription on this box\./)
+  assert.match(ui.said[2], /^Your Fetch account is closed, not just paused or suspended\./)
 })
 
 test('the CLI line about going back names the real uninstall command', () => {

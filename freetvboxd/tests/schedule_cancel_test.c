@@ -183,6 +183,10 @@ int stopped_episodes_turn_off(const cJSON *entry) {
 
 void stopped_episodes_remove_aborted(void) {}
 
+int stopped_episodes_next_check(int longest_wait) {
+  return longest_wait;
+}
+
 int recording_state_gone(const char *uuid) {
   (void)uuid;
   return 0;

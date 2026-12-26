@@ -1,4 +1,5 @@
 import {StepError} from '../../installer/src/ui.js'
+import {OFFLINE_QUESTION} from '../../installer/src/alpine.js'
 import {phaseOfLabel, stepLine} from '../../installer/src/phases.js'
 import {finishQuestion, PUT_BACK_QUESTION} from '../../installer/src/uninstall.js'
 import {CODE_AGAIN_QUESTION, CODE_QUESTION} from '../../installer/src/computer-pairing.js'
@@ -29,7 +30,12 @@ const PROMPTS = {
     detail: 'With this stick in the box, PhoenixDVR starts at the next restart, and the install ' +
       'can\'t finish. Choose Stop, take the stick out, then try again. If this is not a ' +
       'PhoenixDVR stick, choose Install anyway.', yesLabel: 'Install anyway', noLabel: 'Stop',
-    cautious: true, warning: true}
+    cautious: true, warning: true},
+  [OFFLINE_QUESTION]: {kind: 'confirm', title: 'Check the internet connection',
+    detail: 'This computer can\'t reach the servers that the box downloads from. Choose Stop, ' +
+      'check that the internet works, then try again. If the internet works for the box and only ' +
+      'this computer is blocked, choose Install anyway.', yesLabel: 'Install anyway',
+    noLabel: 'Stop', cautious: true, warning: true}
 }
 
 const BUTTONS = [

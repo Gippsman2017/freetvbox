@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {bootstrapCommand} from '../src/install.js'
+import {bootstrapCommand} from '../src/alpine.js'
 
 const bootstrapScript = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
   '../../alpine/bootstrap-alpine.sh')
@@ -19,14 +19,21 @@ beforeEach(() => {
 const fakeApk = `#!/bin/sh
 echo "SSL_CERT_FILE=$SSL_CERT_FILE $*" >> "$APK_CALLS"
 root=""
+network=yes
+command=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) root=$2; shift ;;
     --version) echo "apk-tools 3"; exit 0 ;;
+    --no-network) network="" ;;
+    update|upgrade|add|audit|fix) command=\${command:-$1} ;;
   esac
   shift
 done
+if [ "$command" = audit ]; then echo "$FAKE_AUDIT"; exit 0; fi
+if [ -z "$network" ]; then exit $FAKE_MISSING; fi
 grep -q "$FAILING_MIRROR" "$root/etc/apk/repositories" && exit 1
+[ "$command" = "$FAILING_COMMAND" ] && { echo "ERROR: broken package"; exit 1; }
 mkdir -p "$root/usr/bin" "$root/lib/apk/db"
 touch "$root/lib/apk/db/installed"
 printf '#!/bin/sh\\n' > "$root/usr/bin/tvheadend"
@@ -64,7 +71,8 @@ esac
 exit 0
 `
 
-const runBootstrap = ({failingMirror = 'none', clock} = {}) => {
+const runBootstrap = ({failingMirror = 'none', failingCommand = 'none', audit = '',
+  missing = false, clock} = {}) => {
   const fakeBin = path.join(sandbox, 'bin')
   fs.mkdirSync(fakeBin, {recursive: true})
   fs.writeFileSync(path.join(fakeBin, 'date'), fakeDate, {mode: 0o755})
@@ -78,6 +86,9 @@ const runBootstrap = ({failingMirror = 'none', clock} = {}) => {
       BOOTSTRAP_PACKAGES: path.join(sandbox, 'shipped'),
       APK_CALLS: path.join(sandbox, 'apk-calls'),
       FAILING_MIRROR: failingMirror,
+      FAILING_COMMAND: failingCommand,
+      FAKE_AUDIT: audit,
+      FAKE_MISSING: missing ? '1' : '0',
       FAKE_CLOCK: path.join(sandbox, 'clock'),
       FAKE_SET_FORM: clock?.form ?? 'none',
       ...(clock ? {COMPUTER_EPOCH: String(COMPUTER_EPOCH), COMPUTER_UTC: '2026-12-19 05:06:07',
@@ -125,6 +136,62 @@ test('the bootstrap stops when every mirror fails', () => {
   const result = runBootstrap({failingMirror: 'https'})
   assert.notEqual(result.status, 0)
   assert.match(result.stdout, /STOP no Alpine mirror worked over HTTPS/)
+})
+
+const shipToInstalledBox = () => {
+  shipPackages()
+  assert.equal(runBootstrap().status, 0)
+  fs.rmSync(path.join(sandbox, 'apk-calls'))
+}
+
+test('a repair with no mirror keeps the installed packages and says they were not updated', () => {
+  shipToInstalledBox()
+  const result = runBootstrap({failingMirror: 'https'})
+  assert.equal(result.status, 0, result.stdout)
+  const seenByInstaller = result.stdout.trim().split('\n').slice(-4).join('\n')
+  assert.match(seenByInstaller, /^BOOTSTRAP NOT_UPDATED /m)
+  assert.match(seenByInstaller, /^BOOTSTRAP DONE 3\.25\.0$/m)
+  assert.match(repositories(), /^https:\/\/dl-cdn\.alpinelinux\.org\/alpine\/v3\.25\/main$/m)
+})
+
+test('a repair with a mirror does not say that the packages were kept', () => {
+  shipToInstalledBox()
+  const result = runBootstrap()
+  assert.equal(result.status, 0, result.stdout)
+  assert.doesNotMatch(result.stdout, /NOT_UPDATED/)
+})
+
+test('a repair with no mirror stops when a package is missing', () => {
+  shipToInstalledBox()
+  const result = runBootstrap({failingMirror: 'https', missing: true})
+  assert.notEqual(result.status, 0)
+  assert.match(result.stdout, /STOP no Alpine mirror worked over HTTPS/)
+  assert.doesNotMatch(result.stdout, /NOT_UPDATED|DONE/)
+})
+
+test('a repair with no mirror stops when a package file is damaged or gone', () => {
+  for (const audit of ['U usr/bin/tvheadend', 'X usr/bin/tvheadend']) {
+    fs.rmSync(path.join(sandbox, 'root'), {recursive: true, force: true})
+    shipToInstalledBox()
+    const result = runBootstrap({failingMirror: 'https', audit})
+    assert.notEqual(result.status, 0)
+    assert.match(result.stdout, /STOP damaged file on the box: \/usr\/bin\/tvheadend$/m)
+  }
+})
+
+test('a repair stops when a mirror answers but its packages do not install', () => {
+  shipToInstalledBox()
+  const result = runBootstrap({failingCommand: 'upgrade'})
+  assert.notEqual(result.status, 0)
+  assert.match(result.stdout, /STOP the Alpine packages did not install: ERROR: broken package/)
+  assert.doesNotMatch(result.stdout, /NOT_UPDATED/)
+})
+
+test('a repair with a mirror downloads a damaged package again', () => {
+  shipToInstalledBox()
+  const result = runBootstrap({audit: 'tvheadend-4.3_git20260214-r2\nlibjpeg-turbo-3.1-r0'})
+  assert.equal(result.status, 0, result.stdout)
+  assert.ok(apkCalls().some((call) => call.endsWith(' fix tvheadend libjpeg-turbo')))
 })
 
 test('the bootstrap stops when the certificate bundle is missing', () => {
