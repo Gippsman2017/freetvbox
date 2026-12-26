@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1117">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<title>API reference | Freetvbox</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/fonts/figtree-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/api-page.css">
+<script type="module" src="/api-page.js"></script>
+</head>
+<body class="api-page">
+<header class="api-bar">
+  <a class="api-back" href="/">Freetvbox</a>
+  <nav class="api-tabs" aria-label="API">
+    <button type="button" data-spec="web-app" aria-pressed="true">Web app</button>
+    <button type="button" data-spec="freetvboxd" aria-pressed="false">freetvboxd</button>
+  </nav>
+</header>
+<main class="api-main">
+  <div id="api-intro"></div>
+  <div class="api-tools">
+    <label class="field-label" for="api-search">Search endpoints</label>
+    <input class="api-search" id="api-search" type="search" placeholder="status, /guide, POST" autocomplete="off">
+    <span class="detail" id="api-count"></span>
+  </div>
+  <div id="api-groups"></div>
+</main>
+</body>
+</html>

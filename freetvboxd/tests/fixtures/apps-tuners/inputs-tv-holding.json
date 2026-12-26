@@ -1,0 +1,15 @@
+{
+ "entries": [
+  {
+   "uuid": "",
+   "input": "IPTV #1",
+   "stream": "191.500 MHz in Freetvbox",
+   "subs": 1,
+   "weight": 500,
+   "pids": [],
+   "signal": 0,
+   "bps": 19771584
+  }
+ ],
+ "totalCount": 1
+}

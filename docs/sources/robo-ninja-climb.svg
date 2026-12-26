@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A robot with a headband that jumps between two walls of spikes">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<rect x="34" y="22" width="38" height="44" rx="9" fill="#3a4856"/>
+<rect x="34" y="72" width="38" height="44" rx="9" fill="#3ba4ff"/>
+<rect x="34" y="122" width="38" height="44" rx="9" fill="#3a4856"/>
+<rect x="34" y="172" width="38" height="44" rx="9" fill="#3ba4ff"/>
+<rect x="248" y="22" width="38" height="44" rx="9" fill="#3ba4ff"/>
+<rect x="248" y="72" width="38" height="44" rx="9" fill="#3a4856"/>
+<rect x="248" y="122" width="38" height="44" rx="9" fill="#3ba4ff"/>
+<rect x="248" y="172" width="38" height="44" rx="9" fill="#3a4856"/>
+<path d="M78 28L98 39L78 50Z" fill="#f28c28" stroke="#f28c28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 54L98 65L78 76Z" fill="#f28c28" stroke="#f28c28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 178L98 189L78 200Z" fill="#f28c28" stroke="#f28c28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M242 96L222 107L242 118Z" fill="#f28c28" stroke="#f28c28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M242 122L222 133L242 144Z" fill="#f28c28" stroke="#f28c28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M242 148L222 159L242 170Z" fill="#f28c28" stroke="#f28c28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(166 92) rotate(12) scale(1.2)"><rect x="-23" y="-24" width="46" height="38" rx="10" fill="#0b1117"/><rect x="-23" y="-24" width="46" height="38" rx="10" fill="none" stroke="#83919f" stroke-width="6"/><rect x="-26" y="-15" width="52" height="11" rx="4" fill="#f5c542"/><path d="M-26 -10L-42 -18M-26 -8L-41 -3" fill="none" stroke="#f5c542" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-6" cy="4" r="3.5" fill="#e9eef3"/><circle cx="10" cy="4" r="3.5" fill="#e9eef3"/><path d="M-12 20V34H14V20M-12 26L-26 36M14 24L28 14M-6 38L-14 52L-26 50M8 38L20 48L16 60" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="128" y="170" width="14" height="9" rx="4" fill="#26323e" transform="rotate(-40 135 174)"/>
+<rect x="110" y="188" width="12" height="8" rx="3" fill="#26323e" transform="rotate(-40 116 192)"/>
+</g>
+</svg>

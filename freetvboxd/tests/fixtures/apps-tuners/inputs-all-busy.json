@@ -1,0 +1,35 @@
+{
+ "entries": [
+  {
+   "uuid": "",
+   "input": "IPTV #1",
+   "stream": "177.500 MHz in Freetvbox",
+   "subs": 2,
+   "weight": 100,
+   "pids": [],
+   "signal": 0,
+   "bps": 19771584
+  },
+  {
+   "uuid": "",
+   "input": "IPTV #2",
+   "stream": "191.500 MHz in Freetvbox",
+   "subs": 1,
+   "weight": 500,
+   "pids": [],
+   "signal": 0,
+   "bps": 19771584
+  },
+  {
+   "uuid": "",
+   "input": "IPTV #1",
+   "stream": "184.500 MHz in Freetvbox",
+   "subs": 1,
+   "weight": 500,
+   "pids": [],
+   "signal": 0,
+   "bps": 19771584
+  }
+ ],
+ "totalCount": 3
+}

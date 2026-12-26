@@ -1,0 +1,135 @@
+--- a/libavformat/http.c
++++ b/libavformat/http.c
+@@ -222,6 +222,8 @@
+     av_url_split(proto, sizeof(proto), auth, sizeof(auth),
+                  hostname, sizeof(hostname), &port,
+                  path1, sizeof(path1), s->location);
++    if (strcmp(proto, "http") && strcmp(proto, "https"))
++        return AVERROR(EPROTONOSUPPORT);
+     ff_url_join(hoststr, sizeof(hoststr), NULL, NULL, hostname, port, NULL);
+ 
+     env_http_proxy = getenv_utf8("http_proxy");
+@@ -374,6 +376,10 @@
+ 
+     cached = redirect_cache_get(s);
+     if (cached) {
++        if (redirects++ >= MAX_REDIRECTS) {
++            ret = AVERROR(EIO);
++            goto fail;
++        }
+         av_free(s->location);
+         s->location = av_strdup(cached);
+         if (!s->location) {
+@@ -1243,7 +1249,8 @@
+                 av_log(h, AV_LOG_WARNING, "Unable to parse '%s'\n", p);
+         } else if (!av_strcasecmp(tag, "Icy-MetaInt")) {
+             s->icy_metaint = strtoull(p, NULL, 10);
+-        } else if (!av_strncasecmp(tag, "Icy-", 4)) {
++        } else if (!av_strncasecmp(tag, "Icy-", 4) ||
++                   !av_strcasecmp(tag, "CaptionInfo.sec")) {
+             if ((ret = parse_icy(s, tag, p)) < 0)
+                 return ret;
+         } else if (!av_strcasecmp(tag, "Content-Encoding")) {
+@@ -1849,7 +1856,7 @@
+             ret = http_read_stream_all(h, data, len);
+             if (ret < 0)
+                 return ret;
+-            data[len + 1] = 0;
++            data[len] = 0;
+             if ((ret = av_opt_set(s, "icy_metadata_packet", data, 0)) < 0)
+                 return ret;
+             update_metadata(h, data);
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -80,6 +80,7 @@
+ 
+ #include "qtpalette.h"
+ 
++#define CUES_END_GAP_US (120 * INT64_C(1000000))
+ #define EBML_UNKNOWN_LENGTH  UINT64_MAX /* EBML unknown length, in uint64_t */
+ #define NEEDS_CHECKING                2 /* Indicates that some error checks
+                                          * still need to be performed */
+@@ -296,6 +297,8 @@
+ 
+     uint32_t palette[AVPALETTE_COUNT];
+     int has_palette;
++    int nb_cues;
++    int cues_checked;
+ } MatroskaTrack;
+ 
+ typedef struct MatroskaAttachment {
+@@ -2011,11 +2014,12 @@
+         for (j = 0; j < pos_list->nb_elem; j++) {
+             MatroskaTrack *track = matroska_find_track_by_num(matroska,
+                                                               pos[j].track);
+-            if (track && track->stream)
++            if (track && track->stream &&
+                 av_add_index_entry(track->stream,
+                                    pos[j].pos + matroska->segment_start,
+                                    index[i].time / index_scale, 0, 0,
+-                                   AVINDEX_KEYFRAME);
++                                   AVINDEX_KEYFRAME) >= 0)
++                track->nb_cues++;
+         }
+     }
+ }
+@@ -4308,8 +4312,47 @@
+             return (ret < 0) ? ret : AVERROR_EOF;
+         if (matroska_parse_cluster(matroska) < 0 && !matroska->done)
+             ret = matroska_resync(matroska, matroska->resync_pos);
++    }
++
++    return 0;
++}
++
++static int matroska_cues_hold_each_key(MatroskaDemuxContext *matroska,
++                                       MatroskaTrack *track)
++{
++    const FFStream *const sti = cffstream(track->stream);
++    const int nb = sti->nb_index_entries;
++    int64_t end;
++
++    if (nb < 2 || nb > track->nb_cues)
++        return 0;
++    if (track->cues_checked)
++        return 1;
++    end = sti->index_entries[nb - 1].pos;
++    matroska_reset_status(matroska, 0, sti->index_entries[nb - 2].pos);
++    while (sti->nb_index_entries == nb && avio_tell(matroska->ctx->pb) < end) {
++        matroska_clear_queue(matroska);
++        if (matroska_parse_cluster(matroska) < 0)
++            return 0;
+     }
++    track->cues_checked = sti->nb_index_entries == nb;
++    return track->cues_checked;
++}
+ 
++static int matroska_cues_are_whole(MatroskaDemuxContext *matroska,
++                                   const AVStream *st)
++{
++    const FFStream *const sti = cffstream(st);
++    const double length_us = matroska->duration * matroska->time_scale / 1000;
++    const int64_t last_us = av_rescale_q(sti->index_entries[sti->nb_index_entries - 1].timestamp,
++                                         st->time_base, AV_TIME_BASE_Q);
++    MatroskaTrack *tracks = matroska->tracks.elem;
++
++    if (!(length_us > 0) || last_us + CUES_END_GAP_US < length_us)
++        return 0;
++    for (int i = 0; i < matroska->tracks.nb_elem; i++)
++        if (tracks[i].stream == st)
++            return matroska_cues_hold_each_key(matroska, &tracks[i]);
+     return 0;
+ }
+ 
+@@ -4332,8 +4375,9 @@
+         goto err;
+     timestamp = FFMAX(timestamp, sti->index_entries[0].timestamp);
+ 
+-    if ((index = av_index_search_timestamp(st, timestamp, flags)) < 0 ||
+-         index == sti->nb_index_entries - 1) {
++    index = av_index_search_timestamp(st, timestamp, flags);
++    if ((index < 0 || index == sti->nb_index_entries - 1) &&
++        !matroska_cues_are_whole(matroska, st)) {
+         matroska_reset_status(matroska, 0, sti->index_entries[sti->nb_index_entries - 1].pos);
+         while ((index = av_index_search_timestamp(st, timestamp, flags)) < 0 ||
+                index == sti->nb_index_entries - 1) {

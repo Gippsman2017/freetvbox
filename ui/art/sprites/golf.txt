@@ -1,0 +1,6 @@
+alpha 608
+golf-star 0 0 24 24
+golf-star-used 32 0 24 24
+golf-gauge-frame 64 0 108 603
+golf-gauge-fill 176 0 108 603
+golf-gauge-marker 288 0 93 27

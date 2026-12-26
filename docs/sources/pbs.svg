@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="Shelves full of records, with one record half out of its sleeve">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<rect x="32" y="34" width="13" height="70" rx="4" fill="#3ba4ff"/><rect x="49" y="34" width="13" height="70" rx="4" fill="#3a4856"/><rect x="66" y="34" width="13" height="70" rx="4" fill="#f28c28"/><rect x="83" y="34" width="13" height="70" rx="4" fill="#f5c542"/><rect x="100" y="34" width="13" height="70" rx="4" fill="#3ba4ff"/><rect x="117" y="34" width="13" height="70" rx="4" fill="#3a4856"/><rect x="134" y="34" width="13" height="70" rx="4" fill="#f5c542"/><rect x="151" y="34" width="13" height="70" rx="4" fill="#f28c28"/>
+<path d="M22 110H298M22 212H298" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="32" y="136" width="13" height="70" rx="4" fill="#f5c542"/><rect x="49" y="136" width="13" height="70" rx="4" fill="#3ba4ff"/><rect x="66" y="136" width="13" height="70" rx="4" fill="#3a4856"/><rect x="83" y="136" width="13" height="70" rx="4" fill="#f28c28"/><rect x="100" y="136" width="13" height="70" rx="4" fill="#3a4856"/><rect x="117" y="136" width="13" height="70" rx="4" fill="#3ba4ff"/><rect x="134" y="136" width="13" height="70" rx="4" fill="#f28c28"/><rect x="151" y="136" width="13" height="70" rx="4" fill="#f5c542"/><rect x="168" y="136" width="13" height="70" rx="4" fill="#3ba4ff"/><rect x="185" y="136" width="13" height="70" rx="4" fill="#3a4856"/><rect x="202" y="136" width="13" height="70" rx="4" fill="#f5c542"/><rect x="219" y="136" width="13" height="70" rx="4" fill="#f28c28"/><rect x="236" y="136" width="13" height="70" rx="4" fill="#3ba4ff"/><rect x="253" y="136" width="13" height="70" rx="4" fill="#3a4856"/><rect x="270" y="136" width="13" height="70" rx="4" fill="#f28c28"/>
+<circle cx="238" cy="69" r="31" fill="#26323e"/>
+<circle cx="238" cy="69" r="21" fill="none" stroke="#3a4856" stroke-width="4"/>
+<circle cx="238" cy="69" r="9" fill="#f28c28"/>
+<rect x="172" y="34" width="68" height="70" rx="8" fill="#0b1117"/>
+<rect x="174" y="34" width="64" height="70" rx="8" fill="#f5c542"/>
+<circle cx="206" cy="69" r="14" fill="#0b1117"/>
+<circle cx="206" cy="69" r="5" fill="#3ba4ff"/>
+</g>
+</svg>

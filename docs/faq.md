@@ -1,0 +1,82 @@
+---
+title: FAQ
+description: Answers to common questions about Freetvbox and the Fetch Mighty.
+---
+
+# FAQ
+
+## Which Fetch boxes does it work on?
+
+Only the Fetch Mighty, model `M616T`. It won't install on any other Fetch box, and the installer checks yours before it changes anything.
+
+## Do I need a Fetch account?
+
+No. You don't need a Fetch account or a subscription.
+
+## Can I install over Wi-Fi?
+
+No, you need a network cable between the box and your router for the install. The box's Wi-Fi is off in Service Mode, so the cable is the only way your computer can reach it. Your computer can stay on Wi-Fi.
+
+Once Freetvbox is on the box, you can use Wi-Fi and put the cable away. If Fetch was already on your Wi-Fi, the box joins it again by itself. Otherwise you choose your network in Settings › Network › Wi-Fi.
+
+The cable goes from the port labelled INTERNET on the back of the box to any free LAN port on your router. [Connect the box](/install#_1-connect-the-box) has the steps.
+
+If you don't have a cable, look in the box your modem or router came in. Otherwise, any standard Ethernet cable will do, such as Cat 5e or Cat 6. Officeworks, JB Hi-Fi and Bunnings sell them. Measure the distance first, because the box has to be near your TV and aerial while the cable reaches the router.
+
+## Does it need the internet?
+
+You need it for the install. After that, TV, the guide and recordings all come through the aerial, so they work without it. The internet adds channel logos, programme pictures, updates, [streams](/your-streams) and [Away from home](/away-from-home).
+
+## What happens to my Fetch recordings?
+
+They stay on the hard drive. The installer can bring them into Freetvbox, and an uninstall moves them back. See [Fetch recordings](/install#fetch-recordings).
+
+## Can I go back to Fetch?
+
+Yes. The Fetch software stays on the box, and an [uninstall](/uninstall) starts it again. To use the Fetch service you need a subscription, and a box that Fetch has cancelled may stay cancelled, so [read this first](/uninstall#before-you-start).
+
+## Is my box mine to change?
+
+If you bought your Fetch box outright, from a shop, from Fetch, or from your internet provider, the hardware belongs to you.
+
+Some internet providers supplied boxes on hire instead, and asked for them back when the service ended. If your bills showed a monthly box hire charge, or your plan summary mentioned a non-return fee, check with that provider before you install Freetvbox.
+
+If you still pay for the box in monthly instalments, the provider terms we have read pass ownership to you only after the last payment.
+
+An open Fetch account comes with Fetch's terms, which limit changes to the box software. Read the terms you accepted before you install.
+
+To check how you got the box:
+
+1. Find the receipt. A shop receipt shows a sale.
+2. Check old bills. A one-off charge for the box, or fixed repayments, means you bought it. A monthly box hire or rental charge means the provider owns it.
+3. Read your plan summary or terms. A non-return fee, or a clause that says the box must go back, means the provider expected it back.
+4. Check the emails from when you cancelled. A return label or a warning about a non-return fee means the same.
+
+A provider's name or logo on the box or its start-up screen shows who supplied the box, not who owns it.
+
+> [!NOTE]<br>
+> This answer comes from the published terms of Fetch and of internet providers. It is not legal advice.
+
+## Can I install on a box with the newest Fetch firmware?
+
+Probably. I haven't tested every version, but one box with Fetch firmware `3.7.12096` installed with no problem. Freetvbox doesn't run on the Fetch firmware at all.
+
+The catch is [Service Mode](/service-mode). You press those keys while the Fetch firmware is starting, and a future Fetch update could take them away. I haven't heard of one that has.
+
+So until you install, keep the box off the internet so it can't download an update. The easiest way is to leave it switched off at the wall.
+
+## Can I install over PhoenixDVR?
+
+It should work, but it's currently untested. Take the PhoenixDVR USB stick out first and keep it out. Your PhoenixDVR recordings stay on the hard drive, but Freetvbox won't list them. See [Move from PhoenixDVR](/from-phoenix).
+
+## What happens if the hard drive fails?
+
+You lose the recordings, the settings and Freetvbox itself, because they're all on it. The box checks the drive every hour and warns you on the TV when it's wearing out. See [Failed hard drive](/hard-drive).
+
+## Terms and the law
+
+- Freetvbox receives only unencrypted free-to-air broadcasts. It has no decryption.
+- Install it only on a box that you own.
+- A change to the box software may breach the terms of a Fetch or Telstra service. You install Freetvbox by your own choice.
+- Recordings are for your own household.
+- Freetvbox comes with no console games. Add only games that you have the right to play.

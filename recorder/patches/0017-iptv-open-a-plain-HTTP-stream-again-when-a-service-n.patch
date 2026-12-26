@@ -1,0 +1,245 @@
+From 39b57b4b89be84278fab2d3fa9be63d9fa32d454 Mon Sep 17 00:00:00 2001
+From: James Furey <1914481+furey@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 15:42:33 +1100
+Subject: [PATCH] iptv: open a plain HTTP stream again when a service needs it
+
+---
+ src/input/mpegts/iptv/iptv_http.c | 145 +++++++++++++++++++++++++-----
+ 1 file changed, 125 insertions(+), 20 deletions(-)
+
+diff --git a/src/input/mpegts/iptv/iptv_http.c b/src/input/mpegts/iptv/iptv_http.c
+index 329436c..e86bd9f 100644
+--- a/src/input/mpegts/iptv/iptv_http.c
++++ b/src/input/mpegts/iptv/iptv_http.c
+@@ -35,6 +35,10 @@ typedef struct http_priv {
+   iptv_mux_t    *im;
+   http_client_t *hc;
+   gtimer_t       kick_timer;
++  gtimer_t       reopen_timer;
++  char          *raw_url;
++  uint8_t        playlist;
++  uint8_t        ended;
+   uint8_t        shutdown;
+   uint8_t        started;
+   uint8_t        unpause;
+@@ -62,6 +66,10 @@ typedef struct http_priv {
+ /***/
+ 
+ static int iptv_http_complete_key ( http_client_t *hc );
++static int iptv_http_open ( http_priv_t *hp, const url_t *u );
++static void iptv_http_reopen_cb ( void *aux );
++static void iptv_http_ended ( http_client_t *hc );
++static void iptv_http_conn_closed ( http_client_t *hc, int result );
+ 
+ /*
+  *
+@@ -235,6 +243,7 @@ iptv_http_header ( http_client_t *hc )
+         return 0;
+       }
+       hp->m3u_header++;
++      hp->playlist = 1;
+       sbuf_reset(&hp->m3u_sbuf, 8192);
+       sbuf_reset(&hp->key_sbuf, 32);
+       hp->hls_encrypted = 0;
+@@ -312,6 +321,7 @@ iptv_http_data
+   }
+   hp->off += len;
+ 
++  hp->ended = 0;
+   if (len > 0)
+     if (iptv_input_recv_packets(im, len) == 1)
+       pause = hc->hc_pause = 1;
+@@ -505,11 +515,84 @@ fin:
+       } else {
+         goto url;
+       }
++    } else {
++      iptv_http_ended(hc);
+     }
+   }
+   return 0;
+ }
+ 
++/*
++ * The server closed a plain stream, but the mux stays active for its
++ * subscribers. Open it again as soon as a service needs it.
++ */
++static int
++iptv_http_needed ( iptv_mux_t *im )
++{
++  mpegts_service_t *s;
++
++  LIST_FOREACH(s, &im->mm_services, s_dvb_mux_link)
++    if (s->s_status == SERVICE_RUNNING)
++      return 1;
++  return 0;
++}
++
++static void
++iptv_http_ended ( http_client_t *hc )
++{
++  http_priv_t *hp = hc->hc_aux;
++
++  if (hp && !hp->shutdown && !hp->playlist)
++    gtimer_arm_rel(&hp->reopen_timer, iptv_http_reopen_cb, hp, 1);
++}
++
++static void
++iptv_http_conn_closed ( http_client_t *hc, int result )
++{
++  iptv_http_ended(hc);
++}
++
++static void
++iptv_http_reopen_cb ( void *aux )
++{
++  http_priv_t *hp = aux;
++  iptv_mux_t *im = hp->im;
++  http_client_t *hc;
++  url_t u;
++  int r = -1;
++
++  lock_assert(&global_lock);
++
++  if (hp->shutdown || !im->mm_active)
++    return;
++  if (iptv_http_needed(im)) {
++    if (!hp->ended)
++      tvhinfo(LS_IPTV, "%s - the stream ended, opening it again", im->mm_nicename);
++    hp->ended = 1;
++    hc = hp->hc;
++    hp->shutdown = 1;
++    if (hc)
++      http_client_close(hc);
++    urlinit(&u);
++    tvh_mutex_lock(&iptv_lock);
++    hp->hc = NULL;
++    hp->shutdown = 0;
++    hp->off = 0;
++    hp->unpause = 0;
++    hp->m3u_header = 0;
++    im->im_pcr = PTS_UNSET;
++    im->im_pcr_pid = MPEGTS_PID_NONE;
++    sbuf_reset(&im->mm_iptv_buffer, IPTV_BUF_SIZE);
++    if (!urlparse(hp->raw_url, &u))
++      r = iptv_http_open(hp, &u);
++    tvh_mutex_unlock(&iptv_lock);
++    urlreset(&u);
++    if (!r)
++      return;
++  }
++  gtimer_arm_rel(&hp->reopen_timer, iptv_http_reopen_cb, hp, 1);
++}
++
+ static int
+ iptv_http_complete_key
+   ( http_client_t *hc )
+@@ -560,6 +643,7 @@ iptv_http_free( http_priv_t *hp )
+   sbuf_free(&hp->key_sbuf);
+   htsmsg_destroy(hp->hls_m3u);
+   htsmsg_destroy(hp->hls_key);
++  free(hp->raw_url);
+   free(hp->hls_url);
+   free(hp->hls_url_after_key);
+   free(hp->hls_key_url);
+@@ -571,39 +655,56 @@ iptv_http_free( http_priv_t *hp )
+  * Setup HTTP(S) connection
+  */
+ static int
+-iptv_http_start
+-  ( iptv_input_t *mi, iptv_mux_t *im, const char *raw, const url_t *u )
++iptv_http_open ( http_priv_t *hp, const url_t *u )
+ {
+-  http_priv_t *hp;
+   http_client_t *hc;
+-  int r;
+ 
+-  sbuf_reset_and_alloc(&im->mm_iptv_buffer, IPTV_BUF_SIZE);
+-
+-  hp = calloc(1, sizeof(*hp));
+-  hp->mi = mi;
+-  hp->im = im;
+   if (!(hc = http_client_connect(hp, HTTP_VERSION_1_1, u->scheme,
+-                                 u->host, u->port, NULL))) {
+-    iptv_http_free(hp);
+-    return SM_CODE_TUNING_FAILED;
+-  }
++                                 u->host, u->port, NULL)))
++    return -1;
+   hc->hc_hdr_create      = iptv_http_create_header;
+   hc->hc_hdr_received    = iptv_http_header;
+   hc->hc_data_received   = iptv_http_data;
+   hc->hc_data_complete   = iptv_http_complete;
++  hc->hc_conn_closed     = iptv_http_conn_closed;
+   hc->hc_handle_location = 1;        /* allow redirects */
+   hc->hc_io_size         = 128*1024; /* increase buffering */
+   hp->hc = hc;
++  if (!hp->started) {
++    hp->started = 1;
++    iptv_input_mux_started(hp->mi, hp->im, 1);
++  }
++  http_client_register(hc);          /* register to the HTTP thread */
++  if (http_client_simple(hc, u) < 0) {
++    hp->hc = NULL;
++    hp->shutdown = 1;
++    tvh_mutex_unlock(&iptv_lock);
++    http_client_close(hc);
++    tvh_mutex_lock(&iptv_lock);
++    hp->shutdown = 0;
++    return -1;
++  }
++  return 0;
++}
++
++static int
++iptv_http_start
++  ( iptv_input_t *mi, iptv_mux_t *im, const char *raw, const url_t *u )
++{
++  http_priv_t *hp;
++
++  sbuf_reset_and_alloc(&im->mm_iptv_buffer, IPTV_BUF_SIZE);
++
++  hp = calloc(1, sizeof(*hp));
++  hp->mi = mi;
++  hp->im = im;
++  hp->raw_url = strdup(raw);
+   im->im_data = hp;
+   sbuf_init(&hp->m3u_sbuf);
+   sbuf_init(&hp->key_sbuf);
+-  iptv_input_mux_started(hp->mi, im, 1);
+-  http_client_register(hc);          /* register to the HTTP thread */
+-  r = http_client_simple(hc, u);
+-  if (r < 0) {
+-    iptv_http_free(hp);
++  if (iptv_http_open(hp, u)) {
+     im->im_data = NULL;
++    iptv_http_free(hp);
+     return SM_CODE_TUNING_FAILED;
+   }
+ 
+@@ -621,8 +722,11 @@ iptv_http_stop
+ 
+   hp->shutdown = 1;
+   gtimer_disarm(&hp->kick_timer);
++  gtimer_disarm(&hp->reopen_timer);
+   tvh_mutex_unlock(&iptv_lock);
+-  http_client_close(hp->hc);
++  if (hp->hc)
++    http_client_close(hp->hc);
++  gtimer_disarm(&hp->reopen_timer);
+   tvh_mutex_lock(&iptv_lock);
+   hp->hc = NULL;
+   im->im_data = NULL;
+@@ -640,7 +744,8 @@ iptv_http_pause
+   http_priv_t *hp = im->im_data;
+ 
+   assert(pause == 0);
+-  http_client_unpause(hp->hc);
++  if (hp->hc)
++    http_client_unpause(hp->hc);
+ }
+ 
+ /*
+-- 
+2.39.3 (Apple Git-146)
+

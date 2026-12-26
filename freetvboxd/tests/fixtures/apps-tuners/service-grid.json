@@ -1,0 +1,237 @@
+{
+ "entries": [
+  {
+   "uuid": "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b21",
+   "network": "Freetvbox",
+   "multiplex": "177.500 MHz",
+   "multiplex_uuid": "3b1f6a2e9c0d4e8f8a7b6c5d4e3f2a10",
+   "sid": 1360,
+   "lcn": 7,
+   "svcname": "7 Sydney",
+   "provider": "Seven Network",
+   "dvb_servicetype": 1,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a401"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b22",
+   "network": "Freetvbox",
+   "multiplex": "177.500 MHz",
+   "multiplex_uuid": "3b1f6a2e9c0d4e8f8a7b6c5d4e3f2a10",
+   "sid": 1361,
+   "lcn": 70,
+   "svcname": "7HD Sydney",
+   "provider": "Seven Network",
+   "dvb_servicetype": 25,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a402"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b23",
+   "network": "Freetvbox",
+   "multiplex": "177.500 MHz",
+   "multiplex_uuid": "3b1f6a2e9c0d4e8f8a7b6c5d4e3f2a10",
+   "sid": 1362,
+   "lcn": 72,
+   "svcname": "7two Sydney",
+   "provider": "Seven Network",
+   "dvb_servicetype": 1,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a403"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b24",
+   "network": "Freetvbox",
+   "multiplex": "177.500 MHz",
+   "multiplex_uuid": "3b1f6a2e9c0d4e8f8a7b6c5d4e3f2a10",
+   "sid": 1365,
+   "lcn": 76,
+   "svcname": "7flix Sydney",
+   "provider": "Seven Network",
+   "dvb_servicetype": 1,
+   "enabled": false,
+   "auto": 0,
+   "channel": [],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "d2b8f1c36e4a5b7fac9d8e7f6a5b4c31",
+   "network": "Freetvbox",
+   "multiplex": "184.500 MHz",
+   "multiplex_uuid": "5e2d8c7b6a594837a2b1c0d9e8f7a6b5",
+   "sid": 785,
+   "lcn": 30,
+   "svcname": "SBS ONE HD",
+   "provider": "SBS",
+   "dvb_servicetype": 25,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a405"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "e3c9a2d47f5b6c8abd0e9f8a7b6c5d41",
+   "network": "Freetvbox",
+   "multiplex": "191.500 MHz",
+   "multiplex_uuid": "8f02fa775b25a3b0d8ec1a6973f63fda",
+   "sid": 1072,
+   "lcn": 90,
+   "svcname": "9HD Sydney",
+   "provider": "Nine Network Australia",
+   "dvb_servicetype": 25,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a406"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "e3c9a2d47f5b6c8abd0e9f8a7b6c5d42",
+   "network": "Freetvbox",
+   "multiplex": "191.500 MHz",
+   "multiplex_uuid": "8f02fa775b25a3b0d8ec1a6973f63fda",
+   "sid": 1073,
+   "lcn": 92,
+   "svcname": "9Gem Sydney",
+   "provider": "Nine Network Australia",
+   "dvb_servicetype": 1,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a407"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "f4dab3e58a6c7d9bce1f0a9b8c7d6e51",
+   "network": "Freetvbox",
+   "multiplex": "219.500 MHz",
+   "multiplex_uuid": "0afa0d28c832aeaf1b67729319ac2c63",
+   "sid": 1589,
+   "lcn": 13,
+   "svcname": "10 HD",
+   "provider": "Network TEN",
+   "dvb_servicetype": 25,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a408"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "a6bcec2a4a00293298c7aaf4e6be4112",
+   "network": "Freetvbox",
+   "multiplex": "226.500 MHz",
+   "multiplex_uuid": "56dbd3906f7526593da77f47361841fe",
+   "sid": 545,
+   "lcn": 2,
+   "svcname": "ABC TV",
+   "provider": "ABC Sydney",
+   "dvb_servicetype": 1,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "18db20efd53b5415a09ab490aa478440"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "0b7d9e1f2a3c4d5e6f708192a3b4c5d6",
+   "network": "Freetvbox",
+   "multiplex": "226.500 MHz",
+   "multiplex_uuid": "56dbd3906f7526593da77f47361841fe",
+   "sid": 548,
+   "lcn": 20,
+   "svcname": "ABCTV HD",
+   "provider": "ABC Sydney",
+   "dvb_servicetype": 25,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "9bfd8412369ab0fb26c7c2c54828b74a",
+   "network": "Freetvbox",
+   "multiplex": "226.500 MHz",
+   "multiplex_uuid": "56dbd3906f7526593da77f47361841fe",
+   "sid": 544,
+   "lcn": 24,
+   "svcname": "ABC NEWS",
+   "provider": "ABC Sydney",
+   "dvb_servicetype": 25,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "fa3871082e81bf2a224ece3ea047bae9"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+   "network": "Freetvbox",
+   "multiplex": "226.500 MHz",
+   "multiplex_uuid": "56dbd3906f7526593da77f47361841fe",
+   "sid": 560,
+   "lcn": 201,
+   "svcname": "ABC Classic",
+   "provider": "ABC Sydney",
+   "dvb_servicetype": 2,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f70"
+   ],
+   "priority": 0,
+   "encrypted": false
+  },
+  {
+   "uuid": "8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5",
+   "network": "My IPTV",
+   "multiplex": "199.500 MHz",
+   "multiplex_uuid": "7a6b5c4d3e2f10a9b8c7d6e5f4a3b2c1",
+   "sid": 1,
+   "lcn": 44,
+   "svcname": "Community TV",
+   "provider": "",
+   "dvb_servicetype": 1,
+   "enabled": true,
+   "auto": 0,
+   "channel": [
+    "9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6"
+   ],
+   "priority": 0,
+   "encrypted": false
+  }
+ ],
+ "total": 13
+}

@@ -1,0 +1,8 @@
+{
+  "name": "freetvbox-ssh2-vendor",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node build.mjs"},
+  "dependencies": {"ssh2": "2.0.0"},
+  "devDependencies": {"esbuild": "0.28.2"}
+}

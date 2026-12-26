@@ -1,0 +1,20 @@
+title = "Freetvbox"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public package checksums, a documentation example and a hex alphabet"
+regexTarget = "line"
+regexes = [
+  '''(apk_tools|keys|ca_bundle)(_sha256)?=\S+''',
+  '''key=0123456789abcdef0123456789abcdef''',
+  '''strspn\(token, "0123456789abcdef"\)''',
+]
+
+[[allowlists]]
+description = "The published test key in the ssh2 package, which checks for Ed25519 support"
+condition = "AND"
+targetRules = ["private-key"]
+paths = ['^(\./)?installer/vendor/ssh2/ssh2\.cjs$']
+regexes = ['MC4CAQAwBQYDK2VwBCIEIHKj\+sVa9WcD']

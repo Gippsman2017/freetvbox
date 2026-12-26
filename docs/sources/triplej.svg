@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A crowd with raised arms in front of an outdoor stage">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<g fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M62 150V62a10 10 0 0 1 10 -10H248a10 10 0 0 1 10 10V150M40 52H280"/><path d="M160 150V96M160 96L176 88" stroke-width="5"/></g>
+<rect x="76" y="92" width="30" height="58" rx="8" fill="#26323e"/><rect x="214" y="92" width="30" height="58" rx="8" fill="#26323e"/><g fill="#3a4856"><circle cx="91" cy="132" r="9"/><circle cx="91" cy="108" r="6"/><circle cx="229" cy="132" r="9"/><circle cx="229" cy="108" r="6"/></g>
+<rect x="172" y="78" width="20" height="13" rx="5" fill="#e9eef3" transform="rotate(-26 182 84)"/>
+<g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M54 190L43 160M86 190L97 160" stroke="#3ba4ff"/><path d="M116 194L109 166M148 194L156 166" stroke="#f5c542"/><path d="M180 190L170 160M212 190L222 160" stroke="#f28c28"/><path d="M244 194L238 166M276 194L286 166" stroke="#3ba4ff"/></g>
+<g><rect x="50" y="184" width="40" height="38" rx="12" fill="#3ba4ff"/><rect x="112" y="188" width="40" height="34" rx="12" fill="#f5c542"/><rect x="176" y="184" width="40" height="38" rx="12" fill="#f28c28"/><rect x="240" y="188" width="40" height="34" rx="12" fill="#3ba4ff"/></g>
+<circle cx="70" cy="170" r="11" fill="#3ba4ff"/><circle cx="132" cy="174" r="11" fill="#f5c542"/><circle cx="196" cy="170" r="11" fill="#f28c28"/><circle cx="260" cy="174" r="11" fill="#3ba4ff"/>
+</g>
+</svg>

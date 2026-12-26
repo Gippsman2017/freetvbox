@@ -1,0 +1,155 @@
+#ifndef FREETVBOX_SETTINGS_H
+#define FREETVBOX_SETTINGS_H
+
+#include <stddef.h>
+#include "ui.h"
+
+#define FILM_LANGUAGE_BYTES 8
+
+struct film_choices {
+  char sound_language[FILM_LANGUAGE_BYTES];
+  char subtitle_language[FILM_LANGUAGE_BYTES];
+  int sound_described;
+  int subtitle_hearing_impaired;
+  int subtitle_inside;
+};
+
+void settings_load(const char *path);
+int settings_clock_24_hour(void);
+int settings_intro_hold_ms(void);
+void settings_set_clock_24_hour(int enabled);
+int settings_tv_control(void);
+void settings_set_tv_control(int enabled);
+int settings_tv_remote(void);
+void settings_set_tv_remote(int enabled);
+int settings_voice_search(void);
+void settings_set_voice_search(int enabled);
+int settings_away_from_home(void);
+void settings_set_away_from_home(int enabled);
+int settings_subtitles(void);
+struct ui_subtitle_style settings_subtitle_style(void);
+void settings_set_subtitle_style(const struct ui_subtitle_style *style);
+void settings_set_subtitles(int enabled);
+struct film_choices settings_film_choices(void);
+void settings_set_film_choices(const struct film_choices *choices);
+int settings_prefer_audio_description(void);
+void settings_set_prefer_audio_description(int enabled);
+enum ui_channel_filter settings_channel_filter(void);
+void settings_set_channel_filter(enum ui_channel_filter filter);
+int settings_favourites_only(void);
+void settings_set_favourites_only(int enabled);
+int settings_radio_favourites_only(void);
+void settings_set_radio_favourites_only(int enabled);
+struct photo_choices {
+  int seconds;
+  int order;
+  int repeats;
+};
+
+struct photo_choices settings_photo_choices(void);
+void settings_set_photo_choices(struct photo_choices choices);
+int settings_recordings_sort(void);
+int settings_games_sort(void);
+void settings_set_sorts(int recordings, int games);
+int settings_favourites_ordered(void);
+void settings_set_favourites_ordered(int ordered);
+int settings_channel_logos(void);
+void settings_set_channel_logos(int enabled);
+int settings_programme_pictures(void);
+void settings_set_programme_pictures(int enabled);
+int settings_auto_update(void);
+enum ui_resolution settings_resolution(void);
+void settings_set_resolution(enum ui_resolution resolution);
+enum ui_picture_rate settings_picture_rate(void);
+void settings_set_picture_rate(enum ui_picture_rate rate);
+enum ui_four_three settings_four_three(void);
+void settings_set_four_three(enum ui_four_three choice);
+void settings_set_auto_update(int enabled);
+int settings_screensaver(void);
+void settings_set_screensaver(int enabled);
+int settings_screensaver_minutes(void);
+void settings_set_screensaver_minutes(int minutes);
+enum ui_corner_goals settings_corner_goals(void);
+void settings_set_corner_goals(int choice);
+enum ui_surround_sound settings_surround_sound(void);
+void settings_set_surround_sound(int choice);
+int settings_games_menu(void);
+void settings_set_games_menu(int enabled);
+int settings_game_fill(void);
+void settings_set_game_fill(int enabled);
+int settings_games_free_play(void);
+void settings_set_games_free_play(int allowed);
+int settings_game_backdrop(void);
+void settings_set_game_backdrop(int enabled);
+struct ui_game_choices settings_game_choices(int game);
+void settings_set_game_choices(int game, const struct ui_game_choices *choices);
+void settings_set_playing_game(int game);
+int settings_game_cues(void);
+int settings_announcer_american(void);
+int settings_game_simple(void);
+enum game_difficulty settings_game_difficulty(void);
+int settings_game_tips_seen(void);
+void settings_set_game_tips_seen(int seen);
+int settings_menu_sounds(void);
+void settings_set_menu_sounds(int enabled);
+int settings_network_symbol_always(void);
+void settings_set_network_symbol_always(int always);
+int settings_hide_scroll_bars(void);
+void settings_set_hide_scroll_bars(int hide);
+int settings_radio_move(void);
+int settings_radio_dim(void);
+int settings_radio_black(void);
+int settings_radio_menu(void);
+int settings_kids_intro(void);
+int settings_kids_intro_music(void);
+void settings_set_kids_intro(int plays, int music);
+void settings_set_radio_move(int choice);
+int settings_pip_corner(void);
+void settings_set_pip_corner(int corner);
+void settings_set_radio_dim(int choice);
+void settings_set_radio_black(int choice);
+void settings_set_radio_menu(int shown);
+int settings_scroll_bar_inset(void);
+void settings_set_scroll_bar_inset(int design_px);
+int settings_ad_break_detection(void);
+void settings_set_ad_break_detection(int enabled);
+int settings_skip_ad_breaks(void);
+void settings_set_skip_ad_breaks(int enabled);
+int settings_follow_tv(void);
+void settings_set_follow_tv(int enabled);
+int settings_standby_after_minutes(void);
+void settings_set_standby_after_minutes(int minutes);
+int settings_start_early(void);
+void settings_set_start_early(int minutes);
+int settings_finish_late(void);
+void settings_set_finish_late(int minutes);
+int settings_follow_late_programmes(void);
+void settings_set_follow_late_programmes(int enabled);
+int settings_keep_episodes(void);
+void settings_set_keep_episodes(int keep);
+int settings_live_pause_hours(void);
+void settings_set_live_pause_hours(int hours);
+int settings_skip_back_seconds(void);
+void settings_set_skip_back_seconds(int seconds);
+int settings_skip_forward_seconds(void);
+void settings_set_skip_forward_seconds(int seconds);
+int settings_make_room(void);
+void settings_set_make_room(int enabled);
+int settings_keep_deleted(void);
+void settings_set_keep_deleted(int keep);
+int settings_share_tuners(void);
+void settings_set_share_tuners(int enabled);
+int settings_auto_delete_watched(void);
+void settings_set_auto_delete_watched(int enabled);
+int settings_play_next_episode(void);
+void settings_set_play_next_episode(int enabled);
+int settings_watch_channels(void);
+void settings_set_watch_channels(int channels);
+enum ui_menu_title settings_menu_title(void);
+const char *settings_menu_title_name(void);
+void settings_copy_menu_title_name(char *out, size_t size);
+void settings_set_menu_title(int choice, const char *name);
+int settings_menu_title_fade(void);
+void settings_set_menu_title_fade(int enabled);
+
+#endif

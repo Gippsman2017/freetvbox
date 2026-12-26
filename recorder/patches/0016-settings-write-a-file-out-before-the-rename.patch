@@ -1,0 +1,130 @@
+From 445482fed300675f3eb8f55fbae5e9f0f1b81fc4 Mon Sep 17 00:00:00 2001
+From: James Furey <1914481+furey@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 15:22:45 +1100
+Subject: [PATCH] settings: write a file out before the rename, so a power cut
+ cannot empty it
+
+---
+ src/epgdb.c    |  4 +++-
+ src/settings.c | 48 ++++++++++++++++++++++++++++++++++++++++++++++++
+ src/settings.h |  2 ++
+ 3 files changed, 53 insertions(+), 1 deletion(-)
+
+diff --git a/src/epgdb.c b/src/epgdb.c
+index 02b59c5..9b9daee 100644
+--- a/src/epgdb.c
++++ b/src/epgdb.c
+@@ -327,7 +327,9 @@ static void epg_save_tsk_callback ( void *p, int dearmed )
+   } else
+ #endif
+     r = tvh_write(fd, sb->sb_data, orig = size);
+-  
++
++  if (!r)
++    r = hts_settings_write_out(fd) != 0;
+   close(fd);
+   if (r) {
+     tvherror(LS_EPGDB, "write error (size %zd)", orig);
+diff --git a/src/settings.c b/src/settings.c
+index da98a24..7f13d69 100644
+--- a/src/settings.c
++++ b/src/settings.c
+@@ -16,6 +16,9 @@
+  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ 
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #include <fcntl.h>
+@@ -26,6 +29,9 @@
+ #include <string.h>
+ #include <unistd.h>
+ #include <dirent.h>
++#if defined(__linux__)
++#include <sys/syscall.h>
++#endif
+ 
+ #include "htsmsg.h"
+ #include "htsmsg_binary.h"
+@@ -125,6 +131,41 @@ hts_settings_buildpath
+   return 0;
+ }
+ 
++static tasklet_t hts_settings_flush_tasklet;
++
++static void
++hts_settings_flush_disk(void *aux, int disarmed)
++{
++#if defined(__linux__)
++  int fd;
++
++  if (settingspath == NULL)
++    return;
++  fd = tvh_open(settingspath, O_RDONLY | O_DIRECTORY, 0);
++  if (fd < 0)
++    return;
++  syscall(SYS_syncfs, fd);
++  close(fd);
++#endif
++}
++
++/*
++ * Write the contents before the rename, or a power cut leaves an empty file
++ */
++int
++hts_settings_write_out(int fd)
++{
++#if defined(__linux__)
++  if (!sync_file_range(fd, 0, 0, SYNC_FILE_RANGE_WAIT_BEFORE |
++                                 SYNC_FILE_RANGE_WRITE |
++                                 SYNC_FILE_RANGE_WAIT_AFTER))
++    return 0;
++  if (errno == EIO || errno == ENOSPC)
++    return -1;
++#endif
++  return fsync(fd);
++}
++
+ /**
+  *
+  */
+@@ -196,6 +237,11 @@ hts_settings_save(htsmsg_t *record, const char *pathfmt, ...)
+     free(msgdata);
+ #endif
+   }
++  if (ok && hts_settings_write_out(fd)) {
++    tvhalert(LS_SETTINGS, "Failed to write file \"%s\" - %s",
++             tmppath, strerror(errno));
++    ok = 0;
++  }
+   close(fd);
+ 
+   /* Move */
+@@ -208,6 +254,8 @@ hts_settings_save(htsmsg_t *record, const char *pathfmt, ...)
+     if (r)
+       tvhalert(LS_SETTINGS, "Unable to rename file \"%s\" to \"%s\" - %s",
+ 	       tmppath, path, strerror(errno));
++    else
++      tasklet_arm(&hts_settings_flush_tasklet, hts_settings_flush_disk, NULL);
+   
+   /* Delete tmp */
+   } else
+diff --git a/src/settings.h b/src/settings.h
+index bf85246..da88d6f 100644
+--- a/src/settings.h
++++ b/src/settings.h
+@@ -30,6 +30,8 @@ void hts_settings_init(const char *confpath);
+ 
+ void hts_settings_done(void);
+ 
++int hts_settings_write_out(int fd);
++
+ void hts_settings_save(htsmsg_t *record, const char *pathfmt, ...);
+ 
+ htsmsg_t *hts_settings_load(const char *pathfmt, ...);
+-- 
+2.39.3 (Apple Git-146)
+

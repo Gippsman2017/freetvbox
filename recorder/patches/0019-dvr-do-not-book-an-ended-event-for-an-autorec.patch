@@ -1,0 +1,32 @@
+From 9bc94eb5415ad1094aac64af6d0e54ad85849306 Mon Sep 17 00:00:00 2001
+From: James Furey <1914481+furey@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 16:45:43 +1100
+Subject: [PATCH] dvr: do not book an ended event for an autorec
+
+---
+ src/dvr/dvr_db.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/src/dvr/dvr_db.c b/src/dvr/dvr_db.c
+index 9730a62..40d62d7 100644
+--- a/src/dvr/dvr_db.c
++++ b/src/dvr/dvr_db.c
+@@ -2025,8 +2025,15 @@ dvr_entry_create_by_autorec(int enabled, epg_broadcast_t *e, dvr_autorec_entry_t
+   const char *s;
+   dvr_entry_t *de, *replace = NULL;
+   uint32_t count = 0, max_count;
++  epg_broadcast_t *next;
+   htsmsg_t *conf;
+ 
++  /* The guide keeps an ended event while its running flag is old; the extra
++     time is no reason to record it when the next event is on */
++  next = RB_NEXT(e, sched_link);
++  if (e->stop <= gclk() && next && next->start <= gclk())
++    return;
++
+   /* Identical duplicate detection
+      NOTE: Semantic duplicate detection is deferred to the start time of recording and then done using _dvr_duplicate_event by dvr_timer_start_recording. */
+   LIST_FOREACH(de, &dvrentries, de_global_link) {
+-- 
+2.39.3 (Apple Git-146)
+

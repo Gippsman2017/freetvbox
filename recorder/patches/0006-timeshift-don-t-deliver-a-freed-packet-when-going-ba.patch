@@ -1,0 +1,41 @@
+From 4bf277c578a7cc8cbc6d774c533499aab152edda Mon Sep 17 00:00:00 2001
+From: Bernhard Berger <bernhard.berger@gmail.com>
+Date: Tue, 29 Sep 2026 01:26:52 +0200
+Subject: [PATCH 06/15] timeshift: don't deliver a freed packet when going back
+ to live
+
+When the reader gets SMT_SKIP_LIVE while it holds a packet that is
+waiting for its delivery time, it frees that packet but keeps the
+pointer. Because sm is still set, the loop does not read a new packet,
+fills the skip reply from the freed message and then delivers it to the
+output. This crashes tvheadend: SIGABRT in streaming_msg_free() on a
+debug build, SIGSEGV on a release build.
+
+Clear sm after freeing it, so going back to live reads the next packet
+as intended.
+
+Fixes: #2298
+(cherry picked from commit 1d267d17ed13ffc306afad33161339dc861b8847)
+---
+ src/timeshift/timeshift_reader.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/timeshift/timeshift_reader.c b/src/timeshift/timeshift_reader.c
+index 6339a9485..9083316d8 100644
+--- a/src/timeshift/timeshift_reader.c
++++ b/src/timeshift/timeshift_reader.c
+@@ -669,8 +669,10 @@ void *timeshift_reader ( void *p )
+                 }
+ 
+                 /* Release */
+-                if (sm)
++                if (sm) {
+                   streaming_msg_free(sm);
++                  sm = NULL;
++                }
+ 
+                 /* Find end */
+                 skip_time = 0x7fffffffffffffffLL;
+-- 
+2.39.3 (Apple Git-146)
+

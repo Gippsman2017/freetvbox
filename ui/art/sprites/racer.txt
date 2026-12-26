@@ -1,0 +1,5 @@
+alpha 32
+racer-life 0 0 36 27
+racer-life-used 48 0 36 27
+racer-shield 96 0 35 21
+racer-unlimited 144 0 42 27

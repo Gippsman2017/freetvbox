@@ -1,0 +1,29 @@
+Freetvbox speech kit (voice-kit-1)
+
+This folder holds the programs and model that turn speech from the remote into text,
+on the box. Nothing is sent off the box.
+
+freetvbox-voice
+  Part of Freetvbox. Links the sherpa-onnx C API.
+
+libsherpa-onnx-c-api.so (sherpa-onnx v2.0.4, linux-arm-gnueabihf-shared release)
+  Copyright Xiaomi Corporation and the k2-fsa contributors. Apache License 2.0.
+  https://github.com/k2-fsa/sherpa-onnx
+
+libonnxruntime.so (ONNX Runtime, from the same sherpa-onnx release)
+  Copyright Microsoft Corporation. MIT License.
+  https://github.com/microsoft/onnxruntime
+
+encoder_model.ort, decoder_model_merged.ort, tokens.txt
+  Moonshine tiny English, quantized (sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27).
+  Copyright Useful Sensors and Moonshine AI. The English models are under the MIT License.
+  https://github.com/moonshine-ai/moonshine
+
+ld-linux-armhf.so.3, libc.so.6, libm.so.6 (GNU C Library 2.36, Debian bookworm armhf)
+  GNU Lesser General Public License 2.1 or later. Source: Debian glibc 2.36-8,
+  attached to the voice-kit-1 release and at https://snapshot.debian.org/package/glibc/2.36-8/
+
+libstdc++.so.6, libgcc_s.so.1 (GCC 12.2, Debian bookworm armhf)
+  GNU General Public License 3 with the GCC Runtime Library Exception.
+  Source: Debian gcc-12 12.2.0-14, attached to the voice-kit-1 release and at
+  https://snapshot.debian.org/package/gcc-12/12.2.0-14/

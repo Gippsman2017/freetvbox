@@ -1,0 +1,51 @@
+From d9fc3be96588f6d91b2686a6e57e42c00f5766f2 Mon Sep 17 00:00:00 2001
+From: MikrotikExe <juraj.chudy16@gmail.com>
+Date: Thu, 24 Sep 2026 16:47:19 +0200
+Subject: [PATCH 05/15] tcp: fix use-after-free when an fd number is reused
+ under a connection limit
+
+tcp_connection_launch() finds the caller's entry in tcp_server_active
+by fd. With a connection limit set, the loop kept going after the first
+match and returned the last one. An entry whose socket was already
+closed, but which had not yet been removed from tcp_server_active, could
+therefore be returned to a new connection that got the same fd number.
+It was inserted into tcp_server_launches and then freed by
+tcp_server_loop() while still linked, so the next launch wrote into
+freed memory (AddressSanitizer: heap-use-after-free in
+tcp_connection_launch, src/tcp.c:625).
+
+tcp_server_active is newest first and an fd number is only reused
+after it was closed, so return the first match.
+
+(cherry picked from commit 547f8bfaec9307d3ba59370159df792295593f59)
+---
+ src/tcp.c | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/src/tcp.c b/src/tcp.c
+index 0c86146a8..80336091e 100644
+--- a/src/tcp.c
++++ b/src/tcp.c
+@@ -583,7 +583,18 @@ try_again:
+   sused = 0;
+   LIST_FOREACH(tsl, &tcp_server_active, alink) {
+     if (tsl->fd == fd) {
+-      res = tsl;
++      /*
++       * tcp_server_active is newest first, and the kernel reuses a
++       * descriptor number only after its previous owner closed it.
++       * The first entry with this fd is therefore the caller's own
++       * connection. An older entry with the same fd belongs to a
++       * connection that already closed its socket and is about to be
++       * freed by tcp_server_loop(); it must not be returned.
++       */
++      if (res == NULL)
++        res = tsl;
++      else
++        tvhwarn(LS_TCP, "ignoring stale connection entry for fd %d", fd);
+       if (!aa->aa_conn_limit && !aa->aa_conn_limit_streaming)
+         break;
+       continue;
+-- 
+2.39.3 (Apple Git-146)
+

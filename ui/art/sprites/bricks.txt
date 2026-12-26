@@ -1,0 +1,5 @@
+alpha 32
+bricks-life 0 0 27 27
+bricks-life-used 32 0 27 27
+bricks-ball 64 0 21 21
+bricks-unlimited 96 0 48 27

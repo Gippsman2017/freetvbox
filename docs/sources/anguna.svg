@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A stone doorway with two eyes in the dark, and a shield and a sword beside it">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<rect x="82" y="97" width="28" height="30" rx="7" fill="#3ba4ff" transform="rotate(-90 96 112)"/>
+<rect x="90.6" y="64" width="28" height="30" rx="7" fill="#3a4856" transform="rotate(-60 104.6 79)"/>
+<rect x="114" y="39.8" width="28" height="30" rx="7" fill="#3ba4ff" transform="rotate(-30 128 54.8)"/>
+<rect x="146" y="31" width="28" height="30" rx="7" fill="#f28c28" transform="rotate(0 160 46)"/>
+<rect x="178" y="39.8" width="28" height="30" rx="7" fill="#3ba4ff" transform="rotate(30 192 54.8)"/>
+<rect x="201.4" y="64" width="28" height="30" rx="7" fill="#3a4856" transform="rotate(60 215.4 79)"/>
+<rect x="210" y="97" width="28" height="30" rx="7" fill="#3ba4ff" transform="rotate(90 224 112)"/>
+<rect x="80" y="131" width="31" height="25" rx="7" fill="#3a4856"/>
+<rect x="80" y="160" width="31" height="25" rx="7" fill="#3ba4ff"/>
+<rect x="80" y="189" width="31" height="25" rx="7" fill="#3a4856"/>
+<rect x="209" y="131" width="31" height="25" rx="7" fill="#3a4856"/>
+<rect x="209" y="160" width="31" height="25" rx="7" fill="#3ba4ff"/>
+<rect x="209" y="189" width="31" height="25" rx="7" fill="#3a4856"/>
+<rect x="138" y="112" width="14" height="10" rx="4" fill="#f5c542"/>
+<rect x="168" y="112" width="14" height="10" rx="4" fill="#f5c542"/>
+<path d="M22 220H298" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(272 156) rotate(14)"><rect x="-7" y="-62" width="14" height="72" rx="6" fill="#e9eef3"/><path d="M-15 12H15" fill="none" stroke="#f5c542" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 18V34" fill="none" stroke="#f28c28" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M26 144H70V172C70 190 59 201 48 207C37 201 26 190 26 172Z" fill="#f28c28" stroke="#f28c28" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M48 149V198M32 164H64" fill="none" stroke="#f5c542" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

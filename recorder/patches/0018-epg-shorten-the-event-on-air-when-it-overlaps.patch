@@ -1,0 +1,56 @@
+From 0e5b29f6a9d86a309b6c2b2d97397350a769e5e1 Mon Sep 17 00:00:00 2001
+From: James Furey <1914481+furey@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 16:19:42 +1100
+Subject: [PATCH] epg: shorten the event on air when it overlaps the next one
+
+---
+ src/epg.c | 19 +++++++++++++++----
+ 1 file changed, 15 insertions(+), 4 deletions(-)
+
+diff --git a/src/epg.c b/src/epg.c
+index da9ace6..f9bd186 100644
+--- a/src/epg.c
++++ b/src/epg.c
+@@ -582,6 +582,19 @@ static void _epg_channel_timer_callback ( void *p )
+   if (nxt) nxt->ops->putref(nxt);
+ }
+ 
++/*
++ * Shorten the first event instead of a removal. The event on air always
++ * stays: live sport often runs into the next listed event.
++ */
++static int _epg_cut_overlap(const epg_broadcast_t *first, const epg_broadcast_t *next)
++{
++  if (first->start <= gclk() && next->start > gclk())
++    return 1;
++  return config.epg_cut_window &&
++         first->stop - first->start > config.epg_cut_window * 2 &&
++         first->stop - next->start <= config.epg_cut_window;
++}
++
+ static epg_broadcast_t *_epg_channel_add_broadcast
+   ( channel_t *ch, epg_broadcast_t **bcast, epggrab_module_t *src,
+     int create, int *save, epg_changes_t *changed )
+@@ -676,8 +689,7 @@ static epg_broadcast_t *_epg_channel_add_broadcast
+       _epg_channel_rem_broadcast(ch, ret, NULL);
+       return NULL;
+     }
+-    if (config.epg_cut_window && ebc->stop - ebc->start > config.epg_cut_window * 2 &&
+-        ebc->stop - ret->start <= config.epg_cut_window) {
++    if (_epg_cut_overlap(ebc, ret)) {
+       tvhtrace(LS_EPG, "cut stop for overlap (b) event %u (%s) on %s @ %s to %s",
+                ebc->id, epg_broadcast_get_title(ebc, NULL),
+                channel_get_name(ch, channel_blank_name),
+@@ -704,8 +716,7 @@ static epg_broadcast_t *_epg_channel_add_broadcast
+       _epg_channel_rem_broadcast(ch, ret, NULL);
+       return NULL;
+     }
+-    if (config.epg_cut_window && ret->stop - ret->start > config.epg_cut_window * 2 &&
+-        ret->stop - ebc->start <= config.epg_cut_window) {
++    if (_epg_cut_overlap(ret, ebc)) {
+       tvhtrace(LS_EPG, "cut stop for overlap (a) event %u (%s) on %s @ %s to %s",
+                ebc->id, epg_broadcast_get_title(ebc, NULL),
+                channel_get_name(ch, channel_blank_name),
+-- 
+2.39.3 (Apple Git-146)
+

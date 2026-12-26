@@ -1,0 +1,23 @@
+alpha 544
+pine-1 0 0 150 250
+pine-2 160 0 114 190
+pine-3 288 0 87 145
+pine-4 384 0 66 110
+pine-5 0 256 50 83
+pine-6 64 256 38 63
+pine-7 112 256 29 48
+pine-8 144 256 23 38
+pine-9 176 256 17 28
+pine-10 208 256 12 20
+pine-11 224 256 9 15
+pine-small-1 240 256 114 170
+pine-small-2 368 256 86 129
+pine-small-3 0 432 66 99
+pine-small-4 80 432 50 75
+pine-small-5 144 432 37 56
+pine-small-6 192 432 29 43
+pine-small-7 224 432 21 32
+pine-small-8 256 432 17 26
+pine-small-9 288 432 13 19
+pine-small-10 304 432 9 14
+pine-small-11 320 432 7 10

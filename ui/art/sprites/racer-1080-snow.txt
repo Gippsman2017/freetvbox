@@ -1,0 +1,23 @@
+alpha 800
+snow-pine-1 0 0 254 375
+snow-pine-2 256 0 193 285
+snow-pine-3 0 384 147 218
+snow-pine-4 160 384 112 165
+snow-pine-5 272 384 84 124
+snow-pine-6 368 384 64 94
+snow-pine-7 432 384 48 71
+snow-pine-8 0 608 38 56
+snow-pine-9 48 608 28 41
+snow-pine-10 80 608 20 30
+snow-pine-11 112 608 16 23
+snow-pole-1 128 608 27 180
+snow-pole-2 160 608 20 137
+snow-pole-3 192 608 15 104
+snow-pole-4 208 608 12 79
+snow-pole-5 224 608 9 59
+snow-pole-6 240 608 7 45
+snow-pole-7 256 608 5 34
+snow-pole-8 272 608 4 27
+snow-pole-9 288 608 3 20
+snow-pole-10 304 608 2 14
+snow-pole-11 320 608 2 11

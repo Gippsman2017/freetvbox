@@ -1,0 +1,33 @@
+From 2c3f5926607f465c91f999499c550830260357ea Mon Sep 17 00:00:00 2001
+From: Christian Hewitt <christianshewitt@gmail.com>
+Date: Wed, 23 Dec 2026 08:45:40 +0000
+Subject: [PATCH 14/15] htsmsg: fix the length check in the binary2 parser
+
+The sum of the name and data length is calculated in 32 bits on some
+platforms and can wrap around, so a damaged file passes the check and
+is read past the end of the buffer.
+
+Compare the lengths without adding them.
+
+Signed-off-by: Christian Hewitt <christianshewitt@gmail.com>
+(cherry picked from commit a77e4023986e01ffea4691bc05273d58aee5ebb0)
+---
+ src/htsmsg_binary2.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/htsmsg_binary2.c b/src/htsmsg_binary2.c
+index 77ddaf862..735a64f48 100644
+--- a/src/htsmsg_binary2.c
++++ b/src/htsmsg_binary2.c
+@@ -110,7 +110,7 @@ htsmsg_binary2_des0(htsmsg_t *msg, const uint8_t *buf, uint32_t len)
+     len     -= p - buf;
+     buf      = p;
+ 
+-    if(len < namelen + datalen)
++    if (namelen > len || datalen > len - namelen)
+       return -1;
+ 
+     nlen = namelen ? htsmsg_malloc_align(type, namelen + 1) : 0;
+-- 
+2.39.3 (Apple Git-146)
+

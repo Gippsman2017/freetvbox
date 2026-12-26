@@ -1,0 +1,20 @@
+{
+ "entries": [
+  {
+   "id": 9,
+   "start": 1797482582,
+   "errors": 0,
+   "state": "Running",
+   "title": "DVR: Bull",
+   "channel": "9HD Sydney",
+   "service": "IPTV #1/Freetvbox/191.500 MHz/9HD Sydney",
+   "profile": "pass",
+   "in": 600000,
+   "out": 600000,
+   "total_in": 5000000,
+   "total_out": 5000000,
+   "username": "admin"
+  }
+ ],
+ "totalCount": 1
+}

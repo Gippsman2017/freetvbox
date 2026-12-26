@@ -1,0 +1,37 @@
+{
+  "name": "freetvbox-installer",
+  "productName": "Freetvbox Installer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Install Freetvbox on a Fetch Mighty from a Mac or Windows PC.",
+  "author": "James Furey (https://about.me/jamesfurey)",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/furey/freetvbox",
+  "type": "module",
+  "main": "dist/main.mjs",
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs",
+    "start": "npm run bundle && electron .",
+    "fake": "npm run bundle -- --no-payload && FREETVBOX_FAKE_BOX=1 electron .",
+    "test": "node --test test/*.test.mjs",
+    "test:screens": "node scripts/render-screens.mjs",
+    "test:e2e": "npm run bundle -- --no-payload && node --test --test-concurrency=1 test/e2e/*.test.mjs",
+    "dist": "npm run bundle && electron-builder --config electron-builder.config.cjs",
+    "dist:mac": "npm run dist -- --mac",
+    "dist:win": "npm run dist -- --win"
+  },
+  "devDependencies": {
+    "electron": "44.10.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.64.1"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch@^10": "^11.0.4",
+      "@electron/universal": {
+        "minimatch@^9": "^11.0.4"
+      }
+    }
+  }
+}

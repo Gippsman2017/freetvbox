@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open the installer</title>
+  <link rel="stylesheet" href="../src/renderer/styles.css">
+  <link rel="stylesheet" href="first-open.css">
+</head>
+<body>
+  <header class="top">
+    <span class="chips" role="img" aria-label="Freetvbox"><span></span><span></span><span></span></span>
+  </header>
+  <main>
+    <section>
+      <h1>Open the installer the first time</h1>
+      <p class="lead">The installer has no paid signing certificate, so your computer shows a warning the first time. Do these steps once.</p>
+      <div class="systems">
+        <div class="system">
+          <h2>Mac</h2>
+          <ol class="first-steps">
+            <li>
+              <p>Open <b>Freetvbox Installer</b>. At “Not Opened”, click <b>Done</b>.</p>
+              <div class="shot mac-bg">
+                <div class="mac-alert">
+                  <span class="app-icon"><span></span><span></span><span></span></span>
+                  <div class="mac-alert-text">
+                    <b>“Freetvbox Installer” Not Opened</b>
+                    <span>Apple could not verify “Freetvbox Installer” is free of malware.</span>
+                    <span class="mac-buttons"><span class="mac-button">Move to Trash</span><span class="mac-button ring">Done</span></span>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li>
+              <p>In <b>System Settings</b> › <b>Privacy &amp; Security</b>, click <b>Open Anyway</b>.</p>
+              <div class="shot mac-bg">
+                <div class="mac-settings">
+                  <div class="mac-sidebar"><span></span><span></span><span class="is-selected">Privacy &amp; Security</span><span></span></div>
+                  <div class="mac-card">
+                    <span>“Freetvbox Installer” was blocked to protect your Mac.</span>
+                    <span class="mac-button ring">Open Anyway</span>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li>
+              <p>Click <b>Open Anyway</b> again and type your Mac password. Later, click <b>Allow</b>.</p>
+              <div class="shot mac-bg">
+                <div class="mac-alert is-small">
+                  <div class="mac-alert-text">
+                    <b>Allow “Freetvbox Installer” to find devices on local networks?</b>
+                    <span class="mac-buttons is-row"><span class="mac-button">Don’t Allow</span><span class="mac-button is-default ring">Allow</span></span>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+        <div class="system">
+          <h2>Windows</h2>
+          <ol class="first-steps">
+            <li>
+              <p>Open the <b>.exe</b>. At “Windows protected your PC”, click <b>More info</b>.</p>
+              <div class="shot win-bg">
+                <div class="smartscreen">
+                  <b>Windows protected your PC</b>
+                  <span>Microsoft Defender SmartScreen prevented an unrecognized app from starting.</span>
+                  <span class="win-link ring">More info</span>
+                </div>
+              </div>
+            </li>
+            <li>
+              <p>Check the publisher: <b>Unknown publisher</b>. Click <b>Run anyway</b>.</p>
+              <div class="shot win-bg">
+                <div class="smartscreen">
+                  <b>Windows protected your PC</b>
+                  <span>App: Freetvbox-Installer-Windows.exe<br>Publisher: Unknown publisher</span>
+                  <span class="win-buttons"><span class="win-button ring">Run anyway</span><span class="win-button is-blue">Don’t run</span></span>
+                </div>
+              </div>
+            </li>
+            <li>
+              <p>Tick <b>Private networks</b>, then click <b>Allow access</b>.</p>
+              <div class="shot win-bg">
+                <div class="win-alert">
+                  <b>Allow Freetvbox Installer on these networks:</b>
+                  <span class="win-tick is-on">Private networks, such as my home network</span>
+                  <span class="win-tick">Public networks</span>
+                  <span class="win-buttons"><span class="win-button is-light ring">Allow access</span><span class="win-button is-light">Cancel</span></span>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+      <p class="hint">On macOS 14 or earlier, Control-click the installer, choose Open, then click Open. The words on your computer can differ a little.</p>
+    </section>
+  </main>
+</body>
+</html>

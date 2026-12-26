@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100" width="400" height="100" role="img" aria-label="The front of a flat black set-top box with an overhanging lid, a dark slot across the front and a short blue light in the slot">
+<defs><filter id="glow" x="-50%" y="-300%" width="200%" height="700%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+<clipPath id="base"><rect x="5" y="28" width="390" height="60" rx="4"/></clipPath>
+<rect x="5" y="28" width="390" height="60" rx="4" fill="#05080b"/>
+<g clip-path="url(#base)"><rect x="5" y="28" width="390" height="60" rx="4" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" vector-effect="non-scaling-stroke"/></g>
+<clipPath id="top"><path d="M12 4h376l4 8H8z"/></clipPath>
+<path d="M12 4h376l4 8H8z" fill="#161b21"/>
+<g clip-path="url(#top)"><path d="M12 4h376l4 8H8z" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" vector-effect="non-scaling-stroke"/></g>
+<clipPath id="lid"><rect x="6" y="12" width="388" height="10" rx="2"/></clipPath>
+<rect x="6" y="12" width="388" height="10" rx="2" fill="#0b0f13"/>
+<g clip-path="url(#lid)"><rect x="6" y="12" width="388" height="10" rx="2" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" vector-effect="non-scaling-stroke"/></g>
+<rect x="6" y="22" width="388" height="7" fill="#000"/>
+<rect x="250" y="23.500" width="20" height="4" fill="#7d848b"/>
+<rect x="270" y="23.500" width="3" height="4" fill="#e9ecef"/>
+<rect x="282" y="23.500" width="50" height="4" fill="#3b82ff" filter="url(#glow)" opacity="0.85"/>
+<rect x="282" y="23.500" width="50" height="4" fill="#4d8dff"/>
+</svg>

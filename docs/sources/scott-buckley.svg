@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A grand piano in the moonlight">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<circle cx="78" cy="62" r="24" fill="#f5c542"/>
+<path d="M96 136H238C262 136 272 128 276 136V160H96Z" fill="#3ba4ff" stroke="#3ba4ff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M108 130L250 62L262 126M190 128L206 88" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="74" y="146" width="48" height="14" rx="5" fill="#e9eef3"/>
+<rect x="82" y="146" width="4" height="8" rx="1.5" fill="#0b1117"/>
+<rect x="92" y="146" width="4" height="8" rx="1.5" fill="#0b1117"/>
+<rect x="102" y="146" width="4" height="8" rx="1.5" fill="#0b1117"/>
+<rect x="112" y="146" width="4" height="8" rx="1.5" fill="#0b1117"/>
+<path d="M112 168V212M256 168V212M184 168V200M174 204H194" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="34" y="176" width="34" height="13" rx="5" fill="#f28c28"/>
+<path d="M42 192V212M60 192V212" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 216H298" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="150" cy="34" r="2.5" fill="#3a4856"/>
+<circle cx="196" cy="46" r="2.5" fill="#3a4856"/>
+<circle cx="118" cy="92" r="2.5" fill="#3a4856"/>
+<circle cx="284" cy="40" r="2.5" fill="#3a4856"/>
+</g>
+</svg>

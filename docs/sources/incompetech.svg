@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="Three laboratory flasks, each with music inside">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<clipPath id="incompetech-f1"><path d="M58 60V104L28 188a10 10 0 0 0 10 14H94a10 10 0 0 0 10 -14L78 104V60Z"/></clipPath><clipPath id="incompetech-f2"><circle cx="166" cy="158" r="44"/></clipPath>
+<g clip-path="url(#incompetech-f1)">
+<rect x="20" y="150" width="90" height="60" rx="0" fill="#3ba4ff"/>
+</g>
+<g clip-path="url(#incompetech-f2)">
+<rect x="116" y="140" width="100" height="70" rx="0" fill="#f28c28"/>
+</g>
+<path d="M250 126H282V184a16 16 0 0 1 -32 0Z" fill="#f5c542" stroke="#f5c542" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M56 60V104L27 188a10 10 0 0 0 10 14H97a10 10 0 0 0 10 -14L78 104V60M48 58H86" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M154 74V116a44 44 0 1 0 24 0V74M146 72H186" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M248 62V184a18 18 0 0 0 36 0V62M240 60H292" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 210H298" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(59 188) scale(0.9)"><path d="M5 0V-24L20 -28V-5" fill="none" stroke="#0b1117" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="0" cy="0" rx="7" ry="5.5" fill="#0b1117"/><ellipse cx="15" cy="-5" rx="7" ry="5.5" fill="#0b1117"/></g>
+<g transform="translate(158 180) scale(1)"><path d="M5 0V-24L20 -28V-5" fill="none" stroke="#0b1117" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="0" cy="0" rx="7" ry="5.5" fill="#0b1117"/><ellipse cx="15" cy="-5" rx="7" ry="5.5" fill="#0b1117"/></g>
+<g transform="translate(262 170) scale(0.62)"><path d="M5 0V-24L20 -28V-5" fill="none" stroke="#0b1117" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="0" cy="0" rx="7" ry="5.5" fill="#0b1117"/><ellipse cx="15" cy="-5" rx="7" ry="5.5" fill="#0b1117"/></g>
+<rect x="60" y="36" width="9" height="9" rx="4" fill="#3ba4ff"/>
+<rect x="74" y="22" width="7" height="7" rx="3" fill="#3ba4ff"/>
+<rect x="158" y="48" width="10" height="10" rx="4" fill="#f28c28"/>
+<rect x="172" y="32" width="7" height="7" rx="3" fill="#f28c28"/>
+<rect x="258" y="38" width="9" height="9" rx="4" fill="#f5c542"/>
+<rect x="272" y="22" width="7" height="7" rx="3" fill="#f5c542"/>
+</g>
+</svg>

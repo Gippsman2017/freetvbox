@@ -1,0 +1,11 @@
+alpha 864
+game-over 0 0 566 135
+you-win 576 0 518 135
+round-over 0 144 680 135
+new-best 0 288 532 135
+hole-in-one 544 288 614 135
+eagle 0 432 456 135
+birdie 464 432 530 135
+par 0 576 410 135
+bogey 416 576 462 135
+well-played 0 720 672 135

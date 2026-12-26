@@ -1,0 +1,12 @@
+abc-elevenlabs.mp3 is the source speech for freetvboxd/tests/fixtures/voice-abc.reports.
+
+It is computer-generated speech from ElevenLabs text to speech, made on 2026-12-16 on a paid plan, whose output may be redistributed. It is not a recording of a person.
+
+Request: POST https://api.elevenlabs.io/v1/text-to-speech/AsGY6GCuJNcXklospqtq?output_format=mp3_44100_128
+Text: A, <break time="0.5s" /> B, <break time="0.5s" /> C.
+Voice: Brandon (AsGY6GCuJNcXklospqtq)
+Model: eleven_multilingual_v2
+Settings: stability 0.7, similarity_boost 0.8, style 0, use_speaker_boost true, speed 1
+
+Rebuild the fixture from it, with no API key: python3 tools/voice/make_test_clip.py freetvboxd/tests/fixtures/voice-abc.reports
+Then set PCM_SHA256 in freetvboxd/tests/voice_sbc_test.c to the SHA-256 of the ffmpeg SBC decode of the new reports.

@@ -1,0 +1,35 @@
+{
+ "name": "IPTV #9/My IPTV/199.500 MHz/Community TV",
+ "pcr": 256,
+ "pmt": 4096,
+ "streams": [
+  {
+   "index": 1,
+   "pid": 256,
+   "type": "H264",
+   "language": "",
+   "width": 1280,
+   "height": 720,
+   "duration": 40000,
+   "aspect_num": 16,
+   "aspect_den": 9
+  },
+  {
+   "index": 2,
+   "pid": 257,
+   "type": "AAC",
+   "language": "eng",
+   "audio_type": 0,
+   "audio_version": 0
+  },
+  {
+   "pid": 256,
+   "type": "PCR"
+  },
+  {
+   "pid": 4096,
+   "type": "PMT"
+  }
+ ],
+ "fstreams": []
+}

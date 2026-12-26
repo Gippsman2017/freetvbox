@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A ball that rolls across a tiled floor and colours each tile">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<rect x="24" y="38" width="50" height="50" rx="10" fill="#26323e"/>
+<rect x="80" y="38" width="50" height="50" rx="10" fill="#f28c28"/>
+<rect x="136" y="38" width="50" height="50" rx="10" fill="#f5c542"/>
+<rect x="192" y="38" width="50" height="50" rx="10" fill="#f5c542"/>
+<rect x="248" y="38" width="50" height="50" rx="10" fill="#26323e"/>
+<rect x="24" y="94" width="50" height="50" rx="10" fill="#3ba4ff"/>
+<rect x="80" y="94" width="50" height="50" rx="10" fill="#f28c28"/>
+<rect x="136" y="94" width="50" height="50" rx="10" fill="#26323e"/>
+<rect x="192" y="94" width="50" height="50" rx="10" fill="#3ba4ff"/>
+<rect x="248" y="94" width="50" height="50" rx="10" fill="#26323e"/>
+<rect x="24" y="150" width="50" height="50" rx="10" fill="#3ba4ff"/>
+<rect x="80" y="150" width="50" height="50" rx="10" fill="#26323e"/>
+<rect x="136" y="150" width="50" height="50" rx="10" fill="#26323e"/>
+<rect x="192" y="150" width="50" height="50" rx="10" fill="#3ba4ff"/>
+<rect x="248" y="150" width="50" height="50" rx="10" fill="#26323e"/>
+<circle cx="217" cy="175" r="17" fill="#e9eef3"/>
+<path d="M211 165A12 12 0 0 1 224 168" fill="none" stroke="#83919f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

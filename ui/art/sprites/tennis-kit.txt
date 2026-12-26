@@ -1,0 +1,10 @@
+alpha 1056
+paddle-player 0 0 74 238
+paddle-computer 80 0 74 238
+ball 160 0 59 59
+ball-slice 224 0 64 64
+ball-smash 288 0 72 72
+point-flash 368 0 28 164
+point-burst 400 0 102 121
+dust 0 240 108 110
+net 112 240 55 810

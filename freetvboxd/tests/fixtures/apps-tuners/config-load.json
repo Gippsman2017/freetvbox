@@ -1,0 +1,33 @@
+{
+ "entries": [
+  {
+   "caption": "Configuration - Base",
+   "class": "config",
+   "event": "config",
+   "uuid": "",
+   "params": [
+    {
+     "id": "server_name",
+     "type": "str",
+     "caption": "Tvheadend server name",
+     "value": "Freetvbox Live TV"
+    },
+    {
+     "id": "language",
+     "type": "str",
+     "caption": "Default language(s)",
+     "list": 1,
+     "value": [
+      "eng"
+     ]
+    },
+    {
+     "id": "uilevel",
+     "type": "int",
+     "caption": "User interface level",
+     "value": 2
+    }
+   ]
+  }
+ ]
+}

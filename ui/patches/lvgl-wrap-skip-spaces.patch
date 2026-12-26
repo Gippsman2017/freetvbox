@@ -1,0 +1,12 @@
+diff --git a/src/misc/lv_text.c b/src/misc/lv_text.c
+--- a/src/misc/lv_text.c
++++ b/src/misc/lv_text.c
+@@ -399,6 +399,8 @@
+             break;
+         }
+     }
++
++    while(i > 0 && i < len && txt[i] == ' ' && txt[i - 1] != '\n' && txt[i - 1] != '\r') i++;
+ 
+     /*Always step at least one to avoid infinite loops*/
+     if(i == 0) {

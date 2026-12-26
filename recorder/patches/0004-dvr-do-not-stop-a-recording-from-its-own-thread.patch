@@ -1,0 +1,93 @@
+From a1d408ca7db51295990b202b1af7b2b0f48f4817 Mon Sep 17 00:00:00 2001
+From: Josef Schlehofer <pepe.schlehofer@gmail.com>
+Date: Tue, 22 Sep 2026 21:47:30 +0200
+Subject: [PATCH 04/15] dvr: do not stop a recording from its own thread
+
+When dvr_rec_start() fails, dvr_thread_rec_start() calls
+dvr_stop_recording() from the recording thread, and
+dvr_rec_unsubscribe() then joins that same thread. musl deadlocks
+on the self-join, while glibc returns EDEADLK and cleanup frees data
+still used by the recording thread.
+
+Stop the recording from the entry timer instead, and set
+de_dont_reschedule so that a dvr_entry_set_timer() call before the
+timer fires stops it instead of re-arming the timer for the original
+stop time.
+
+Signed-off-by: Josef Schlehofer <pepe.schlehofer@gmail.com>
+(cherry picked from commit c6b4509a5bb1b770ac2d39b6a155fefcf4895e57)
+---
+ src/dvr/dvr.h     |  2 ++
+ src/dvr/dvr_db.c  | 25 +++++++++++++++++++++++++
+ src/dvr/dvr_rec.c |  6 ++++--
+ 3 files changed, 31 insertions(+), 2 deletions(-)
+
+diff --git a/src/dvr/dvr.h b/src/dvr/dvr.h
+index ce85a59c4..00eca4f2e 100644
+--- a/src/dvr/dvr.h
++++ b/src/dvr/dvr.h
+@@ -611,6 +611,8 @@ void dvr_destroy_by_channel(channel_t *ch, int delconf);
+ 
+ void dvr_stop_recording(dvr_entry_t *de, int stopcode, int saveconf, int clone);
+ 
++void dvr_stop_recording_deferred(dvr_entry_t *de, int stopcode);
++
+ int dvr_rec_subscribe(dvr_entry_t *de);
+ 
+ void dvr_rec_unsubscribe(dvr_entry_t *de);
+diff --git a/src/dvr/dvr_db.c b/src/dvr/dvr_db.c
+index d75712bf7..9730a62a4 100644
+--- a/src/dvr/dvr_db.c
++++ b/src/dvr/dvr_db.c
+@@ -3132,6 +3132,31 @@ dvr_stop_recording(dvr_entry_t *de, int stopcode, int saveconf, int clone)
+   dvr_create_recording_scene_markers(de);
+ }
+ 
++/**
++ * The recording thread must not call dvr_stop_recording() itself:
++ * dvr_rec_unsubscribe() joins that thread and frees the profile chain
++ * it reads from. Stop it from the timer thread instead.
++ */
++static void
++dvr_timer_stop_recording_error(void *aux)
++{
++  dvr_entry_t *de = aux;
++  if (de->de_sched_state != DVR_RECORDING)
++    return;
++  dvr_stop_recording(de, de->de_last_error, 1, 0);
++}
++
++void
++dvr_stop_recording_deferred(dvr_entry_t *de, int stopcode)
++{
++  lock_assert(&global_lock);
++  de->de_last_error = stopcode;
++  /* a dvr_entry_set_timer() call before the timer fires then stops
++   * the recording instead of re-arming de_timer for the stop time */
++  de->de_dont_reschedule = 1;
++  gtimer_arm_rel(&de->de_timer, dvr_timer_stop_recording_error, de, 0);
++}
++
+ 
+ /**
+  *
+diff --git a/src/dvr/dvr_rec.c b/src/dvr/dvr_rec.c
+index 680e1c36b..0dadd24b5 100644
+--- a/src/dvr/dvr_rec.c
++++ b/src/dvr/dvr_rec.c
+@@ -1658,8 +1658,10 @@ dvr_thread_rec_start(dvr_entry_t **_de, streaming_start_t *ss,
+     if(code == 0) {
+       ret = 1;
+       *started = 1;
+-    } else
+-      dvr_stop_recording(de, code == SM_CODE_NO_SPACE ? SM_CODE_NO_SPACE : SM_CODE_INVALID_TARGET, 1, 0);
++    } else {
++      /* dvr_stop_recording() would join this very thread */
++      dvr_stop_recording_deferred(de, code == SM_CODE_NO_SPACE ? SM_CODE_NO_SPACE : SM_CODE_INVALID_TARGET);
++    }
+     dvr_thread_global_unlock(de);
+   }
+   return ret;
+-- 
+2.39.3 (Apple Git-146)
+

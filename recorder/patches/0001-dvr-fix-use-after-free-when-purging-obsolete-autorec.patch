@@ -1,0 +1,59 @@
+From 460d1699f53ea632d584d51b227a34bf0589a45e Mon Sep 17 00:00:00 2001
+From: MikrotikExe <juraj.chudy16@gmail.com>
+Date: Sun, 20 Sep 2026 13:12:56 +0200
+Subject: [PATCH 01/15] dvr: fix use-after-free when purging obsolete autorec
+ entries
+
+dvr_autorec_purge_obsolete_timers() iterated over dvrentries with a
+plain LIST_FOREACH while calling dvr_entry_destroy() on matching
+entries. dvr_entry_destroy() unlinks the entry and drops its last
+reference, so the next iteration read the link pointer from freed
+memory.
+
+The bug is normally hidden because the freed block usually still holds
+the old pointer. Running with MALLOC_CONF=junk:true makes it fail
+immediately:
+
+  #0 dvr_autorec_entry_can_be_purged (de=0x5a5a5a5a5a5a5a5a)
+     at src/dvr/dvr_autorec.c:106
+  #1 dvr_autorec_purge_obsolete_timers () at src/dvr/dvr_autorec.c:132
+  #2 dvr_init () at src/dvr/dvr_config.c:1633
+  #3 main () at src/main.c:1343
+
+Fetch the next entry before the current one can be destroyed. The same
+list is already iterated safely elsewhere in dvr_db.c (dvr_done).
+
+(cherry picked from commit 5acec7ee5c294d887b6ad9858d664e36f095df8c)
+---
+ src/dvr/dvr_autorec.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/dvr/dvr_autorec.c b/src/dvr/dvr_autorec.c
+index 579ca0ee0..a314d080d 100644
+--- a/src/dvr/dvr_autorec.c
++++ b/src/dvr/dvr_autorec.c
+@@ -126,9 +126,12 @@ void
+ dvr_autorec_purge_obsolete_timers(void)
+ {
+   dvr_entry_t *de;
++  dvr_entry_t *de_next;
+   int num_purged = 0;
+ 
+-  LIST_FOREACH(de, &dvrentries, de_global_link) {
++  de = LIST_FIRST(&dvrentries);
++  while (de != NULL) {
++    de_next = LIST_NEXT(de, de_global_link);
+     if (dvr_autorec_entry_can_be_purged(de)) {
+       char ubuf[UUID_HEX_SIZE];
+       char t1buf[32], t2buf[32];
+@@ -142,6 +145,7 @@ dvr_autorec_purge_obsolete_timers(void)
+       dvr_entry_destroy(de, 1);
+       ++num_purged;
+     }
++    de = de_next;
+   }
+   if (num_purged)
+     tvhinfo(LS_DVR, "Purged %d autorec entries that no longer match schedule", num_purged);
+-- 
+2.39.3 (Apple Git-146)
+

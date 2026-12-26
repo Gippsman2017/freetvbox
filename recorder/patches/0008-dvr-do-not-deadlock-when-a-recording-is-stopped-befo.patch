@@ -1,0 +1,53 @@
+From 895b43c823f07f1ba96f2b3cb73facda71aa1b77 Mon Sep 17 00:00:00 2001
+From: MikrotikExe <juraj.chudy16@gmail.com>
+Date: Thu, 8 Oct 2026 00:02:52 +0200
+Subject: [PATCH 08/15] dvr: do not deadlock when a recording is stopped before
+ its thread gets the lock
+
+dvr_rec_unsubscribe() runs with global_lock held and joins the recording
+thread. dvr_thread_global_lock() avoids taking the lock only if the stop
+was requested before the thread bumped de_thread_shutdown. If the thread
+got past that check and then blocked in tvh_mutex_lock(), the stop waits
+in pthread_join() for a thread that waits for the lock the stopper holds.
+The main loop keeps global_lock forever, so the web UI, new subscriptions
+and the table threads all stop.
+
+This happens when a recording starts and its stop timer fires before the
+new thread first gets the lock, for example an entry created for a
+programme that has just ended: it is started and stopped right away.
+
+Wait for the lock with tvh_mutex_timedlock() in short steps and, between
+them, check whether the stop has been requested (de_thread_shutdown
+above 1: one for this thread, one from dvr_rec_unsubscribe()). If so,
+give up the same way the existing shutdown path does; all callers
+already handle a 0 return.
+
+Releasing global_lock around the join instead would let other code change
+or free the entry while dvr_stop_recording() is still using it.
+
+(cherry picked from commit 068d6f8659a739575efd32fd61bdb35a2289f569)
+---
+ src/dvr/dvr_rec.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/dvr/dvr_rec.c b/src/dvr/dvr_rec.c
+index 0dadd24b5..d062b4e7f 100644
+--- a/src/dvr/dvr_rec.c
++++ b/src/dvr/dvr_rec.c
+@@ -1542,7 +1542,12 @@ dvr_thread_global_lock(dvr_entry_t *de, int *run)
+     *run = 0;
+     return 0;
+   }
+-  tvh_mutex_lock(&global_lock);
++  while (tvh_mutex_timedlock(&global_lock, 10000)) {
++    if (atomic_get(&de->de_thread_shutdown) > 1) {
++      *run = 0;
++      return 0;
++    }
++  }
+   return 1;
+ }
+ 
+-- 
+2.39.3 (Apple Git-146)
+

@@ -1,0 +1,467 @@
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <time.h>
+#include <unistd.h>
+#include "display_output.h"
+#include "monotonic.h"
+#include "output_format.h"
+#include "picture_shape.h"
+#include "player.h"
+#include "settings.h"
+
+#define OUTPUT_PIP_WAIT_MS 3000
+#define CONNECT_CHECK_MS 1000
+#define SHARP_UI_LINES 1080
+#define START_CONNECT_WAIT_MS 2000
+#define START_CONNECT_STEP_MS 100
+#ifndef PICTURE_REST_SWITCH
+#define PICTURE_REST_SWITCH "/tmp/freetvbox-standby-picture"
+#endif
+#define NOT_RESTING -1
+
+int yhw_vout_getHdmiConnectStatus(int *connected, int *powered);
+int yhw_vout_getHdmiSupportTVSystemStatus(int tv_system, int *supported);
+int yhw_vout_getHdmiVendorInfo(char *maker, char *model);
+int yhw_vout_getHdmiVersion(int *version);
+int yhw_vout_getTVSystem(int *hd_system, int *sd_system);
+int yhw_vout_setTVSystem(int hd_system, int sd_system);
+int yhw_vout_getDisplaySizeByTVSystem(int system, int *width, int *height);
+
+static pthread_mutex_t published_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct output_state published;
+static int started;
+static int game_rate_restore = -1;
+static struct output_choice choice = {UI_RESOLUTION_COUNT, UI_PICTURE_RATE_COUNT};
+static struct output_choice tried;
+static struct output_trial trial;
+static struct output_revert revert;
+static int seconds_shown;
+static struct tv_watch watch;
+static volatile int hotplug_noted;
+static int64_t next_connect_check_ms;
+static int choice_due;
+static int resting;
+static int rested_from = NOT_RESTING;
+
+static void look_at_tv(int64_t now);
+static void read_tv_again(int hotplug, int64_t now);
+static void use_tv(const char *reason);
+static int game_keeps_format(void);
+static void choose_and_apply(const char *reason, int base);
+static void keep_current(const char *reason);
+static int apply_tv_system(int tv_system);
+static void try_choice(struct output_choice wanted, enum output_question question);
+static void show_question(int seconds);
+static void save_choice(enum output_question question);
+static void revert_trial(const char *reason);
+static void retry_revert(int64_t now);
+static int resting_tv_system(void);
+static void show_setting(void);
+static void publish(const struct tv_formats *tv);
+static void publish_now(void);
+static void read_tv(struct tv_reading *tv);
+static void read_tv_formats(struct tv_formats *tv);
+static enum tv_listing listing_of(int tv_system);
+static int hdmi_connected(void);
+static int current_tv_system(void);
+static int lines_of(int tv_system);
+static void wait_for_tv(void);
+static void note_ui_scale(void);
+static void rest_picture(void);
+static void restore_picture(void);
+
+void display_output_choose(enum ui_resolution resolution, enum ui_picture_rate rate) {
+  choice.resolution = output_setting_chosen(resolution) ? resolution : UI_RESOLUTION_COUNT;
+  choice.rate = output_rate_chosen(rate) ? rate : UI_PICTURE_RATE_COUNT;
+  if (choice.resolution == UI_RESOLUTION_AUTOMATIC) wait_for_tv();
+  struct tv_reading tv;
+  read_tv(&tv);
+  tv_watch_start(&watch, &tv, monotonic_ms());
+  if (output_choice_made(choice)) choose_and_apply("START", current_tv_system());
+  else keep_current("START");
+}
+
+void display_output_start(void) {
+  started = 1;
+  show_setting();
+}
+
+int display_output_wants_sharp_ui(void) {
+  return lines_of(current_tv_system()) >= SHARP_UI_LINES;
+}
+
+void display_output_note_hotplug(void) {
+  hotplug_noted = 1;
+}
+
+void display_output_rest(int rest) {
+  resting = rest;
+  if (rest) {
+    rest_picture();
+    return;
+  }
+  if (started) read_tv_again(0, monotonic_ms());
+  if (choice_due) use_tv("WAKE");
+  restore_picture();
+}
+
+void display_output_poll(void) {
+  if (!started) return;
+  const int64_t now = monotonic_ms();
+  if (output_revert_due(&revert, now)) retry_revert(now);
+  if (revert.active) return;
+  if (trial.active) {
+    if (output_trial_expired(&trial, now)) {
+      revert_trial("TIMEOUT");
+      return;
+    }
+    const int seconds = output_trial_seconds_left(&trial, now);
+    if (seconds == seconds_shown) return;
+    show_question(seconds);
+    return;
+  }
+  look_at_tv(now);
+  if (choice_due && !game_keeps_format()) use_tv("CONNECTED");
+}
+
+void display_output_try(enum ui_resolution wanted) {
+  try_choice((struct output_choice){output_setting_valid((int)wanted), choice.rate},
+    OUTPUT_QUESTION_RESOLUTION);
+}
+
+void display_output_try_rate(enum ui_picture_rate wanted) {
+  if (!output_rate_chosen(wanted)) return;
+  try_choice((struct output_choice){choice.resolution, wanted}, OUTPUT_QUESTION_RATE);
+}
+
+void display_output_answer(int keep) {
+  if (!trial.active) return;
+  if (!keep) {
+    revert_trial("REVERT");
+    return;
+  }
+  trial.active = 0;
+  choice = tried;
+  save_choice(trial.question);
+  printf("FREETVBOXD OUTPUT KEPT SETTING=%s FORMAT=%s\n", output_setting_key(choice.resolution),
+    output_format_name(current_tv_system()));
+  publish_now();
+  show_setting();
+}
+
+void display_output_cancel_trial(void) {
+  if (trial.active) revert_trial("CANCELLED");
+}
+
+void display_output_set_game_rate(int sixty_hertz) {
+  if (!sixty_hertz) {
+    if (game_rate_restore < 0) return;
+    if (choice_due) {
+      use_tv("GAME_ENDED");
+      if (game_rate_restore < 0) return;
+    }
+    const int failed = apply_tv_system(game_rate_restore);
+    printf("FREETVBOXD OUTPUT GAME RATE RESTORED TO=%s FAILED=%d\n",
+      output_format_name(game_rate_restore), failed);
+    game_rate_restore = -1;
+    return;
+  }
+  if (trial.active || revert.active || game_rate_restore >= 0 || !hdmi_connected()) return;
+  const int before = current_tv_system();
+  const int target = output_format_sixty_hertz_of(before);
+  int supported = 0;
+  const int known = target >= 0 && yhw_vout_getHdmiSupportTVSystemStatus(target, &supported) == 0;
+  printf("FREETVBOXD OUTPUT GAME RATE FROM=%s TO=%s TV_LISTS=%d\n", output_format_name(before),
+    output_format_name(target), known && supported);
+  if (!known || !supported) return;
+  if (apply_tv_system(target)) {
+    apply_tv_system(before);
+    return;
+  }
+  game_rate_restore = before;
+}
+
+void display_output_describe_json(char *out, size_t size) {
+  if (!started) {
+    snprintf(out, size, "null");
+    return;
+  }
+  pthread_mutex_lock(&published_lock);
+  const struct output_state state = published;
+  pthread_mutex_unlock(&published_lock);
+  output_format_json(&state, out, size);
+}
+
+static void try_choice(struct output_choice wanted, enum output_question question) {
+  if (!started || trial.active || revert.active) return;
+  struct tv_formats tv;
+  read_tv_formats(&tv);
+  const int before = current_tv_system();
+  const int target = output_format_wanted(wanted, &tv, before);
+  printf("FREETVBOXD OUTPUT TRY SETTING=%s HZ=%d FROM=%s TO=%s\n",
+    output_setting_key(wanted.resolution),
+    output_choice_rate(wanted, before) == UI_PICTURE_RATE_60 ? 60 : 50,
+    output_format_name(before), output_format_name(target));
+  if (target == before) {
+    choice = wanted;
+    save_choice(question);
+    publish(&tv);
+    show_setting();
+    return;
+  }
+  if (apply_tv_system(target)) {
+    const int restored = apply_tv_system(before);
+    printf("FREETVBOXD OUTPUT TRY FAILED TO=%s RESTORED=%s RESTORE_FAILED=%d\n",
+      output_format_name(target), output_format_name(current_tv_system()), restored);
+    if (restored) output_revert_start(&revert, before, monotonic_ms());
+    publish(&tv);
+    ui_show_message(question == OUTPUT_QUESTION_RATE
+      ? "This picture rate is not available"
+      : "This resolution is not available");
+    return;
+  }
+  tried = wanted;
+  output_trial_start(&trial, question, choice, before, monotonic_ms());
+  publish(&tv);
+  show_question(OUTPUT_TRIAL_MS / 1000);
+}
+
+static void show_question(int seconds) {
+  seconds_shown = seconds;
+  if (trial.question == OUTPUT_QUESTION_RATE) {
+    ui_picture_rate_confirm_show(tried.rate, seconds);
+    return;
+  }
+  ui_resolution_confirm_show(output_format_short_name(trial.previous_tv_system), seconds);
+}
+
+static void save_choice(enum output_question question) {
+  if (question == OUTPUT_QUESTION_RATE) settings_set_picture_rate(choice.rate);
+  else settings_set_resolution(choice.resolution);
+}
+
+static void look_at_tv(int64_t now) {
+  const int hotplug = hotplug_noted;
+  if (hotplug) hotplug_noted = 0;
+  if (!hotplug && now < next_connect_check_ms) return;
+  next_connect_check_ms = now + CONNECT_CHECK_MS;
+  if (tv_watch_read_due(&watch, hdmi_connected(), hotplug, now)) read_tv_again(hotplug, now);
+}
+
+static void read_tv_again(int hotplug, int64_t now) {
+  static const char *const names[] = {"SAME", "GONE", "CONNECTED", "REPLACED"};
+  struct tv_reading tv;
+  read_tv(&tv);
+  const enum tv_change change = tv_watch_note(&watch, &tv, hotplug, now);
+  if (change == TV_CHANGE_NONE) return;
+  printf("FREETVBOXD OUTPUT TV %s MAKER=%.3s MODEL=%.15s HDMI=%d LISTS_1080P=%d LISTS_1080I=%d "
+    "LISTS_720P=%d STANDBY=%d\n", names[change], tv.maker, tv.model, tv.hdmi_version,
+    tv.formats.lists[UI_RESOLUTION_1080P], tv.formats.lists[UI_RESOLUTION_1080I],
+    tv.formats.lists[UI_RESOLUTION_720P], resting);
+  publish(&tv.formats);
+  choice_due = tv.connected;
+  if (change == TV_CHANGE_REPLACED) player_set_surround_sound(settings_surround_sound());
+}
+
+static void use_tv(const char *reason) {
+  if (resting) return;
+  choice_due = 0;
+  if (!output_choice_made(choice)) return;
+  int base = current_tv_system();
+  if (rested_from != NOT_RESTING) base = rested_from;
+  else if (game_rate_restore >= 0) base = game_rate_restore;
+  rested_from = NOT_RESTING;
+  game_rate_restore = -1;
+  choose_and_apply(reason, base);
+  show_setting();
+}
+
+static int game_keeps_format(void) {
+  return game_rate_restore >= 0 &&
+    tv_listing_of(&watch.tv.formats, current_tv_system()) != TV_LISTING_NO;
+}
+
+static void choose_and_apply(const char *reason, int base) {
+  const struct tv_formats *tv = &watch.tv.formats;
+  const int before = current_tv_system();
+  const int target = output_format_choose(choice, tv, base);
+  const int failed = target != before && apply_tv_system(target);
+  printf("FREETVBOXD OUTPUT %s SETTING=%s HZ=%d LISTS_1080P=%d LISTS_1080I=%d LISTS_720P=%d "
+    "FROM=%s TO=%s FAILED=%d\n", reason, output_setting_key(choice.resolution),
+    output_choice_rate(choice, base) == UI_PICTURE_RATE_60 ? 60 : 50,
+    tv->lists[UI_RESOLUTION_1080P], tv->lists[UI_RESOLUTION_1080I], tv->lists[UI_RESOLUTION_720P],
+    output_format_name(before), output_format_name(target), failed);
+  if (failed && apply_tv_system(base)) output_revert_start(&revert, base, monotonic_ms());
+  publish(tv);
+}
+
+static void keep_current(const char *reason) {
+  const struct tv_formats *tv = &watch.tv.formats;
+  printf("FREETVBOXD OUTPUT %s SETTING=unchosen LISTS_1080P=%d LISTS_1080I=%d LISTS_720P=%d "
+    "KEPT=%s\n", reason, tv->lists[UI_RESOLUTION_1080P], tv->lists[UI_RESOLUTION_1080I],
+    tv->lists[UI_RESOLUTION_720P], output_format_name(current_tv_system()));
+  publish(tv);
+}
+
+static int apply_tv_system(int tv_system) {
+  int hd = -1;
+  int sd = -1;
+  yhw_vout_getTVSystem(&hd, &sd);
+  if (hd == tv_system) return 0;
+  const int pip_wait = player_pip_close_and_wait(OUTPUT_PIP_WAIT_MS);
+  printf("FREETVBOXD OUTPUT PIP_CLOSED WAIT_RC=%d\n", pip_wait);
+  if (pip_wait) return 1;
+  picture_shape_hold_window();
+  const int rc = yhw_vout_setTVSystem(tv_system, sd);
+  picture_shape_let_window_go();
+  int after_hd = -1;
+  int after_sd = -1;
+  yhw_vout_getTVSystem(&after_hd, &after_sd);
+  printf("FREETVBOXD OUTPUT SET HD=%d SD=%d RC=%d NOW_HD=%d NOW_SD=%d\n", tv_system, sd, rc,
+    after_hd, after_sd);
+  if (started) note_ui_scale();
+  return rc != 0 || after_hd != tv_system;
+}
+
+static void rest_picture(void) {
+  if (rested_from != NOT_RESTING || access(PICTURE_REST_SWITCH, F_OK)) return;
+  const int before = revert.active ? revert.tv_system : current_tv_system();
+  const int resting = resting_tv_system();
+  if (before < 0 || before == resting) return;
+  if (apply_tv_system(resting)) {
+    const int restored = apply_tv_system(before);
+    printf("FREETVBOXD OUTPUT REST FAILED FROM=%s RESTORE_FAILED=%d\n", output_format_name(before),
+      restored);
+    return;
+  }
+  rested_from = before;
+  revert.active = 0;
+  printf("FREETVBOXD OUTPUT REST FROM=%s TO=%s\n", output_format_name(before),
+    output_format_name(resting));
+}
+
+static int resting_tv_system(void) {
+  return output_format_tv_system_of(UI_RESOLUTION_720P,
+    choice.rate == UI_PICTURE_RATE_60 ? UI_PICTURE_RATE_60 : UI_PICTURE_RATE_50);
+}
+
+static void restore_picture(void) {
+  if (rested_from == NOT_RESTING) return;
+  const int format = rested_from;
+  rested_from = NOT_RESTING;
+  const int failed = apply_tv_system(format);
+  printf("FREETVBOXD OUTPUT RESTORED TO=%s FAILED=%d\n", output_format_name(format), failed);
+  if (failed) output_revert_start(&revert, format, monotonic_ms());
+}
+
+static void note_ui_scale(void) {
+  if (display_output_wants_sharp_ui() == ui_sharp()) return;
+  printf("FREETVBOXD UI SCALE KEPT LAYER=%s OUTPUT=%s CHANGES_AT_NEXT_START=1\n",
+    ui_sharp() ? "1920x1080" : "1280x720", output_format_name(current_tv_system()));
+}
+
+static void revert_trial(const char *reason) {
+  trial.active = 0;
+  choice = trial.previous;
+  output_revert_start(&revert, trial.previous_tv_system, monotonic_ms());
+  retry_revert(monotonic_ms());
+  printf("FREETVBOXD OUTPUT %s FORMAT=%s REVERTED=%d\n", reason,
+    output_format_name(current_tv_system()), !revert.active);
+  ui_resolution_confirm_hide();
+  publish_now();
+  show_setting();
+  ui_show_message(trial.question == OUTPUT_QUESTION_RATE
+    ? "Picture rate not changed"
+    : "Picture resolution not changed");
+}
+
+static void retry_revert(int64_t now) {
+  const int failed = apply_tv_system(revert.tv_system);
+  output_revert_note(&revert, !failed, now);
+  printf("FREETVBOXD OUTPUT REVERT TO=%s FAILED=%d NEXT_WAIT_MS=%d\n",
+    output_format_name(revert.tv_system), failed, failed ? revert.wait_ms : 0);
+  if (failed) return;
+  publish_now();
+  show_setting();
+}
+
+static void show_setting(void) {
+  const int current = current_tv_system();
+  ui_set_resolution(choice.resolution, output_format_short_name(current));
+  ui_set_picture_rate(output_choice_rate(choice, current));
+}
+
+static void publish_now(void) {
+  struct tv_formats tv;
+  read_tv_formats(&tv);
+  publish(&tv);
+}
+
+static void publish(const struct tv_formats *tv) {
+  struct output_state state = {
+    choice, current_tv_system(), 0, 0, *tv, trial.active, revert.active,
+  };
+  yhw_vout_getDisplaySizeByTVSystem(state.tv_system, &state.width, &state.height);
+  pthread_mutex_lock(&published_lock);
+  published = state;
+  pthread_mutex_unlock(&published_lock);
+}
+
+static void read_tv(struct tv_reading *tv) {
+  *tv = (struct tv_reading){.connected = hdmi_connected()};
+  if (!tv->connected) return;
+  char maker[TV_MAKER_TEXT] = {0};
+  char model[TV_MODEL_TEXT] = {0};
+  if (!yhw_vout_getHdmiVendorInfo(maker, model)) {
+    snprintf(tv->maker, sizeof tv->maker, "%.3s", maker);
+    snprintf(tv->model, sizeof tv->model, "%.15s", model);
+  }
+  if (yhw_vout_getHdmiVersion(&tv->hdmi_version)) tv->hdmi_version = 0;
+  read_tv_formats(&tv->formats);
+}
+
+static void read_tv_formats(struct tv_formats *tv) {
+  *tv = (struct tv_formats){0};
+  if (!hdmi_connected()) return;
+  for (int i = UI_RESOLUTION_1080P; i < UI_RESOLUTION_COUNT; i++) {
+    const enum ui_resolution resolution = (enum ui_resolution)i;
+    tv->lists[i] = listing_of(output_format_tv_system_of(resolution, UI_PICTURE_RATE_50));
+    tv->sixty_lists[i] = listing_of(output_format_tv_system_of(resolution, UI_PICTURE_RATE_60));
+  }
+  *tv = tv_formats_trusted(*tv);
+}
+
+static enum tv_listing listing_of(int tv_system) {
+  int supported = 0;
+  if (yhw_vout_getHdmiSupportTVSystemStatus(tv_system, &supported)) return TV_LISTING_UNKNOWN;
+  return supported ? TV_LISTING_YES : TV_LISTING_NO;
+}
+
+static int hdmi_connected(void) {
+  int connected = 0;
+  int powered = 0;
+  return yhw_vout_getHdmiConnectStatus(&connected, &powered) == 0 && connected;
+}
+
+static int current_tv_system(void) {
+  int hd = -1;
+  int sd = -1;
+  return yhw_vout_getTVSystem(&hd, &sd) == 0 ? hd : -1;
+}
+
+static void wait_for_tv(void) {
+  int waited_ms = 0;
+  while (waited_ms < START_CONNECT_WAIT_MS && !hdmi_connected()) {
+    usleep(START_CONNECT_STEP_MS * 1000);
+    waited_ms += START_CONNECT_STEP_MS;
+  }
+  printf("FREETVBOXD OUTPUT START WAITED_MS=%d CONNECTED=%d\n", waited_ms, hdmi_connected());
+}
+
+static int lines_of(int tv_system) {
+  int width = 0;
+  int height = 0;
+  if (tv_system < 0 || yhw_vout_getDisplaySizeByTVSystem(tv_system, &width, &height)) return 0;
+  return height;
+}

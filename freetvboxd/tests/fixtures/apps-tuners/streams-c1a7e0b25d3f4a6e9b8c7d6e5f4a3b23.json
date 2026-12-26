@@ -1,0 +1,47 @@
+{
+ "name": "IPTV #1/Freetvbox/177.500 MHz/7two Sydney",
+ "pcr": 545,
+ "pmt": 544,
+ "streams": [
+  {
+   "index": 1,
+   "pid": 545,
+   "type": "MPEG2VIDEO",
+   "language": "",
+   "width": 720,
+   "height": 576,
+   "duration": 40000,
+   "aspect_num": 16,
+   "aspect_den": 9
+  },
+  {
+   "index": 2,
+   "pid": 546,
+   "type": "MPEG2AUDIO",
+   "language": "eng",
+   "audio_type": 0,
+   "audio_version": 0
+  },
+  {
+   "index": 3,
+   "pid": 548,
+   "type": "TELETEXT",
+   "language": ""
+  },
+  {
+   "index": 4,
+   "pid": 8993,
+   "type": "TEXTSUB",
+   "language": "eng"
+  },
+  {
+   "pid": 545,
+   "type": "PCR"
+  },
+  {
+   "pid": 544,
+   "type": "PMT"
+  }
+ ],
+ "fstreams": []
+}

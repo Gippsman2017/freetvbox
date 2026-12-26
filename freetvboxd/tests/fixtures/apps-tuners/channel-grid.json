@@ -1,0 +1,161 @@
+{
+ "entries": [
+  {
+   "uuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a401",
+   "enabled": true,
+   "autoname": true,
+   "name": "7 Sydney",
+   "number": 7,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b21"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a402",
+   "enabled": true,
+   "autoname": true,
+   "name": "7HD Sydney",
+   "number": 70,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b22"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a403",
+   "enabled": true,
+   "autoname": true,
+   "name": "7two Sydney",
+   "number": 72,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "c1a7e0b25d3f4a6e9b8c7d6e5f4a3b23"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a405",
+   "enabled": true,
+   "autoname": true,
+   "name": "SBS ONE HD",
+   "number": 30,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "d2b8f1c36e4a5b7fac9d8e7f6a5b4c31"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a406",
+   "enabled": true,
+   "autoname": true,
+   "name": "9HD Sydney",
+   "number": 90,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "e3c9a2d47f5b6c8abd0e9f8a7b6c5d41"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a407",
+   "enabled": true,
+   "autoname": true,
+   "name": "9Gem Sydney",
+   "number": 92,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "e3c9a2d47f5b6c8abd0e9f8a7b6c5d42"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "e4f1c2a3b4d5e6f7a8b9c0d1e2f3a408",
+   "enabled": true,
+   "autoname": true,
+   "name": "10 HD",
+   "number": 13,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "f4dab3e58a6c7d9bce1f0a9b8c7d6e51"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "18db20efd53b5415a09ab490aa478440",
+   "enabled": true,
+   "autoname": true,
+   "name": "ABC TV",
+   "number": 2,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "a6bcec2a4a00293298c7aaf4e6be4112"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1",
+   "enabled": true,
+   "autoname": true,
+   "name": "ABCTV HD",
+   "number": 20,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "0b7d9e1f2a3c4d5e6f708192a3b4c5d6"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "fa3871082e81bf2a224ece3ea047bae9",
+   "enabled": true,
+   "autoname": true,
+   "name": "ABC NEWS",
+   "number": 24,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "9bfd8412369ab0fb26c7c2c54828b74a"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f70",
+   "enabled": true,
+   "autoname": true,
+   "name": "ABC Classic",
+   "number": 201,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f"
+   ],
+   "tags": []
+  },
+  {
+   "uuid": "9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6",
+   "enabled": true,
+   "autoname": true,
+   "name": "Community TV",
+   "number": 44,
+   "icon_public_url": "",
+   "epgauto": true,
+   "services": [
+    "8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5"
+   ],
+   "tags": []
+  }
+ ],
+ "total": 12
+}

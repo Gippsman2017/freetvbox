@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 336" width="80" height="336" role="img" aria-label="A slim black remote control with a power key, number keys, four colour keys, a round silver arrow pad, playback keys and two app keys">
+<defs><linearGradient id="pad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6e8eb"/><stop offset="1" stop-color="#b3b7bc"/></linearGradient></defs>
+<clipPath id="body"><rect x="5" y="3" width="70" height="328" rx="12"/></clipPath>
+<rect x="5" y="3" width="70" height="328" rx="12" fill="#0e1217"/>
+<g clip-path="url(#body)"><rect x="5" y="3" width="70" height="328" rx="12" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" vector-effect="non-scaling-stroke"/></g>
+<circle cx="40" cy="11" r="1.300" fill="#4a5058"/>
+<g fill="#1a2027" stroke="rgba(255,255,255,0.07)" stroke-width="0.5" vector-effect="non-scaling-stroke">
+<circle cx="19" cy="23" r="6.300"/><circle cx="61" cy="23" r="6.300"/>
+<rect x="7.5" y="36.2" width="17" height="13.5" rx="3.500"/><rect x="30.5" y="36.2" width="17" height="13.5" rx="3.500"/><rect x="53.5" y="36.2" width="17" height="13.5" rx="3.500"/><rect x="7.5" y="54.2" width="17" height="13.5" rx="3.500"/><rect x="30.5" y="54.2" width="17" height="13.5" rx="3.500"/><rect x="53.5" y="54.2" width="17" height="13.5" rx="3.500"/><rect x="7.5" y="71.2" width="17" height="13.5" rx="3.500"/><rect x="30.5" y="71.2" width="17" height="13.5" rx="3.500"/><rect x="53.5" y="71.2" width="17" height="13.5" rx="3.500"/><rect x="7.5" y="88.2" width="17" height="13.5" rx="3.500"/><rect x="30.5" y="88.2" width="17" height="13.5" rx="3.500"/><rect x="53.5" y="88.2" width="17" height="13.5" rx="3.500"/>
+<rect x="12" y="111" width="56" height="63" rx="14" fill="#141920"/>
+<rect x="9" y="184" width="14" height="12" rx="4"/><rect x="28" y="184" width="24" height="12" rx="4"/><rect x="57" y="184" width="14" height="12" rx="4"/>
+<circle cx="27" cy="207" r="6"/><circle cx="53" cy="207" r="6"/>
+</g>
+<g fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="61" cy="23" r="3" stroke-width="1"/><path d="M61 19v4.500" stroke-width="1"/>
+<path d="M12.500 43h7M16 39.500v7"/><path d="M12.500 78h7"/><path d="M58.500 44.500l3.500-3.500 3.500 3.500"/><path d="M58.500 96.500l3.500 3.500 3.500-3.500"/>
+</g>
+<circle cx="39" cy="43" r="2.300" fill="#e45a42"/><circle cx="39" cy="61" r="2.300" fill="#93d48a"/><circle cx="39" cy="78" r="2.300" fill="#eedc76"/><circle cx="39" cy="95" r="2.300" fill="#86d0f7"/>
+<circle cx="40" cy="143" r="27" fill="url(#pad)"/>
+<circle cx="40" cy="143" r="9" fill="#0e1217"/>
+<g fill="none" stroke="#868b92" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round">
+<path d="M37 125l3-3 3 3"/><path d="M37 161l3 3 3-3"/><path d="M22 140l-3 3 3 3"/><path d="M58 140l3 3-3 3"/>
+</g>
+<rect x="16" y="119" width="3" height="5" rx="1.500" fill="#868b92"/>
+<circle cx="53" cy="207" r="3" fill="#e45a42"/>
+<rect x="24.500" y="204.500" width="5" height="5" rx="1" fill="rgba(255,255,255,0.85)"/>
+<rect x="9" y="220" width="28" height="12" rx="3.500" fill="#dcdfe2"/>
+<rect x="42" y="220" width="29" height="12" rx="3.500" fill="#dcdfe2"/>
+</svg>

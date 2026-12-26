@@ -1,0 +1,23 @@
+alpha 528
+cactus-1 0 0 132 285
+cactus-2 144 0 100 217
+cactus-3 256 0 76 165
+cactus-4 336 0 58 125
+cactus-5 400 0 43 94
+cactus-6 448 0 33 71
+cactus-7 0 288 25 54
+cactus-8 32 288 20 43
+cactus-9 64 288 14 31
+cactus-10 80 288 11 23
+cactus-11 96 288 8 17
+cactus-small-1 112 288 110 180
+cactus-small-2 224 288 84 137
+cactus-small-3 320 288 64 104
+cactus-small-4 384 288 48 79
+cactus-small-5 432 288 36 59
+cactus-small-6 480 288 28 45
+cactus-small-7 0 480 21 34
+cactus-small-8 32 480 17 27
+cactus-small-9 64 480 12 20
+cactus-small-10 80 480 9 14
+cactus-small-11 96 480 7 11

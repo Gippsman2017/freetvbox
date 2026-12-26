@@ -1,0 +1,5 @@
+alpha 32
+tennis-smash 0 0 30 24
+tennis-smash-used 32 0 30 24
+tennis-ball 64 0 21 21
+tennis-unlimited 96 0 39 24

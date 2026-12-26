@@ -1,0 +1,399 @@
+#!/bin/sh
+set -u
+script=$(cd "$(dirname "$0")/.." && pwd)/watchdog.sh
+failures=0
+silent_port=39981
+silent_url=http://127.0.0.1:$silent_port/
+
+main() {
+  test_restart_after_nexus_reboots
+  test_trial_reboot_is_not_counted
+  test_reboot_limit_waits_then_reboots
+  test_reboot_limit_restores_previous_version
+  test_failed_restore_waits_then_reboots
+  test_quick_exits_at_limit_restore_previous_version
+  test_early_crash_restarts_in_place
+  test_log_keeps_two_runs
+  test_stop_flag_still_stops_chip_watchdog
+  test_chip_watchdog_left_alone_when_off
+  test_hung_freetvboxd_only_logged_while_hang_kill_is_off
+  test_hung_freetvboxd_reboots_cleanly
+  test_hang_never_goes_back_to_the_previous_version
+  test_hang_reboot_limit_waits_then_reboots
+  test_first_miss_pauses_chip_watchdog
+  test_chip_watchdog_not_paused_while_hang_kill_is_off
+  test_stalled_ui_loop_counts_as_a_miss
+  test_latched_health_is_not_a_miss
+  test_ui_off_is_not_a_miss
+  test_healthy_freetvboxd_left_running
+  test_hung_web_app_restarts_in_place
+  test_silent_web_app_restarts_in_place
+  test_silent_freetvboxd_reboots_cleanly
+  test_health_checks_leave_no_timers
+  test_tvheadend_skipped_after_clock_change
+  test_health_left_to_update_trial
+  test_freetvboxd_is_protected_from_the_oom_killer
+  test_other_programs_get_the_default_oom_score
+  [ $failures = 0 ] || { echo "watchdog_test: $failures failures"; exit 1; }
+  echo "watchdog_test: all passed"
+}
+
+test_restart_after_nexus_reboots() {
+  setup
+  program arms-chip-watchdog
+  supervise
+  expect "$(runs)" 1 "after NEXUS: no second start"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog" "after NEXUS: clean reboot"
+  expect "$(cat $root/home/watchdog-reboots)" 1 "after NEXUS: reboot counted"
+  expect "$(cat $root/devmem)" "0xf040a7ac 32 0xee00,0xf040a7ac 32 0x00ee," "chip watchdog stopped"
+}
+
+test_trial_reboot_is_not_counted() {
+  setup
+  mkdir -p $root/home/update
+  echo 0.45.1 > $root/home/update/trial
+  program exits-after-nexus
+  supervise
+  expect "$(runs)" 1 "trial: no second start"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog" "trial: clean reboot"
+  expect "$(cat $root/home/watchdog-reboots 2>/dev/null)" "" "trial: reboot not counted"
+}
+
+test_reboot_limit_waits_then_reboots() {
+  setup
+  echo 3 > $root/home/watchdog-reboots
+  program exits-after-nexus
+  supervise
+  expect "$(runs)" 1 "limit: no second start"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog" "limit: clean reboot after the wait"
+  expect "$(grep -c 'clean reboot in 1s' $root/data/watchdog.log)" 1 "limit: wait noted"
+}
+
+test_reboot_limit_restores_previous_version() {
+  setup
+  echo 3 > $root/home/watchdog-reboots
+  previous_version 0.69.1 0.70.0
+  program exits-after-nexus
+  supervise
+  expect "$(runs)" 1 "previous: no second start"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "revert 0.70.0" "previous: going back"
+  expect "$(cat $root/home/watchdog-reboots 2>/dev/null)" "" "previous: reboot count cleared"
+}
+
+test_failed_restore_waits_then_reboots() {
+  setup
+  echo 3 > $root/home/watchdog-reboots
+  previous_version 0.69.1 0.70.0
+  : > $root/revert-fails
+  program exits-after-nexus
+  supervise
+  expect "$(runs)" 1 "failed restore: no second start"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog" "failed restore: clean reboot"
+  expect "$(cat $root/home/watchdog-reboots)" 4 "failed restore: count kept"
+}
+
+test_quick_exits_at_limit_restore_previous_version() {
+  setup
+  echo 3 > $root/home/watchdog-reboots
+  previous_version 0.69.1 0.70.0
+  program exits-early-until-going-back
+  supervise
+  expect "$(cat $root/home/reboots 2>/dev/null)" "revert 0.70.0" "quick exits: going back"
+}
+
+test_early_crash_restarts_in_place() {
+  setup
+  program exits-early
+  supervise
+  expect "$(runs)" 2 "early crash: restarted once"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog" "early crash: then reboots"
+}
+
+test_stop_flag_still_stops_chip_watchdog() {
+  setup
+  program stopped-by-hand
+  supervise
+  expect "$(cat $root/devmem 2>/dev/null)" "0xf040a7ac 32 0xee00,0xf040a7ac 32 0x00ee," \
+    "stop flag: chip watchdog stopped"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "" "stop flag: no reboot"
+}
+
+test_chip_watchdog_left_alone_when_off() {
+  setup
+  program exits-after-nexus
+  supervise
+  expect "$(cat $root/devmem 2>/dev/null)" "" "switch off: no chip writes"
+}
+
+test_log_keeps_two_runs() {
+  setup
+  echo first > $root/data/freetvboxd.log
+  echo second > $root/data/freetvboxd.previous.log
+  program exits-after-nexus
+  supervise
+  expect "$(cat $root/data/freetvboxd.previous.log)" first "log: last run kept"
+  expect "$(cat $root/data/freetvboxd.older.log)" second "log: run before kept"
+}
+
+test_hung_freetvboxd_only_logged_while_hang_kill_is_off() {
+  setup
+  export FREETVBOX_HANG_KILL=0
+  health none
+  program runs-long-then-stops
+  supervise
+  expect "$(runs)" 1 "kill off: left running"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "" "kill off: no reboot"
+  expect "$(grep -c 'hang kill is off' $root/data/watchdog.log)" 1 "kill off: logged once"
+}
+
+test_hung_freetvboxd_reboots_cleanly() {
+  setup
+  health none
+  program hangs
+  supervise
+  expect "$(runs)" 1 "hung: no restart in place"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog-hang" "hung: clean reboot"
+  expect "$(grep -c 'missed health check' $root/data/watchdog.log)" 4 "hung: four misses noted"
+  expect "$(cat $root/home/watchdog-hang-reboots 2>/dev/null)" 1 "hung: hang reboot counted"
+  expect "$(cat $root/home/watchdog-reboots 2>/dev/null)" "" "hung: crash count untouched"
+}
+
+test_hang_never_goes_back_to_the_previous_version() {
+  setup
+  echo 3 > $root/home/watchdog-reboots
+  previous_version 0.69.1 0.70.0
+  health none
+  program hangs
+  supervise
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog-hang" "hang: no go-back"
+}
+
+test_hang_reboot_limit_waits_then_reboots() {
+  setup
+  echo 3 > $root/home/watchdog-hang-reboots
+  health none
+  program hangs
+  supervise
+  expect "$(grep -c 'hang reboot limit 3 reached; clean reboot in 1s' $root/data/watchdog.log)" 1 \
+    "hang limit: wait noted"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog-hang" "hang limit: reboot"
+}
+
+test_first_miss_pauses_chip_watchdog() {
+  setup
+  health none
+  program hangs-with-chip-armed
+  supervise
+  expect "$(grep -c 'chip watchdog paused' $root/data/watchdog.log)" 1 "pause: noted once"
+  expect "$(cut -d, -f1-2 $root/devmem)" "0xf040a7ac 32 0xee00,0xf040a7ac 32 0x00ee" \
+    "pause: timer stopped"
+  expect "$(sed -n '/missed health check 1 of 4/=' $root/data/watchdog.log)" \
+    "$(( $(sed -n '/chip watchdog paused/=' $root/data/watchdog.log) - 1 ))" \
+    "pause: at the first miss"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog-hang" "pause: hang reboot"
+}
+
+test_chip_watchdog_not_paused_while_hang_kill_is_off() {
+  setup
+  export FREETVBOX_HANG_KILL=0
+  health none
+  program runs-long-with-chip-armed
+  supervise
+  expect "$(grep -c 'chip watchdog paused' $root/data/watchdog.log)" 0 "kill off: no pause"
+}
+
+test_stalled_ui_loop_counts_as_a_miss() {
+  setup
+  health '{"health":"ok","ui_loop":"stalled"}'
+  program hangs
+  supervise
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog-hang" "stalled: clean reboot"
+}
+
+test_latched_health_is_not_a_miss() {
+  setup
+  health '{"health":"starting","ui_loop":"ok"}'
+  program runs-then-stops
+  supervise
+  expect "$(grep -c 'missed health check' $root/data/watchdog.log)" 0 "latched health: no misses"
+}
+
+test_ui_off_is_not_a_miss() {
+  setup
+  health '{"health":"starting","ui_loop":"off"}'
+  program runs-then-stops
+  supervise
+  expect "$(grep -c 'missed health check' $root/data/watchdog.log)" 0 "UI off: no misses"
+}
+
+test_healthy_freetvboxd_left_running() {
+  setup
+  health ok
+  program runs-then-stops
+  supervise
+  expect "$(grep -c 'missed health check' $root/data/watchdog.log)" 0 "healthy: no misses"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "" "healthy: no reboot"
+}
+
+test_hung_web_app_restarts_in_place() {
+  setup
+  health none
+  program hangs-once
+  supervise_as freetvbox-web
+  expect "$(runs)" 2 "web app: restarted in place"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "" "web app: no reboot"
+}
+
+test_silent_web_app_restarts_in_place() {
+  setup
+  start_silent_server
+  health silent
+  program hangs-once
+  local started=$(date +%s)
+  supervise_within_a_minute freetvbox-web
+  expect "$(runs)" 2 "silent web app: restarted in place"
+  expect "$(grep -c 'missed health check' $root/data/watchdog.log)" 4 "silent web app: four misses"
+  expect "$(($(seconds_since $started) < 30))" 1 "silent web app: checks stopped at the limit"
+  expect "$(silent_checks_left)" 0 "silent web app: no check left running"
+}
+
+test_silent_freetvboxd_reboots_cleanly() {
+  setup
+  start_silent_server
+  health silent
+  program hangs
+  local started=$(date +%s)
+  supervise_within_a_minute freetvboxd
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog-hang" "silent: clean reboot"
+  expect "$(($(seconds_since $started) < 30))" 1 "silent: checks stopped at the limit"
+  expect "$(silent_checks_left)" 0 "silent: no check left running"
+}
+
+test_health_checks_leave_no_timers() {
+  setup
+  export FREETVBOX_HEALTH_TIMEOUT_SECONDS=7
+  health ok
+  program hangs
+  (sleep 6; health none) &
+  supervise
+  expect "$(timers_left 7)" 0 "timers: none left after the checks"
+  expect "$(($(grep -c ui_loop $root/wget-calls) >= 2))" 1 "timers: answers read at once"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog-hang" "timers: hang reboot"
+}
+
+test_tvheadend_skipped_after_clock_change() {
+  setup
+  health none
+  echo 100 > $root/run/tvheadend.clock-restart
+  program runs-then-stops
+  supervise_as tvheadend
+  expect "$(grep -c 'missed health check' $root/data/watchdog.log)" 0 "clock change: no misses"
+}
+
+test_health_left_to_update_trial() {
+  setup
+  health none
+  mkdir -p $root/home/update
+  echo 0.70.0 > $root/home/update/trial
+  program runs-then-stops
+  supervise
+  expect "$(grep -c 'missed health check' $root/data/watchdog.log)" 0 "trial: no misses"
+}
+
+test_freetvboxd_is_protected_from_the_oom_killer() {
+  setup
+  program exits-after-nexus
+  supervise
+  expect "$(cat $root/proc/self/oom_score_adj 2>/dev/null)" -300 "oom: freetvboxd score"
+}
+
+test_other_programs_get_the_default_oom_score() {
+  setup
+  program hangs-once
+  health ok
+  echo 1 > $root/runs-once
+  supervise_as freetvbox-web
+  expect "$(cat $root/proc/self/oom_score_adj 2>/dev/null)" 0 "oom: web app score"
+}
+
+setup() {
+  root=$(mktemp -d)
+  mkdir -p $root/data $root/home $root/run $root/proc/self
+  printf '[ "$1" = revert ] && [ -f %s/revert-fails ] && exit 1\n' $root > $root/home/update.sh
+  printf 'echo "$1 $2" > %s/home/reboots\n' $root >> $root/home/update.sh
+  echo "100.00 50.00" > $root/uptime
+  printf 'printf "%%s," "$*" >> %s/devmem\n' $root > $root/fake-devmem
+  chmod +x $root/fake-devmem
+  export FREETVBOX_DATA=$root/data FREETVBOX_HOME=$root/home FREETVBOX_WATCHDOG_RUN=$root/run
+  export FREETVBOX_NEXUS_OPENED=$root/nexus-opened FREETVBOX_DEVMEM=$root/fake-devmem
+  export FREETVBOX_CHIP_WATCHDOG_ARMED=$root/chip-armed
+  export FREETVBOX_UPTIME=$root/uptime FREETVBOX_WATCHDOG_LIMIT_WAIT=1
+  export FREETVBOX_HEALTH_POLL_SECONDS=1 FREETVBOX_HEALTH_GRACE_SECONDS=2
+  export FREETVBOX_PROC=$root/proc FREETVBOX_HEALTH_TIMEOUT_SECONDS=1
+  unset FREETVBOX_HANG_KILL
+  mkdir -p $root/bin
+  printf '#!/bin/sh\nanswer=$(cat %s/health 2>/dev/null)\necho "$answer" >> %s/wget-calls\n' \
+    $root $root > $root/bin/wget
+  printf 'case "$answer" in silent) exec busybox wget -q -O - %s ;; esac\n' $silent_url \
+    >> $root/bin/wget
+  printf '[ -n "$answer" ] && [ "$answer" != none ] || exit 1\necho "$answer"\n' >> $root/bin/wget
+  chmod +x $root/bin/wget
+}
+
+start_silent_server() {
+  silent_server_pid=$(pgrep -f "nc -l -p $silent_port") && return 0
+  nc -l -p $silent_port -s 127.0.0.1 < /dev/null > /dev/null 2>&1 &
+  silent_server_pid=$!
+  until netstat -ltn | grep -q "127.0.0.1:$silent_port "; do sleep 1; done
+  kill -STOP $silent_server_pid
+}
+
+silent_checks_left() { pgrep -f "wget -q -O - $silent_url" | wc -l | tr -d ' '; }
+timers_left() { ps -o args | grep -c "^sleep $1\$"; }
+seconds_since() { echo $(($(date +%s) - $1)); }
+
+health() {
+  case "$1" in
+    ok) echo '{"health":"ok","ui_loop":"ok"}' > $root/health ;;
+    *) echo "$1" > $root/health ;;
+  esac
+}
+
+previous_version() {
+  mkdir -p $root/data/update/previous $root/home/update
+  echo $1 > $root/data/update/previous/version
+  echo $2 > $root/home/update/installed
+}
+
+program() {
+  case $1 in
+    exits-after-nexus) body="touch $root/nexus-opened; exit 12" ;;
+    exits-early) body="exit 139" ;;
+    hangs) body="exec sleep 30" ;;
+    hangs-with-chip-armed) body="touch $root/nexus-opened $root/chip-armed; exec sleep 30" ;;
+    runs-long-with-chip-armed) body="touch $root/chip-armed; sleep 9; touch $root/run/stop; exit 0" ;;
+    hangs-once) body="[ -f $root/runs-once ] && { touch $root/run/stop; exit 0; }; touch $root/runs-once; exec sleep 30" ;;
+    runs-then-stops) body="sleep 6; touch $root/run/stop; exit 0" ;;
+    runs-long-then-stops) body="sleep 9; touch $root/run/stop; exit 0" ;;
+    exits-early-until-going-back) body="[ -f $root/home/reboots ] && touch $root/run/stop; exit 139" ;;
+    stopped-by-hand) body="touch $root/nexus-opened $root/chip-armed $root/run/stop; exit 137" ;;
+    arms-chip-watchdog) body="touch $root/nexus-opened $root/chip-armed; exit 12" ;;
+  esac
+  printf 'echo run >> %s/runs\n%s\n' $root "$body" > $root/freetvboxd
+  chmod +x $root/freetvboxd
+}
+
+supervise() { supervise_as freetvboxd; }
+supervise_as() { PATH=$root/bin:$PATH sh $script run $1 $root/data/$1.log $root/freetvboxd 2> $root/stderr; }
+supervise_within_a_minute() {
+  PATH=$root/bin:$PATH timeout 60 sh $script run $1 $root/data/$1.log $root/freetvboxd 2> $root/stderr
+}
+runs() { wc -l < $root/runs | tr -d ' '; }
+
+expect() {
+  [ "$1" = "$2" ] && return 0
+  failures=$((failures + 1))
+  echo "FAIL $3: got \"$1\", wanted \"$2\""
+}
+
+main

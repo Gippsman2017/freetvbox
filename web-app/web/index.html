@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1117">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Freetvbox">
+<title>Freetvbox</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/fonts/figtree-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+<link rel="modulepreload" href="/dom.js">
+<link rel="modulepreload" href="/format.js">
+<link rel="modulepreload" href="/guide.js">
+<link rel="modulepreload" href="/moved-programmes.js">
+<link rel="modulepreload" href="/record-by-time.js">
+<link rel="modulepreload" href="/intro.js">
+<link rel="modulepreload" href="/desktop.js">
+<link rel="modulepreload" href="/table-sort.js">
+<link rel="modulepreload" href="/games-table.js">
+<link rel="modulepreload" href="/gamepad.js">
+<link rel="modulepreload" href="/gamepad-layouts.js">
+<link rel="modulepreload" href="/typing.js">
+<link rel="modulepreload" href="/invite.js">
+<link rel="modulepreload" href="/settings-routes.js">
+<link rel="modulepreload" href="/settings.js">
+<link rel="modulepreload" href="/settings-rows.js">
+<link rel="modulepreload" href="/playlist.js">
+<link rel="modulepreload" href="/streams.js">
+<link rel="modulepreload" href="/on-now.js">
+<link rel="modulepreload" href="/on-tv.js">
+<link rel="modulepreload" href="/favourites.js">
+<link rel="modulepreload" href="/parental.js">
+<link rel="modulepreload" href="/kids.js">
+<link rel="modulepreload" href="/views/setting-fields.js">
+<link rel="modulepreload" href="/views/kids-view.js">
+<link rel="modulepreload" href="/recording-actions.js">
+<link rel="modulepreload" href="/radio.js">
+<link rel="modulepreload" href="/radio-list.js">
+<link rel="modulepreload" href="/settings-lock.js">
+<link rel="modulepreload" href="/app-login.js">
+<link rel="modulepreload" href="/away.js">
+<link rel="modulepreload" href="/protect.js">
+<link rel="modulepreload" href="/scroll-memory.js">
+<link rel="modulepreload" href="/qr.js">
+<link rel="modulepreload" href="/pin-entry.js">
+<link rel="modulepreload" href="/hash-links.js">
+<link rel="modulepreload" href="/vendor/vue.runtime.esm-browser.prod.js">
+<link rel="modulepreload" href="/stores/recordings.js">
+<link rel="modulepreload" href="/stores/scheduled.js">
+<link rel="modulepreload" href="/views/icons.js">
+<link rel="modulepreload" href="/views/recording-buttons.js">
+<link rel="modulepreload" href="/views/recordings-view.js">
+<link rel="modulepreload" href="/views/scheduled-view.js">
+<link rel="modulepreload" href="/stores/favourites.js">
+<link rel="modulepreload" href="/stores/on-now.js">
+<link rel="modulepreload" href="/views/on-now-view.js">
+<link rel="modulepreload" href="/views/guide-view.js">
+<link rel="modulepreload" href="/stores/settings.js">
+<link rel="modulepreload" href="/views/settings-view.js">
+<link rel="modulepreload" href="/views/streams-view.js">
+<link rel="modulepreload" href="/views/remote-side-view.js">
+<link rel="modulepreload" href="/views/sheets-view.js">
+<link rel="modulepreload" href="/views/record-by-time-view.js">
+<link rel="modulepreload" href="/views/dashboard-view.js">
+</head>
+<body>
+<div class="app" id="app">
+  <main class="view" id="view-pair" hidden>
+    <div class="pair">
+      <div class="chips" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h1>Pair this device</h1>
+      <p class="lead">Type the six-digit code from the TV or another device. You only do this once on each device.</p>
+      <button class="button primary" id="pair-show" type="button">Show a code on the TV</button>
+      <button class="button quiet" id="pair-type" type="button">Type a code from another device</button>
+      <form class="pair-form" id="pair-form" hidden>
+        <label class="field-label" for="pair-pin">Six-digit code</label>
+        <input class="pin" id="pair-pin" name="pin" inputmode="numeric" autocomplete="one-time-code"
+          placeholder="000000" aria-describedby="pair-message">
+        <button class="button primary" id="pair-retry" type="submit" hidden>Try again</button>
+        <button class="button quiet" id="pair-again" type="button">Show a code on the TV</button>
+      </form>
+      <div role="status">
+        <div class="pair-progress" id="pair-progress" hidden>
+          <svg class="pair-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="pair-track" cx="12" cy="12" r="10"/><circle class="pair-arc" cx="12" cy="12" r="10" pathLength="100"/><path class="pair-tick" d="M7.5 12.4l3 3 6-6.4" pathLength="100"/></svg>
+          <span id="pair-word"></span>
+        </div>
+        <p class="message" id="pair-message"></p>
+      </div>
+    </div>
+  </main>
+
+  <main class="view" id="view-remote" hidden>
+    <header class="view-header"><div class="view-heading"><span class="page-brand" role="img" aria-label="Freetvbox"><span></span><span></span><span></span></span><h1>Remote</h1></div><button class="key power" data-key="power" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1011.4 0"/></svg><span>Power</span></button></header>
+    <form class="type-box" id="type-box" hidden>
+      <label class="field-label" for="type-text" id="type-label">Text on the TV</label>
+      <div class="type-row">
+        <span class="type-field">
+          <input class="type-input" id="type-text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="type-reveal" id="type-reveal" type="button" aria-pressed="false" hidden>Show</button>
+        </span>
+        <button class="button primary type-done" id="type-done" type="submit">Done</button>
+      </div>
+      <p class="type-note" id="type-note"></p>
+    </form>
+    <div class="remote">
+      <div class="pad-area">
+        <button class="pad-toggle gamepad-toggle" id="gamepad-toggle" aria-label="Game pad" aria-pressed="false" type="button"><svg class="gamepad-toggle-pad" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/></svg><svg class="gamepad-toggle-arrows" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+        <button class="pad-toggle" id="pad-toggle" aria-label="Number pad" aria-pressed="false" type="button"><span class="pad-toggle-numbers" aria-hidden="true">123</span><svg class="pad-toggle-arrows" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+        <div class="pad">
+          <div class="dpad" id="dpad" role="group" aria-label="Arrows">
+            <button class="dpad-key up" data-key="up" aria-label="Up" type="button"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+            <button class="dpad-key left" data-key="left" aria-label="Left" type="button"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <button class="dpad-ok" data-key="ok" type="button">OK</button>
+            <button class="dpad-key right" data-key="right" aria-label="Right" type="button"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+            <button class="dpad-key down" data-key="down" aria-label="Down" type="button"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          </div>
+          <div class="numpad" id="numpad" role="group" aria-label="Numbers" hidden>
+            <button class="key digit" data-key="1" type="button">1</button>
+            <button class="key digit" data-key="2" type="button">2</button>
+            <button class="key digit" data-key="3" type="button">3</button>
+            <button class="key digit" data-key="4" type="button">4</button>
+            <button class="key digit" data-key="5" type="button">5</button>
+            <button class="key digit" data-key="6" type="button">6</button>
+            <button class="key digit" data-key="7" type="button">7</button>
+            <button class="key digit" data-key="8" type="button">8</button>
+            <button class="key digit" data-key="9" type="button">9</button>
+            <button class="key digit zero" data-key="0" type="button">0</button>
+            <button class="key digit numpad-ok" data-key="ok" type="button">OK</button>
+          </div>
+        </div>
+        <button class="wheel-key wheel-back" data-key="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg><span>Back</span></button>
+        <button class="wheel-key wheel-exit" data-key="exit" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H6v16h7"/><path d="M10 12h10M17 9l3 3-3 3"/></svg><span>Exit</span></button>
+        <div class="gamepad" id="gamepad" role="group" aria-label="Game pad" hidden>
+          <div class="gp-top">
+            <button class="gp-corner" id="gamepad-exit" aria-label="Back to the remote" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+            <div class="gp-title">
+              <p class="gp-console" id="gamepad-console"></p>
+              <p class="gp-note" id="gamepad-note" hidden></p>
+            </div>
+            <button class="gp-corner gp-pause" id="gamepad-pause" data-key="back" type="button"><svg class="when-playing" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><svg class="when-idle" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg><span class="when-playing">Pause</span><span class="when-idle">Back</span></button>
+          </div>
+          <div class="gp-shoulders left" id="gamepad-left"></div>
+          <div class="gp-shoulders right" id="gamepad-right"></div>
+          <div class="gp-dpad" id="gamepad-dpad" aria-label="D-pad">
+            <span class="gp-arm" data-dir="up"><svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg></span>
+            <span class="gp-arm" data-dir="left"><svg viewBox="0 0 24 24"><path d="M14 7l-5 5 5 5"/></svg></span>
+            <span class="gp-hub"></span>
+            <span class="gp-arm" data-dir="right"><svg viewBox="0 0 24 24"><path d="M10 7l5 5-5 5"/></svg></span>
+            <span class="gp-arm" data-dir="down"><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></span>
+          </div>
+          <div class="gp-face" id="gamepad-face"></div>
+          <div class="gp-system" id="gamepad-system"></div>
+          <p class="gp-keys" id="gamepad-keys"></p>
+        </div>
+      </div>
+      <div class="key-row game-keys">
+        <button class="key" data-key="back" type="button"><svg class="when-playing" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><svg class="when-idle" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg><span class="when-playing">Pause</span><span class="when-idle">Back</span></button>
+        <button class="key" data-key="voldown" type="button"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 12h4"/></svg><span>Volume down</span></button>
+        <button class="key" data-key="volup" type="button"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 12h4M19 10v4"/></svg><span>Volume up</span></button>
+      </div>
+      <div class="remote-keys">
+        <div class="colour-row"><button class="key colour red" data-key="red" aria-label="Red" type="button"><span class="dot"></span></button><button class="key colour green" data-key="green" aria-label="Green" type="button"><span class="dot"></span></button><button class="key colour yellow" data-key="yellow" aria-label="Yellow" type="button"><span class="dot"></span></button><button class="key colour blue" data-key="blue" aria-label="Blue" type="button"><span class="dot"></span></button></div>
+        <div class="key-grid"><button class="key" data-key="menu" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button><button class="key" data-key="guide" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M7 9h10M7 13h6"/></svg><span>Guide</span></button><button class="key" data-key="info" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span>Info</span></button><button class="key" data-key="voldown" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 12h4"/></svg><span>Volume down</span></button><button class="key" data-key="mute" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/></svg><span>Mute</span></button><button class="key" data-key="volup" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 12h4M19 10v4"/></svg><span>Volume up</span></button><button class="key" data-key="chdown" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span>Channel down</span></button><button class="key" data-key="playpause" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l9 7-9 7z"/><path d="M17 5v14M21 5v14"/></svg><span>Play/pause</span></button><button class="key" data-key="chup" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg><span>Channel up</span></button></div>
+        <div class="key-grid transport-row"><button class="key" data-key="rewind" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z"/></svg><span>Rewind</span></button><button class="key" data-key="stop" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg><span>Stop</span></button><button class="key" data-key="forward" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/></svg><span>Forward</span></button><button class="key" data-key="record" type="button"><svg class="record-dot" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg><span>Record</span></button><button class="key" data-key="text" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13"/></svg><span>Text</span></button></div>
+      </div>
+    </div>
+    <aside class="remote-side" id="remote-side" aria-label="On now"></aside>
+  </main>
+
+  <main class="view" id="view-guide" hidden>
+    <header class="view-header">
+      <h1>Guide</h1>
+    </header>
+    <nav class="segments" aria-label="Guide">
+      <a href="#guide">TV</a>
+      <a href="#radio-guide">Radio</a>
+    </nav>
+    <div id="guide-app"></div>
+  </main>
+
+  <main class="view" id="view-on-now" hidden>
+    <header class="view-header">
+      <h1>On now</h1>
+    </header>
+    <nav class="segments" aria-label="On now">
+      <a href="#on-now">Live TV</a>
+      <a href="#live-radio">Live radio</a>
+    </nav>
+    <div id="on-now-body"></div>
+  </main>
+
+  <main class="view" id="view-live-radio" hidden>
+    <header class="view-header">
+      <h1>On now</h1>
+    </header>
+    <nav class="segments" aria-label="On now">
+      <a href="#on-now">Live TV</a>
+      <a href="#live-radio">Live radio</a>
+    </nav>
+    <div id="radio-body"></div>
+  </main>
+
+  <main class="view" id="view-scheduled" hidden>
+    <header class="view-header">
+      <h1>Recordings</h1>
+    </header>
+    <nav class="segments" aria-label="Recordings">
+      <a href="#recordings">Recordings</a>
+      <a href="#scheduled">Scheduled <span class="scheduled-count"></span></a>
+      <a class="deleted-segment" href="#deleted" hidden>Deleted <span class="deleted-count"></span></a>
+    </nav>
+    <div id="scheduled-app"></div>
+  </main>
+
+  <main class="view" id="view-recordings" hidden>
+    <header class="view-header">
+      <h1>Recordings</h1>
+    </header>
+    <nav class="segments" aria-label="Recordings">
+      <a href="#recordings">Recordings</a>
+      <a href="#scheduled">Scheduled <span class="scheduled-count"></span></a>
+      <a class="deleted-segment" href="#deleted" hidden>Deleted <span class="deleted-count"></span></a>
+    </nav>
+    <div id="recordings-app"></div>
+  </main>
+
+  <main class="view" id="view-deleted" hidden>
+    <header class="view-header">
+      <h1>Recordings</h1>
+    </header>
+    <nav class="segments" aria-label="Recordings">
+      <a href="#recordings">Recordings</a>
+      <a href="#scheduled">Scheduled <span class="scheduled-count"></span></a>
+      <a class="deleted-segment" href="#deleted">Deleted <span class="deleted-count"></span></a>
+    </nav>
+    <div id="deleted-app"></div>
+  </main>
+
+  <main class="view" id="view-watch" hidden>
+    <header class="view-header page-header">
+      <a class="back-link" href="#settings/recordings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Recordings</a>
+      <h1>Watch on another screen</h1>
+    </header>
+    <p class="summary watch-summary">Watch live TV and your recordings in the free VLC app on a computer, phone or tablet on your home&nbsp;network.</p>
+    <section class="card watch-steps">
+      <h2>Set up VLC</h2>
+      <ol class="steps">
+        <li>Install VLC from <span class="exact-text">videolan.org</span>, the App Store or Google Play.</li>
+        <li>Download the playlist on that device, or copy its&nbsp;URL.</li>
+        <li>In VLC, open the playlist file, or choose Open Network and paste the URL.</li>
+      </ol>
+      <label class="field-label" for="playlist-address">Playlist URL</label>
+      <input class="address-field" id="playlist-address" readonly>
+      <div class="watch-actions">
+        <a class="button primary" id="playlist-get" href="/media/playlist.m3u" download>Download</a>
+        <button class="button quiet" id="playlist-copy" type="button">Copy URL</button>
+      </div>
+    </section>
+    <section class="card watch-live">
+      <h2>Live TV</h2>
+      <p class="detail">You can watch live TV in VLC on one device at a time. If the TV or a recording needs that tuner, the stream on that device stops.</p>
+      <p class="live-now" id="live-now"></p>
+    </section>
+    <section class="card watch-recordings">
+      <h2>Recordings</h2>
+      <p class="detail">Every recording is in the VLC playlist. To keep a copy on your device, press the download button next to a recording in <a href="#recordings">Recordings</a>.</p>
+    </section>
+  </main>
+
+  <main class="view" id="view-games" hidden>
+    <header class="view-header page-header">
+      <a class="back-link" href="#settings/games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Games</a>
+      <h1>Your games</h1>
+    </header>
+    <p class="summary" id="games-summary"></p>
+    <select class="select games-sort" id="games-sort" aria-label="Sort games" hidden></select>
+    <div class="list" id="games-list"></div>
+    <div class="recording-table games-table" id="games-table"></div>
+    <label class="button primary games-add" for="games-file">Add games</label>
+    <input class="games-file" id="games-file" type="file" accept=".nes,.sfc,.smc,.gb,.gbc,.gba,.md,.gen,.bin,.sms,.gg,.cue,.chd,.pbp,.a26" multiple hidden>
+    <p class="detail games-note">Supported file types: NES (<span class="exact-text">.nes</span>), Super Nintendo (<span class="exact-text">.sfc</span>, <span class="exact-text">.smc</span>), Game Boy (<span class="exact-text">.gb</span>, <span class="exact-text">.gbc</span>), Game Boy Advance (<span class="exact-text">.gba</span>), Mega Drive (<span class="exact-text">.md</span>, <span class="exact-text">.gen</span>, <span class="exact-text">.bin</span>), Master System (<span class="exact-text">.sms</span>), Game Gear (<span class="exact-text">.gg</span>), PlayStation (<span class="exact-text">.chd</span>, <span class="exact-text">.pbp</span>, or <span class="exact-text">.cue</span> with its <span class="exact-text">.bin</span> files) and Atari 2600 (<span class="exact-text">.a26</span>). Only add games you have the right to play. On the TV, open Games, then Your&nbsp;games.</p>
+  </main>
+
+  <main class="view" id="view-settings" hidden>
+    <header class="view-header page-header">
+      <a class="back-link" id="settings-back" href="#settings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="settings-back-label">Settings</span></a>
+      <h1 id="settings-title">Settings</h1>
+    </header>
+    <nav class="settings-index" id="settings-index" aria-label="Settings groups"></nav>
+    <div class="settings-page" id="settings-page">
+    <div class="cards" id="settings-cards"></div>
+    <div class="settings-group" id="settings-group"></div>
+    <div class="dashboard" id="settings-dashboard"></div>
+    <section class="card about" id="about" data-settings-page="about">
+      <h2>About</h2>
+      <div class="about-row">
+        <span class="about-text">
+          <span class="about-title">Freetvbox <span class="about-version" id="about-version"></span></span>
+          <span class="about-meta">By James Furey</span>
+          <a class="about-link" href="https://github.com/furey" target="_blank" rel="noopener noreferrer">github.com/furey</a>
+          <a class="about-link" href="https://about.me/jamesfurey" target="_blank" rel="noopener noreferrer">about.me/jamesfurey</a>
+          <a class="about-link" href="https://github.com/furey/freetvbox" target="_blank" rel="noopener noreferrer">github.com/furey/freetvbox</a>
+          <a class="about-link" href="/api">API reference on this box</a>
+          <span class="about-meta">Free and open source under GPL-3.0.</span>
+        </span>
+      </div>
+      <h3 class="about-label">Credits</h3>
+      <div class="about-row"><span class="about-text"><span class="about-title">LVGL</span><span class="about-meta">Graphics library for the TV screens.</span></span><span class="about-licence">MIT</span></div>
+      <div class="about-row"><span class="about-text"><span class="about-title">cJSON</span><span class="about-meta">JSON reader and writer.</span></span><span class="about-licence">MIT</span></div>
+      <div class="about-row"><span class="about-text"><span class="about-title">QR Code generator</span><span class="about-meta">QR codes in the web app, after the library by Project Nayuki.</span></span><span class="about-licence">MIT</span></div>
+      <div class="about-row"><span class="about-text"><span class="about-title">lodepng</span><span class="about-meta">PNG decoder for logos and pictures.</span></span><span class="about-licence">zlib</span></div>
+      <div class="about-row"><span class="about-text"><span class="about-title">Figtree</span><span class="about-meta">Interface typeface, by Erik Kennedy.</span></span><span class="about-licence">SIL OFL</span></div>
+      <div class="about-row"><span class="about-text"><span class="about-title">TVHeadend</span><span class="about-meta">The recorder: tuners, guide and recordings.</span></span><span class="about-licence">GPL-3.0</span></div>
+      <div class="about-row"><span class="about-text"><span class="about-title">Freeview</span><span class="about-meta">Programme data and images.</span></span></div>
+      <div class="about-row"><span class="about-text"><span class="about-title">Game art</span><span class="about-meta">Intro screens and backgrounds of the built-in games, made with Google Gemini.</span></span></div>
+    </section>
+    <div class="cards tuner-sharing" id="tuner-sharing" data-settings-page="plex-and-jellyfin"></div>
+    <section class="card app-login" id="app-login" data-settings-page="other-apps">
+      <h2>Let other apps use recordings</h2>
+      <p class="detail">A login to TVHeadend, the recorder on the box, for apps such as Freetvarr and Kodi. See <a href="https://furey.github.io/freetvbox/freetvarr" target="_blank" rel="noopener noreferrer">Freetvarr in the guide</a>.</p>
+      <p class="detail" id="app-login-state"></p>
+      <div class="app-login-details" id="app-login-details" hidden>
+        <div class="invite-qr app-login-qr" id="app-login-qr"></div>
+        <div class="row"><span class="row-label">Address</span><span class="row-value" id="app-login-address"></span></div>
+        <div class="row"><span class="row-label">Username</span><span class="row-value" id="app-login-username"></span></div>
+        <div class="row"><span class="row-label">Password</span><span class="row-value app-login-password" id="app-login-password"></span></div>
+      </div>
+      <button class="button primary" id="app-login-on" type="button">Turn on</button>
+      <button class="button quiet" id="app-login-reset" type="button" hidden>New password</button>
+      <button class="button danger" id="app-login-off" type="button" hidden>Turn off</button>
+    </section>
+    <div class="card index-list" id="developer" data-settings-page="developer"></div>
+    <div class="cards agents" id="mcp-server" data-settings-page="mcp-server"></div>
+    <div class="cards agents" id="http-api" data-settings-page="http-api"></div>
+    <section class="card developer" id="ssh-access" data-settings-page="ssh-access">
+      <h2>SSH access</h2>
+      <p class="detail"><span id="developer-state"></span> Scripts and AI agents can use the <a href="/api">API reference</a> on this box.</p>
+      <div class="developer-keys" id="developer-keys"></div>
+      <form class="developer-form" id="developer-form" hidden>
+        <label class="field-label" for="developer-key">SSH public key (the line from your <span class="exact-text">.pub</span> file)</label>
+        <textarea class="key-input" id="developer-key" rows="4" spellcheck="false" autocapitalize="off"
+          autocomplete="off" autocorrect="off" placeholder="ssh-ed25519 AAAA… you@computer" required></textarea>
+        <button class="button primary" type="submit">Add key</button>
+      </form>
+    </section>
+    <section class="card settings-lock" id="settings-lock" data-settings-page="settings-lock">
+      <h2>Settings lock</h2>
+      <p class="detail" id="settings-lock-state"></p>
+      <form class="settings-lock-form" id="settings-lock-form" hidden>
+        <p class="detail" id="settings-lock-form-note" hidden></p>
+        <div class="settings-lock-field" id="settings-lock-old-field">
+          <label class="field-label" for="settings-lock-old">Current PIN</label>
+          <input class="pin" id="settings-lock-old" type="password" inputmode="numeric"
+            autocomplete="off" pattern="[0-9]{4}" maxlength="4" required>
+        </div>
+        <div class="settings-lock-field" id="settings-lock-new-fields">
+          <label class="field-label" for="settings-lock-pin">New PIN (4 digits)</label>
+          <input class="pin" id="settings-lock-pin" type="password" inputmode="numeric"
+            autocomplete="off" pattern="[0-9]{4}" maxlength="4" required>
+          <label class="field-label" for="settings-lock-again">The same PIN again</label>
+          <input class="pin" id="settings-lock-again" type="password" inputmode="numeric"
+            autocomplete="off" pattern="[0-9]{4}" maxlength="4" required>
+        </div>
+        <div class="settings-lock-actions">
+          <button class="button primary" id="settings-lock-save" type="submit">Save PIN</button>
+          <button class="button quiet" id="settings-lock-cancel" type="button">Cancel</button>
+          <div role="status"><div class="pair-progress" id="settings-lock-wait" hidden>
+            <svg class="pair-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="pair-track" cx="12" cy="12" r="10"/><circle class="pair-arc" cx="12" cy="12" r="10" pathLength="100"/></svg>
+            <span class="visually-hidden">Checking the PIN</span>
+          </div></div>
+        </div>
+      </form>
+      <button class="button quiet" id="settings-lock-new" type="button">Turn the lock on</button>
+      <button class="button danger" id="settings-lock-off" type="button" hidden>Turn the lock off</button>
+    </section>
+    <section class="card device" id="device" data-settings-page="this-device">
+      <h2>This device</h2>
+      <p class="detail">Pair another phone or computer with a one-time code, or forget this device to stop it controlling the TV.</p>
+      <button class="button quiet" id="invite" type="button">Pair another device</button>
+      <button class="button danger" id="forget" type="button">Forget this device</button>
+    </section>
+    <section class="card parental" id="parental" data-settings-page="parental-controls">
+      <h2>Parental controls</h2>
+      <div id="parental-body"></div>
+    </section>
+    <section class="cards kids" id="kids" data-settings-page="kids-menu"></section>
+    <section class="card" id="restart-and-reset" data-settings-page="restart-and-reset">
+      <h2>Restart and reset</h2>
+      <div class="setting-row tv-only-row">
+        <span class="setting-text">
+          <span class="setting-label">Restart Freetvbox</span>
+          <span class="setting-note">If a recording runs, you can restart when it ends.</span>
+        </span>
+        <button class="button quiet" id="restart" type="button">Restart</button>
+      </div>
+      <div class="setting-row tv-only-row">
+        <span class="setting-text">
+          <span class="setting-label">Reset settings</span>
+          <span class="setting-note">Change this on the TV.</span>
+        </span>
+      </div>
+    </section>
+    <div class="cards backup" id="backup" data-settings-page="backup"></div>
+    <div class="cards streams" id="streams" data-settings-page="streams"></div>
+    </div>
+  </main>
+
+  <nav class="tabs" id="tabs" hidden aria-label="Sections">
+    <span class="rail-brand" aria-hidden="true"><span></span><span></span><span></span></span>
+    <a href="#remote" data-view="remote"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 14h4M10 17h4"/></svg><span>Remote</span></a>
+    <a href="#on-now" data-view="on-now" class="phone-only"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 3l4 4 4-4"/></svg><span>On now</span></a>
+    <a href="#guide" data-view="guide"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg><span>Guide</span></a>
+    <a href="#recordings" data-view="recordings"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg><span>Recordings</span></a>
+    <a href="#games" data-view="games" class="rail-only"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/></svg><span>Games</span></a>
+    <a href="#settings" data-view="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1h-.2a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5v-.2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
+  </nav>
+
+  <div class="toast" id="toast" role="alert" popover="manual" hidden></div>
+
+  <dialog class="sheet" id="programme" aria-labelledby="programme-title">
+    <div id="programme-content"></div>
+    <button class="button quiet sheet-close" id="programme-close" type="button">Close</button>
+  </dialog>
+
+  <dialog class="sheet" id="series-options" aria-labelledby="series-options-title">
+    <div id="series-options-content"></div>
+    <button class="button quiet sheet-close" id="series-options-close" type="button">Cancel</button>
+  </dialog>
+
+  <dialog class="sheet invite" id="invite-sheet" aria-labelledby="invite-title">
+    <h2 id="invite-title">Pair another device</h2>
+    <p class="detail" id="invite-scan">On the other device, scan this with the camera.</p>
+    <div class="invite-qr" id="invite-qr"></div>
+    <p class="detail">Or open this address on the other device and type the code.</p>
+    <p class="invite-address" id="invite-address"></p>
+    <p class="invite-code" id="invite-code" aria-label="Code"></p>
+    <p class="invite-expiry" id="invite-expiry" role="timer"></p>
+    <form method="dialog"><button class="button primary" type="submit">Done</button></form>
+  </dialog>
+
+  <dialog class="confirm" id="pin-ask" aria-labelledby="pin-ask-title">
+    <form method="dialog" id="pin-ask-form">
+      <h2 id="pin-ask-title">Type the Settings PIN</h2>
+      <p id="pin-ask-body"></p>
+      <label class="field-label" for="pin-ask-pin">PIN (4 digits)</label>
+      <input class="pin" id="pin-ask-pin" type="password" inputmode="numeric" autocomplete="off"
+        maxlength="4">
+      <span class="pin-ask-again" id="pin-ask-again-field" hidden>
+        <label class="field-label" for="pin-ask-again">The same PIN again</label>
+        <input class="pin" id="pin-ask-again" type="password" inputmode="numeric" autocomplete="off"
+          maxlength="4">
+      </span>
+      <div class="pin-wait-slot">
+        <div role="status"><div class="pair-progress" id="pin-ask-wait" hidden>
+          <svg class="pair-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="pair-track" cx="12" cy="12" r="10"/><circle class="pair-arc" cx="12" cy="12" r="10" pathLength="100"/></svg>
+          <span class="visually-hidden">Checking the PIN</span>
+        </div></div>
+        <p class="pin-ask-problem" id="pin-ask-problem" role="alert"></p>
+      </div>
+      <p class="detail" id="pin-ask-forgot">Forgot the PIN? Run <span class="exact-text">freetvbox reset-pin</span> on the computer that installed Freetvbox.</p>
+      <div class="confirm-actions">
+        <button class="button quiet" id="pin-ask-cancel" type="button">Cancel</button>
+        <button class="button primary" id="pin-ask-ok" value="ok" type="submit">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="confirm" id="confirm">
+    <form method="dialog">
+      <h2 id="confirm-title">Delete this recording?</h2>
+      <p id="confirm-body"></p>
+      <div class="confirm-actions">
+        <button class="button quiet" id="confirm-keep" value="cancel" type="submit">Cancel</button>
+        <button class="button danger" id="confirm-action" value="delete" type="submit">Delete</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+</body>
+</html>

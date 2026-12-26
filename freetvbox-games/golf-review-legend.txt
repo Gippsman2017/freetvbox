@@ -1,0 +1,19 @@
+Painted, and the approved art each object comes from:
+  Carpet: ui/art/fields/golf.jpg
+  Lane felt: boards/raw/r15-golf-turf-2.png, tiled inside the lane only
+  Sand and water: boards/raw/r5-golf-sand-1.png and r5-golf-water-1.png, tiled and clipped
+  Ball, tee, cup, flag: boards/raw/r3-golf-objects-1.png (g-ball, g-tee, g-cup, g-flag)
+  Coin, bumper, post, tunnel mouth and exit: r3-golf-objects-1.png
+  Windmill hub and sails: r3-golf-objects-1.png (g-windmill), sails fitted to the bar
+  Moving gate: r3-golf-objects-1.png (g-gate-v)
+  Ramp, mound, bowl: boards/raw/r3-golf-effects-1.png
+  Hole-in-one confetti: r3-golf-effects-1.png
+  Smooth ball under the drawn dimples: boards/raw/r15-golf-ball-1.png
+  Rails: r15-golf-rail-1.png, the yellow bar cut to the hitbox
+  Sand dust, water splash, ripple and wake: r15-golf-tracks-1.png
+  Hole titles: ui/art/end-titles/titles.jpg
+  Stars and power gauge: hud-marks/raw/golf-1.png, golf-gauge-felt-1.png
+Drawn, with no approved art:
+  Lane rim and dark outline (the shipped rim), grey walls
+  Windmill bar under the sails, gate and windmill paths, tube dots
+  Aim dots, bounce rings, ball dimples and ghosts, sand groove, cup halo, hole card and scorecard

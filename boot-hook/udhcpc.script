@@ -1,0 +1,68 @@
+#!/bin/sh
+dhcp_root=${FREETVBOX_DHCP_ROOT:-/tmp/freetvbox-dhcp}
+resolv=${FREETVBOX_RESOLV:-/etc/resolv.conf}
+alpine_resolv=${FREETVBOX_ALPINE_RESOLV:-/tmp/sda1/freetvbox/alpine/etc/resolv.conf}
+lan_address=${FREETVBOX_LAN_ADDRESS:-/tmp/freetvbox-lan-address}
+eth0_carrier=${FREETVBOX_ETH0_CARRIER:-/sys/class/net/eth0/carrier}
+dhcp_log=${FREETVBOX_DHCP_LOG:-/root/freetvbox/dhcp.log}
+state=$dhcp_root/$interface
+mkdir -p $state
+log() { echo "$(date +%H:%M:%S) $interface $*" >> $dhcp_log; }
+
+route_metric() {
+  [ "$interface" = eth0 ] && echo 0 || echo 10
+}
+
+ethernet_up() {
+  [ "$(cat $eth0_carrier 2>/dev/null)" = 1 ] && [ -f $dhcp_root/eth0/address ]
+}
+
+owns_dns() {
+  [ "$interface" = eth0 ] || ! ethernet_up
+}
+
+drop_default_route() {
+  [ -f $state/router ] || return 0
+  ip route del default via "$(cat $state/router)" dev "$interface" metric "$(route_metric)" 2>/dev/null
+  rm -f $state/router
+}
+
+drop_lease() {
+  [ -f $state/address ] && ip addr del "$(cat $state/address)" dev "$interface" 2>/dev/null
+  drop_default_route
+  rm -f $state/address
+}
+
+save_dns() {
+  : > $state/resolv.conf
+  for server in $dns; do echo "nameserver $server" >> $state/resolv.conf; done
+  [ -n "$domain" ] && echo "search $domain" >> $state/resolv.conf
+}
+
+use_dns() {
+  cat $state/resolv.conf > $resolv
+  [ -d "${alpine_resolv%/*}" ] && cp $state/resolv.conf $alpine_resolv
+}
+
+apply_lease() {
+  local cidr="$ip/${mask:-24}"
+  [ "$(cat $state/address 2>/dev/null)" = "$cidr" ] || { drop_lease; ip addr add "$cidr" dev "$interface"; }
+  echo "$cidr" > $state/address
+  set -- $router
+  if [ -n "$1" ]; then
+    drop_default_route
+    ip route add default via "$1" dev "$interface" metric "$(route_metric)"
+    echo "$1" > $state/router
+  fi
+  save_dns
+  if owns_dns; then
+    use_dns
+    echo "$cidr" > $lan_address
+  fi
+  log "LEASE $cidr router=$1 dns=$dns"
+}
+
+case "$1" in
+  bound|renew) apply_lease ;;
+  deconfig|leasefail|nak) [ "$1" = deconfig ] || log "DHCP $1" ;;
+esac

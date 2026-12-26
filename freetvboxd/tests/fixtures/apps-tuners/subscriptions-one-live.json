@@ -1,0 +1,21 @@
+{
+ "entries": [
+  {
+   "id": 7,
+   "start": 1797482582,
+   "errors": 0,
+   "state": "Running",
+   "title": "HTTP",
+   "channel": "7 Sydney",
+   "service": "IPTV #1/Freetvbox/177.500 MHz/7 Sydney",
+   "profile": "pass",
+   "in": 600000,
+   "out": 600000,
+   "total_in": 5000000,
+   "total_out": 5000000,
+   "hostname": "192.168.50.246",
+   "client": "Freetvarr"
+  }
+ ],
+ "totalCount": 1
+}

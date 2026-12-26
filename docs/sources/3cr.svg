@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A studio microphone with speech bubbles in three colours">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<rect x="132" y="60" width="56" height="92" rx="28" fill="none" stroke="#83919f" stroke-width="6"/>
+<path d="M146 86H174M146 102H174M146 118H174" fill="none" stroke="#83919f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M112 116V124a48 48 0 0 0 96 0V116M160 174V208M122 212H198" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="26" y="40" width="82" height="50" rx="11" fill="#3ba4ff"/><path d="M80 88L96 104L98 84Z" fill="#3ba4ff" stroke="#3ba4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M42 58H92M42 72H74" fill="none" stroke="#0b1117" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="214" y="30" width="80" height="50" rx="11" fill="#f28c28"/><path d="M228 74L222 94L246 78Z" fill="#f28c28" stroke="#f28c28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="236" cy="55" r="5" fill="#0b1117"/>
+<circle cx="254" cy="55" r="5" fill="#0b1117"/>
+<circle cx="272" cy="55" r="5" fill="#0b1117"/>
+<rect x="232" y="122" width="62" height="46" rx="11" fill="#f5c542"/><path d="M240 160L224 174L256 166Z" fill="#f5c542" stroke="#f5c542" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M250 145Q256 135 263 145T276 145" fill="none" stroke="#0b1117" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

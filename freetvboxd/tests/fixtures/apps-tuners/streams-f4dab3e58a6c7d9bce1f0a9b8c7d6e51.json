@@ -1,0 +1,47 @@
+{
+ "name": "IPTV #1/Freetvbox/219.500 MHz/10 HD",
+ "pcr": 1601,
+ "pmt": 1600,
+ "streams": [
+  {
+   "index": 1,
+   "pid": 1601,
+   "type": "H264",
+   "language": "",
+   "width": 1920,
+   "height": 1080,
+   "duration": 40000,
+   "aspect_num": 16,
+   "aspect_den": 9
+  },
+  {
+   "index": 2,
+   "pid": 1602,
+   "type": "AC3",
+   "language": "eng",
+   "audio_type": 0,
+   "audio_version": 0
+  },
+  {
+   "index": 3,
+   "pid": 1603,
+   "type": "TELETEXT",
+   "language": ""
+  },
+  {
+   "index": 4,
+   "pid": 8993,
+   "type": "TEXTSUB",
+   "language": "eng"
+  },
+  {
+   "pid": 1601,
+   "type": "PCR"
+  },
+  {
+   "pid": 1600,
+   "type": "PMT"
+  }
+ ],
+ "fstreams": []
+}

@@ -1,0 +1,76 @@
+From 7cf35ab5c5bd9eb5edd170739db10f109aa61fe7 Mon Sep 17 00:00:00 2001
+From: MikrotikExe <juraj.chudy16@gmail.com>
+Date: Thu, 24 Sep 2026 06:47:07 +0200
+Subject: [PATCH 03/15] dvr: fix use-after-free in dvr_event_updated()
+
+dvr_event_updated() walked e->dvr_entries and e->channel->ch_dvrs with
+LIST_FOREACH and called _dvr_entry_update() for each scheduled entry.
+_dvr_entry_update() destroys an autorec entry that no longer matches
+its rule after the update, so the next iteration read the link pointer
+from freed memory.
+
+AddressSanitizer:
+  READ of size 8 in dvr_event_updated src/dvr/dvr_db.c:2791
+  freed by dvr_entry_destroy <- _dvr_entry_update src/dvr/dvr_db.c:2674
+  <- dvr_event_updated src/dvr/dvr_db.c:2794 (thread epgdata, EIT)
+
+Fetch the next entry before the current one can be destroyed, as
+dvr_event_replaced() already does.
+
+(cherry picked from commit c28ad9e3ec057f2f6ef8b94ffb31be37a8f87cd9)
+---
+ src/dvr/dvr_db.c | 26 ++++++++++++++++++--------
+ 1 file changed, 18 insertions(+), 8 deletions(-)
+
+diff --git a/src/dvr/dvr_db.c b/src/dvr/dvr_db.c
+index c1d7bce7f..d75712bf7 100644
+--- a/src/dvr/dvr_db.c
++++ b/src/dvr/dvr_db.c
+@@ -2785,19 +2785,28 @@ dvr_event_removed(epg_broadcast_t *e)
+ void dvr_event_updated(epg_broadcast_t *e)
+ {
+   dvr_entry_t *de;
++  dvr_entry_t *de_next;
+ 
+   if (e->channel == NULL)
+     return;
+-  LIST_FOREACH(de, &e->dvr_entries, de_bcast_link) {
++  /*
++   * _dvr_entry_update() destroys an autorec entry that no longer matches
++   * the event, so the next entry must be fetched before calling it.
++   */
++  de = LIST_FIRST(&e->dvr_entries);
++  while (de != NULL) {
++    de_next = LIST_NEXT(de, de_bcast_link);
+     assert(de->de_bcast == e);
+-    if (de->de_sched_state != DVR_SCHEDULED) continue;
+-    _dvr_entry_update(de, -1, NULL, e, NULL, NULL, NULL, NULL, NULL,
+-                      NULL, 0, 0, 0, 0, DVR_PRIO_NOTSET, 0, 0, -1, -1, 0, NULL, NULL);
++    if (de->de_sched_state == DVR_SCHEDULED)
++      _dvr_entry_update(de, -1, NULL, e, NULL, NULL, NULL, NULL, NULL,
++                        NULL, 0, 0, 0, 0, DVR_PRIO_NOTSET, 0, 0, -1, -1, 0, NULL, NULL);
++    de = de_next;
+   }
+-  LIST_FOREACH(de, &e->channel->ch_dvrs, de_channel_link) {
+-    if (de->de_sched_state != DVR_SCHEDULED) continue;
+-    if (de->de_bcast) continue;
+-    if (dvr_entry_fuzzy_match(de, e, e->dvb_eid,
++  de = LIST_FIRST(&e->channel->ch_dvrs);
++  while (de != NULL) {
++    de_next = LIST_NEXT(de, de_channel_link);
++    if (de->de_sched_state == DVR_SCHEDULED && de->de_bcast == NULL &&
++        dvr_entry_fuzzy_match(de, e, e->dvb_eid,
+                               de->de_config->dvr_update_window)) {
+       dvr_entry_trace_time2(de, "start", e->start, "stop", e->stop,
+                             "link to event %s on %s",
+@@ -2806,6 +2815,7 @@ void dvr_event_updated(epg_broadcast_t *e)
+       _dvr_entry_update(de, -1, NULL, e, NULL, NULL, NULL, NULL, NULL,
+                         NULL, 0, 0, 0, 0, DVR_PRIO_NOTSET, 0, 0, -1, -1, 0, NULL, NULL);
+     }
++    de = de_next;
+   }
+ }
+ 
+-- 
+2.39.3 (Apple Git-146)
+

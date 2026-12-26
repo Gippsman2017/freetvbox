@@ -1,0 +1,41 @@
+From 4dcde48452c10ab36d71512475172162fd408e9d Mon Sep 17 00:00:00 2001
+From: MikrotikExe <juraj.chudy16@gmail.com>
+Date: Sat, 26 Sep 2026 21:14:46 +0200
+Subject: [PATCH 10/15] epg: clear the schedule links of a broadcast removed
+ from the schedule
+
+RB_REMOVE() leaves the removed node's links unchanged. A broadcast that
+is removed from the channel schedule can stay alive (a DVR entry that is
+no longer scheduled keeps its reference, see dvr_event_replaced()) and
+can still be found by id, so epg_broadcast_get_next()/get_prev() on it
+followed the old links into neighbours that may have been freed since.
+Clear the links so that both return NULL for such a broadcast.
+
+(cherry picked from commit 447269fe612ea31d48c592b63632f4a0556ede48)
+---
+ src/epg.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/src/epg.c b/src/epg.c
+index be17c6401..95c1bd348 100644
+--- a/src/epg.c
++++ b/src/epg.c
+@@ -495,6 +495,15 @@ static void _epg_channel_rem_broadcast
+   ( channel_t *ch, epg_broadcast_t *ebc, epg_broadcast_t *ebc_new )
+ {
+   RB_REMOVE(&ch->ch_epg_schedule, ebc, sched_link);
++  /*
++   * The broadcast can outlive its place in the schedule (for example a
++   * recording that is already running keeps its reference, see
++   * dvr_event_replaced()), and it can still be looked up by id. Clear the
++   * stale links so that epg_broadcast_get_next()/get_prev() return NULL
++   * for it instead of following pointers to neighbours that may already
++   * have been freed.
++   */
++  memset(&ebc->sched_link, 0, sizeof(ebc->sched_link));
+   if (ch->ch_epg_now  == ebc) ch->ch_epg_now  = NULL;
+   if (ch->ch_epg_next == ebc) ch->ch_epg_next = NULL;
+   if (ebc_new) {
+-- 
+2.39.3 (Apple Git-146)
+

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="An hourglass that holds two worlds, a sunny sea and a stormy night">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<clipPath id="borderline-up"><path d="M104 40H216V62C216 88 180 100 168 116H152C140 100 104 88 104 62Z"/></clipPath><clipPath id="borderline-dn"><path d="M104 200H216V178C216 152 180 140 168 124H152C140 140 104 152 104 178Z"/></clipPath>
+<g clip-path="url(#borderline-up)">
+<circle cx="182" cy="58" r="13" fill="#f5c542"/>
+<rect x="96" y="78" width="70" height="12" rx="5" fill="#3ba4ff"/>
+<rect x="170" y="78" width="60" height="12" rx="5" fill="#3ba4ff"/>
+<rect x="96" y="94" width="130" height="30" rx="5" fill="#3ba4ff"/>
+</g>
+<g clip-path="url(#borderline-dn)">
+<rect x="96" y="184" width="70" height="26" rx="6" fill="#f28c28"/>
+<rect x="170" y="184" width="60" height="26" rx="6" fill="#f28c28"/>
+<rect x="118" y="168" width="84" height="12" rx="5" fill="#f28c28"/>
+</g>
+<path d="M164 138L155 150H166L158 162" fill="none" stroke="#f5c542" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M106 38V62C106 90 150 100 150 120C150 140 106 150 106 178V202M214 38V62C214 90 170 100 170 120C170 140 214 150 214 178V202" fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M92 32H228M92 208H228" fill="none" stroke="#83919f" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M254 82C272 104 272 136 254 158M252 142L253 159L270 156" fill="none" stroke="#83919f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M66 158C48 136 48 104 66 82M68 98L67 81L50 84" fill="none" stroke="#83919f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

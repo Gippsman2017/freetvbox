@@ -1,0 +1,90 @@
+#ifndef FREETVBOX_UI_GOLF_LOOK_H
+#define FREETVBOX_UI_GOLF_LOOK_H
+
+#include "ui_golf_rules.h"
+
+#define GOLF_CARD_TITLE_PERCENT 55
+#define GOLF_TRAIL_DOTS 10
+#define GOLF_TRAIL_SPACING 20.0f
+#define GOLF_AIM_DOTS 7
+#define GOLF_AIM_FIRST 34.0f
+#define GOLF_AIM_SPACING 24.0f
+#define GOLF_AIM_DOT 10.0f
+#define GOLF_RINGS 3
+#define GOLF_RING_RADIUS 22.0f
+#define GOLF_BURST_CHIPS 9
+#define GOLF_BURST_NEAR 70.0f
+#define GOLF_BURST_FAR 92.0f
+#define GOLF_BURST_CHIP 30.0f
+#define GOLF_BURST_THICK 14.0f
+#define GOLF_BURST_MS 400
+#define GOLF_BURST_FADE_MS 700
+#define GOLF_BURST_FALL 36.0f
+#define GOLF_MARK_FADE_MS 500
+#define GOLF_HALO_RADIUS 34.0f
+#define GOLF_FLAG_HEIGHT 20.0f
+#define GOLF_SAND_RADIUS 20.0f
+#define GOLF_BUMPER_RING 14.0f
+#define GOLF_POST_RING 6.0f
+#define GOLF_EDGE_PX ui_px(3)
+#define GOLF_OUTLINE_PX ui_px(4)
+#define GOLF_CUP_RING ui_px(2)
+#define GOLF_MOUTH_RING 5.0f
+#define GOLF_TUBE_DOT 3.0f
+#define GOLF_TUBE_SPACING 22.0f
+#define GOLF_CHEVRON_SPACING 48.0f
+#define GOLF_CHEVRON_ARM 10.0f
+#define GOLF_CHEVRON_PX ui_px(3)
+#define GOLF_HUB_RADIUS 10.0f
+#define GOLF_SAND_OPA 235
+#define GOLF_SAND_COLOUR 0xd9b36aU
+#define GOLF_WATER_OPA 140
+#define GOLF_SLOPE_OPA 77
+#define GOLF_HILL_OPA 64
+#define GOLF_TUNNEL_DOT_OPA 128
+#define GOLF_GHOST_OPA 46
+#define GOLF_RING_OPA 140
+#define GOLF_HIGHLIGHT_OPA 41
+#define GOLF_CARD_WIDTH ui_px(860)
+#define GOLF_CARD_HEIGHT ui_px(500)
+#define GOLF_LABEL_RIGHT ui_px(104)
+#define GOLF_FIRST_COLUMN ui_px(150)
+#define GOLF_COLUMN ui_px(60)
+#define GOLF_SUM_COLUMN ui_px(712)
+#define GOLF_TOTAL_COLUMN ui_px(790)
+#define GOLF_ROW ui_px(36)
+#define GOLF_FRONT_TOP ui_px(76)
+#define GOLF_BACK_TOP ui_px(236)
+#define GOLF_STARS_LINE ui_px(396)
+#define GOLF_STAR_SIZE ui_px(15)
+#define GOLF_RULE_DROP ui_px(27)
+#define GOLF_ROW_MIDDLE (GOLF_RULE_DROP - GOLF_ROW / 2)
+#define GOLF_BADGE_WIDTH ui_px(36)
+#define GOLF_BADGE_HEIGHT ui_px(28)
+#define GOLF_BADGE_RADIUS ui_px(8)
+#define GOLF_STAR_UNEARNED_COLOUR 0x56636f
+#define GOLF_STAR_GAP ui_px(3)
+#define GOLF_STAR_INNER 0.42f
+#define GOLF_STAR_POINTS 5
+#define GOLF_PREVIEW_BOUNCES 1
+#define GOLF_PREVIEW_HOLES 6
+#define GOLF_BACK_AIM_DOTS 5
+#define GOLF_LANE_COLOUR 0x1f4a44
+#define GOLF_LANE_EDGE_COLOUR 0x45b59d
+#define GOLF_OUTLINE_COLOUR 0x0b1117
+#define GOLF_MARK_COLOUR 0xf2f5f7
+#define GOLF_DIMPLE_COLOUR 0xaab0b5
+#define GOLF_GHOST_COLOUR 0xaeb5bb
+#define GOLF_SHADOW_OPA 92
+#define GOLF_SHADOW_SOFT 6.0f
+#define GOLF_SHADOW_ACROSS 2.2f
+#define GOLF_SHADOW_DOWN 3.0f
+#define GOLF_DIMPLE_INSET 0.9f
+#define GOLF_DIMPLE_FACING 0.3f
+#define GOLF_DIMPLE_EDGE 0.5f
+#define GOLF_DIMPLE_GROWTH 1.4f
+#define GOLF_COIN_RIM_COLOUR 0xb8902a
+#define GOLF_COIN_RIM ui_px(3)
+#define GOLF_DEGREE 0.017453292f
+
+#endif

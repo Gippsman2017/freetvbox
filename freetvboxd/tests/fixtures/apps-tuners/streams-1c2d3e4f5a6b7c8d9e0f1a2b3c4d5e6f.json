@@ -1,0 +1,24 @@
+{
+ "name": "IPTV #1/Freetvbox/226.500 MHz/ABC Classic",
+ "pcr": 2900,
+ "pmt": 2899,
+ "streams": [
+  {
+   "index": 1,
+   "pid": 2900,
+   "type": "MPEG2AUDIO",
+   "language": "eng",
+   "audio_type": 0,
+   "audio_version": 0
+  },
+  {
+   "pid": 2900,
+   "type": "PCR"
+  },
+  {
+   "pid": 2899,
+   "type": "PMT"
+  }
+ ],
+ "fstreams": []
+}

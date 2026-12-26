@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A long bridge over a bay, where the cables are bars of sound">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<rect x="44.1" y="122.6" width="9" height="24.4" rx="4" fill="#f5c542"/>
+<rect x="62.7" y="96.2" width="9" height="50.8" rx="4" fill="#3ba4ff"/>
+<rect x="118.5" y="115.9" width="9" height="31.1" rx="4" fill="#f5c542"/>
+<rect x="137.1" y="133.3" width="9" height="13.7" rx="4" fill="#3ba4ff"/>
+<rect x="155.7" y="139" width="9" height="8" rx="4" fill="#f5c542"/>
+<rect x="174.3" y="133" width="9" height="14" rx="4" fill="#3ba4ff"/>
+<rect x="192.9" y="115.4" width="9" height="31.6" rx="4" fill="#f5c542"/>
+<rect x="248.7" y="96.8" width="9" height="50.2" rx="4" fill="#3ba4ff"/>
+<rect x="267.3" y="123.2" width="9" height="23.8" rx="4" fill="#f5c542"/>
+<path d="M22 140L92 48Q160 212 228 48L298 140" fill="none" stroke="#83919f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="84" y="34" width="16" height="160" rx="6" fill="#f28c28"/>
+<rect x="220" y="34" width="16" height="160" rx="6" fill="#f28c28"/>
+<path d="M18 156H302" fill="none" stroke="#f28c28" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="20" y="198" width="96" height="12" rx="5" fill="#3ba4ff"/>
+<rect x="122" y="198" width="120" height="12" rx="5" fill="#3ba4ff"/>
+<rect x="248" y="198" width="52" height="12" rx="5" fill="#3ba4ff"/>
+<rect x="48" y="216" width="130" height="12" rx="5" fill="#3ba4ff"/>
+<rect x="184" y="216" width="84" height="12" rx="5" fill="#3ba4ff"/>
+</g>
+</svg>

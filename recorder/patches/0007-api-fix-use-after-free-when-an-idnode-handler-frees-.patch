@@ -1,0 +1,59 @@
+From 152d506409bab24d0399cf637e0a864c459a5358 Mon Sep 17 00:00:00 2001
+From: MikrotikExe <juraj.chudy16@gmail.com>
+Date: Thu, 8 Oct 2026 16:38:35 +0200
+Subject: [PATCH 07/15] api: fix use-after-free when an idnode handler frees
+ the node
+
+api_idnode_handler() clears the node's access pointer with
+idnode_perm_unset() after the handler returns, unless the caller set
+"destroyed". The DVR remove and cancel handlers do not set it, but they
+can free the entry: remove destroys a finished recording whose
+retention has expired, which is always the case with "On file removal"
+retention, and cancel destroys an upcoming recording. The pointer is
+then cleared in freed memory.
+
+Look the node up again by its uuid after the handler and clear the
+pointer only if the node still exists. An entry is unlinked from the
+idnode tree before it is freed, so the lookup cannot return freed
+memory, and an entry that is kept is handled as before.
+
+(cherry picked from commit 1adb4fd831f86c4fdb95163a155ce09ae26a8a7b)
+---
+ src/api/api_idnode.c | 14 ++++++++++----
+ 1 file changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/src/api/api_idnode.c b/src/api/api_idnode.c
+index 9096bfe9d..bed843d9c 100644
+--- a/src/api/api_idnode.c
++++ b/src/api/api_idnode.c
+@@ -643,8 +643,11 @@ api_idnode_handler
+           continue;
+         }
+         handler(perm, in);
+-        if (!destroyed)
+-          idnode_perm_unset(in);
++        if (!destroyed) {
++          in = idnode_find(uuid, idc, domain);
++          if (in)
++            idnode_perm_unset(in);
++        }
+         cnt++;
+       }
+       tvh_mutex_unlock(&global_lock);
+@@ -669,8 +672,11 @@ api_idnode_handler
+         err = EPERM;
+       } else {
+         handler(perm, in);
+-        if (!destroyed)
+-          idnode_perm_unset(in);
++        if (!destroyed) {
++          in = idnode_find(uuid, idc, NULL);
++          if (in)
++            idnode_perm_unset(in);
++        }
+       }
+       htsmsg_destroy(msg);
+     }
+-- 
+2.39.3 (Apple Git-146)
+

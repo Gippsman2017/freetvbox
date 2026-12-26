@@ -1,0 +1,13 @@
+diff --git a/src/widgets/label/lv_label.c b/src/widgets/label/lv_label.c
+index dd83228..7256bbe 100644
+--- a/src/widgets/label/lv_label.c
++++ b/src/widgets/label/lv_label.c
+@@ -1324,6 +1324,8 @@ static void lv_label_refr_text(lv_obj_t * obj)
+                 letter_id--;
+             }
+ 
++            while(byte_id > 0 && label->text[byte_id - 1] == ' ') byte_id--;
++
+             /*Save letters under the dots and replace them with dots*/
+             lv_label_set_dots(obj, byte_id);
+         }

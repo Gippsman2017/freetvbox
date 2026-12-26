@@ -1,0 +1,36 @@
+snake alpha 736
+snake hero 0 0 774 354
+snake logo 0 368 838 236
+snake sprite1 848 368 122 126
+snake sprite2 0 608 126 128
+snake sprite3 128 608 88 90
+tennis alpha 912
+tennis hero 0 0 826 514
+tennis logo 0 528 904 230
+tennis sprite1 0 768 138 138
+tennis sprite2 144 768 156 98
+tennis sprite3 304 768 194 74
+bricks alpha 672
+bricks hero 0 0 420 272
+bricks logo 0 272 836 204
+bricks sprite1 0 480 178 180
+bricks sprite2 192 480 150 138
+bricks sprite3 352 480 146 150
+runner alpha 816
+runner hero 0 0 394 426
+runner logo 0 432 928 220
+runner sprite1 0 656 152 152
+runner sprite2 160 656 178 44
+runner sprite3 352 656 84 86
+golf alpha 656
+golf hero 0 0 414 258
+golf logo 0 272 944 238
+golf sprite1 0 512 138 142
+golf sprite2 144 512 112 130
+golf sprite3 256 512 112 122
+racer alpha 752
+racer hero 0 0 608 386
+racer logo 0 400 882 216
+racer sprite1 896 400 124 122
+racer sprite2 0 624 114 114
+racer sprite3 128 624 206 68

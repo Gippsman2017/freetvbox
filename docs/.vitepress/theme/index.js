@@ -1,0 +1,46 @@
+import DefaultTheme from 'vitepress/theme'
+import { useData, useRoute } from 'vitepress'
+import { h, onMounted, watch } from 'vue'
+import Diagram from './Diagram.vue'
+import FilmPlayer from './FilmPlayer.vue'
+import GameController from './GameController.vue'
+import HeroGlow from './HeroGlow.vue'
+import NavWordmark from './NavWordmark.vue'
+import SourceCard from './SourceCard.vue'
+import TvFrame from './TvFrame.vue'
+import { realignHashAfterReflow } from './hashRealign.js'
+import './custom.css'
+
+const themeColours = { dark: '#0b1117', light: '#ffffff' }
+
+const syncThemeColour = (isDark) => {
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', isDark ? themeColours.dark : themeColours.light)
+}
+
+export default {
+  extends: DefaultTheme,
+  enhanceApp: ({ app }) => {
+    app.component('Diagram', Diagram)
+    app.component('FilmPlayer', FilmPlayer)
+    app.component('GameController', GameController)
+    app.component('SourceCard', SourceCard)
+    app.component('TvFrame', TvFrame)
+  },
+  setup: () => {
+    const { isDark } = useData()
+    const route = useRoute()
+    onMounted(() => {
+      watch(isDark, syncThemeColour, { immediate: true })
+      watch(() => route.path, () => realignHashAfterReflow(location.hash))
+      realignHashAfterReflow(location.hash)
+    })
+  },
+  Layout: () =>
+    h(DefaultTheme.Layout, null, {
+      'layout-top': () => h('div', { class: 'ftv-bar-ruler', 'aria-hidden': 'true' }),
+      'nav-bar-title-after': () => h(NavWordmark),
+      'home-hero-before': () => h(HeroGlow),
+      'home-hero-image': () => h(TvFrame)
+    })
+}

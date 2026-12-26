@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freetvbox Installer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top" id="top">
+    <span class="chips" role="img" aria-label="Freetvbox"><span></span><span></span><span></span></span>
+    <ol class="steps" id="steps" aria-label="Steps"></ol>
+  </header>
+  <main id="view" tabindex="-1"></main>
+  <div class="actions" id="actions"></div>
+  <footer class="bottom" id="bottom">
+    <span id="about-line"></span>
+    <span class="bottom-links">
+      <button type="button" class="link" data-action="help">Help</button>
+      <button type="button" class="link" data-action="command">Via the command line</button>
+    </span>
+  </footer>
+  <div id="scroll-hint" aria-hidden="true"></div>
+  <p class="spoken" id="spoken" role="status"></p>
+  <div id="overlay"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

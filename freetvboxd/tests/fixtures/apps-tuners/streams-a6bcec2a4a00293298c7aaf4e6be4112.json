@@ -1,0 +1,55 @@
+{
+ "name": "IPTV #1/Freetvbox/226.500 MHz/ABC TV",
+ "pcr": 512,
+ "pmt": 263,
+ "streams": [
+  {
+   "index": 1,
+   "pid": 512,
+   "type": "MPEG2VIDEO",
+   "language": "",
+   "width": 720,
+   "height": 576,
+   "duration": 40000,
+   "aspect_num": 16,
+   "aspect_den": 9
+  },
+  {
+   "index": 2,
+   "pid": 650,
+   "type": "MPEG2AUDIO",
+   "language": "eng",
+   "audio_type": 0,
+   "audio_version": 0
+  },
+  {
+   "index": 3,
+   "pid": 651,
+   "type": "MPEG2AUDIO",
+   "language": "aus",
+   "audio_type": 3,
+   "audio_version": 0
+  },
+  {
+   "index": 4,
+   "pid": 576,
+   "type": "TELETEXT",
+   "language": ""
+  },
+  {
+   "index": 5,
+   "pid": 8993,
+   "type": "TEXTSUB",
+   "language": "eng"
+  },
+  {
+   "pid": 512,
+   "type": "PCR"
+  },
+  {
+   "pid": 263,
+   "type": "PMT"
+  }
+ ],
+ "fstreams": []
+}

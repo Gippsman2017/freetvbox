@@ -1,0 +1,77 @@
+#ifndef FREETVBOX_PRETEND_PLAYER_H
+#define FREETVBOX_PRETEND_PLAYER_H
+
+#include <stdint.h>
+
+#define PRETEND_ITEMS 3
+#define PRETEND_BAD_ITEM 1
+#define PRETEND_ID_TEXT 48
+#define PRETEND_START_MS 600000
+#define PRETEND_LENGTH_MS 7200000
+#define PRETEND_KEPT_MS 600000
+#define PRETEND_GROWING_START_MS 2400000
+
+enum pretend_trait {
+  PRETEND_FOUR_OPENINGS = 1 << 0,
+  PRETEND_KEEPS_A_PAUSE = 1 << 1,
+  PRETEND_GOES_BACK = 1 << 2,
+  PRETEND_SLOW_STOP = 1 << 3,
+  PRETEND_SILENT_SOURCE = 1 << 4,
+  PRETEND_FAILED_OPEN = 1 << 5,
+  PRETEND_NEW_CLOCK = 1 << 6,
+  PRETEND_SHORT_GROWTH = 1 << 7,
+  PRETEND_GROWS_IN_STEPS = 1 << 8,
+  PRETEND_TRAITS = 9,
+};
+
+enum pretend_medium {
+  PRETEND_LIVE,
+  PRETEND_RECORDING,
+  PRETEND_GROWING,
+  PRETEND_FILM,
+  PRETEND_SONG,
+  PRETEND_RADIO,
+  PRETEND_STATION,
+  PRETEND_MEDIA,
+};
+
+struct pretend_truth {
+  int sources;
+  enum pretend_medium medium;
+  int item;
+  int open;
+  int moving;
+  int sounds;
+  int silenced;
+  int frozen;
+  int64_t place_ms;
+  int speed;
+  int tempo;
+  int audio;
+  int subtitle;
+  int tiles;
+  int tile_items[2];
+  int tile_sounding;
+  int tuners_held;
+  int opens;
+  int over;
+  const char *fault;
+};
+
+struct pretend_growth {
+  int64_t start_ms;
+  int64_t step_ms;
+  int64_t stops_after_ms;
+  int64_t closes_after_ms;
+  int other_library;
+};
+
+void pretend_grow(struct pretend_growth growth);
+void pretend_player_begin(unsigned traits);
+void pretend_player_look(struct pretend_truth *truth);
+int64_t pretend_oldest_ms(void);
+int64_t pretend_end_ms(enum pretend_medium medium);
+unsigned pretend_open_file(enum pretend_medium medium, int item);
+void pretend_name(enum pretend_medium medium, int item, char out[PRETEND_ID_TEXT]);
+
+#endif

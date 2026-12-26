@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A radio mast that wears headphones, in the rain in front of a snowy mountain">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<path d="M24 211L66 123a9 9 0 0 1 16 0L130 211Z" fill="#26323e"/>
+<path d="M55 147L67 123a8 8 0 0 1 14 0L94 147L84 141L74 150L64 141Z" fill="#e9eef3" stroke="#e9eef3" stroke-width="4" stroke-linejoin="round"/>
+<g fill="#3ba4ff"><rect x="34" y="40" width="9" height="26" rx="4" transform="rotate(20 38 53)"/><rect x="82" y="62" width="9" height="26" rx="4" transform="rotate(20 86 75)"/><rect x="94" y="14" width="9" height="26" rx="4" transform="rotate(20 98 27)"/><rect x="274" y="34" width="9" height="26" rx="4" transform="rotate(20 278 47)"/><rect x="284" y="112" width="9" height="26" rx="4" transform="rotate(20 288 125)"/><rect x="244" y="144" width="9" height="26" rx="4" transform="rotate(20 248 157)"/></g>
+<g fill="none" stroke="#83919f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 214H298M152 214L177 104H187L212 214M168 143L204 178M196 143L160 178"/>
+<path d="M138 74V68a44 44 0 0 1 88 0V74"/></g>
+<circle cx="182" cy="82" r="20" fill="#f5c542"/>
+<rect x="125" y="64" width="26" height="42" rx="9" fill="#f28c28"/><rect x="213" y="64" width="26" height="42" rx="9" fill="#f28c28"/>
+</g>
+</svg>

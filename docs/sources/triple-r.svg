@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="560" height="420" role="img" aria-label="A turntable that plays a record">
+<rect width="320" height="240" fill="#0b1117"/>
+<g transform="translate(160 120) scale(0.85) translate(-160 -120)">
+<rect x="34" y="40" width="252" height="160" rx="16" fill="none" stroke="#83919f" stroke-width="6"/>
+<path d="M64 206V212M256 206V212" fill="none" stroke="#83919f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="126" cy="120" r="64" fill="#26323e"/>
+<circle cx="126" cy="120" r="50" fill="none" stroke="#3a4856" stroke-width="4"/><circle cx="126" cy="120" r="37" fill="none" stroke="#3a4856" stroke-width="4"/>
+<circle cx="126" cy="120" r="24" fill="#f28c28"/>
+<circle cx="126" cy="120" r="5" fill="#0b1117"/>
+<path d="M244 70V130L192 158" fill="none" stroke="#e9eef3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="244" cy="70" r="14" fill="#3ba4ff"/>
+<rect x="176" y="152" width="24" height="14" rx="5" fill="#3ba4ff" transform="rotate(-28 188 159)"/>
+<rect x="238" y="150" width="14" height="34" rx="5" fill="#3a4856"/>
+<rect x="236" y="160" width="18" height="10" rx="4" fill="#f5c542"/>
+</g>
+</svg>

@@ -1,0 +1,58 @@
+From 42b99330dfec0aaba5a25f893f46e7c723d51afe Mon Sep 17 00:00:00 2001
+From: Josef Schlehofer <pepe.schlehofer@gmail.com>
+Date: Wed, 23 Sep 2026 02:16:40 +0200
+Subject: [PATCH 02/15] tvhpoll: clear stale entries that EPOLL_CTL_DEL cannot
+ reach
+
+tvhpoll keeps its registered file descriptors in a table indexed by fd.
+If an fd is closed before it is removed from the poll set, the entry
+becomes stale. Subsequent attempts to remove that fd then fail, and
+tvhpoll_set() may stop adding new file descriptors.
+
+Treat EBADF, ENOENT and EPERM from EPOLL_CTL_DEL as a stale entry, as
+each of them means that no registration can be reached through that fd
+any more. Clear the entry and warn instead of leaving it in the table.
+Other errors are still reported as before. Only the epoll backend is
+changed.
+
+This only prevents one missed removal from breaking the whole poll
+set. It does not make it safe to close an fd before removing it. The
+affected callers are fixed separately.
+
+Signed-off-by: Josef Schlehofer <pepe.schlehofer@gmail.com>
+(cherry picked from commit e37815e985d012762175ce52df3f0482f9852b97)
+---
+ src/tvhpoll.c | 17 +++++++++++++++--
+ 1 file changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/src/tvhpoll.c b/src/tvhpoll.c
+index b4e8f411b..971afe27c 100644
+--- a/src/tvhpoll.c
++++ b/src/tvhpoll.c
+@@ -287,8 +287,21 @@ static int tvhpoll_rem0
+                                    fd, tvhpoll_get_events(tp, fd));
+ #endif
+       if (epoll_ctl(tp->fd, EPOLL_CTL_DEL, fd, NULL)) {
+-        tvherror(LS_TVHPOLL, "epoll del failed [%s]", strerror(errno));
+-        break;
++        /*
++         * EBADF: nothing is open at fd. ENOENT: the file at fd is not in
++         * the set. EPERM: the file at fd cannot be polled, so it was never
++         * added. In all three cases no registration can be reached through
++         * fd any more, usually because fd was closed before it was removed.
++         * The entry is stale then. Forget it, so that it does not block
++         * later calls. Callers must still remove an fd before closing it,
++         * as its number may be reused.
++         */
++        if (errno != EBADF && errno != ENOENT && errno != EPERM) {
++          tvherror(LS_TVHPOLL, "epoll del failed [%s]", strerror(errno));
++          break;
++        }
++        tvhwarn(LS_TVHPOLL, "epoll del: fd %d is not registered any more [%s]",
++                            fd, strerror(errno));
+       }
+       tvhpoll_set_events(tp, fd, 0);
+     }
+-- 
+2.39.3 (Apple Git-146)
+

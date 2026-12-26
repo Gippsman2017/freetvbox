@@ -1,0 +1,67 @@
+{
+ "entries": [
+  {
+   "id": 15,
+   "start": 1797482582,
+   "errors": 0,
+   "state": "Running",
+   "title": "HTTP",
+   "channel": "7two Sydney",
+   "service": "IPTV #1/Freetvbox/177.500 MHz/7two Sydney",
+   "profile": "pass",
+   "in": 600000,
+   "out": 600000,
+   "total_in": 5000000,
+   "total_out": 5000000,
+   "hostname": "192.168.50.246",
+   "client": "Freetvarr"
+  },
+  {
+   "id": 14,
+   "start": 1797482582,
+   "errors": 0,
+   "state": "Running",
+   "title": "HTTP",
+   "channel": "7 Sydney",
+   "service": "IPTV #1/Freetvbox/177.500 MHz/7 Sydney",
+   "profile": "pass",
+   "in": 600000,
+   "out": 600000,
+   "total_in": 5000000,
+   "total_out": 5000000,
+   "hostname": "192.168.50.31",
+   "client": "VLC/3.0.21 LibVLC/3.0.21"
+  },
+  {
+   "id": 10,
+   "start": 1797482582,
+   "errors": 0,
+   "state": "Running",
+   "title": "DVR: A Current Affair",
+   "channel": "9HD Sydney",
+   "service": "IPTV #2/Freetvbox/191.500 MHz/9HD Sydney",
+   "profile": "pass",
+   "in": 600000,
+   "out": 600000,
+   "total_in": 5000000,
+   "total_out": 5000000,
+   "username": "admin"
+  },
+  {
+   "id": 9,
+   "start": 1797482582,
+   "errors": 0,
+   "state": "Running",
+   "title": "DVR: SBS World News",
+   "channel": "SBS ONE HD",
+   "service": "IPTV #1/Freetvbox/184.500 MHz/SBS ONE HD",
+   "profile": "pass",
+   "in": 600000,
+   "out": 600000,
+   "total_in": 5000000,
+   "total_out": 5000000,
+   "username": "admin"
+  }
+ ],
+ "totalCount": 4
+}

@@ -1,0 +1,144 @@
+---
+title: Troubleshooting
+description: What to do when there's no picture, a channel is missing, the remote does nothing or a recording goes wrong.
+---
+
+# Troubleshooting
+
+If you're not sure what's wrong, open Settings › System › Status. It checks the signal, the hard drive, the network and more, and a row with a problem shows a warning. Press OK on the row for the details.
+
+![The Signal details in Status, with the strength and errors of each channel group.](/screens/status.png)
+
+## No picture
+
+1. Check that the TV is on the right HDMI input for the box.
+2. Press Power on the box's remote, in case the box is in standby.
+3. Check that the HDMI cable is pushed in at both ends.
+4. Switch the box off at the wall, wait a few seconds and switch it on again. This cuts off anything it's recording.
+
+If the screen is still black, try the [web app](/using-web-app) on your phone. If that opens, the box is running, so look at the cable, the input or the TV.
+
+## Channels are missing or break up
+
+Start with the aerial cable. It goes in the RF IN socket on the back of the box, and it's easy to knock loose.
+
+Then open Settings › System › Status and choose Signal. Channels that come from the same broadcaster share a row:
+
+- If every row is weak, it's probably the cable, the wall socket or the aerial.
+- If one row is weak and the others are fine, it's usually the aerial, or a fault at the transmitter. Give it a day before you call anybody.
+
+If a channel isn't in the list at all, scan again in Settings › Channels › Add channels › Scan for channels. The scan skips channels with a weak signal, and Yellow ● shows you which ones. You can [add them anyway](/channels#weak-channels).
+
+## The remote does nothing
+
+- Point the remote at the box, not the TV, and try new batteries.
+- If you use the Fetch Bluetooth remote (the one with a mic button), [pair it again](/remotes#fetch-bluetooth-remote).
+- In the meantime, your phone works as a remote in the [web app](/using-web-app).
+
+If the box is fine but the TV doesn't turn on or off with it, see [TV power](/tv-power#troubleshooting).
+
+## "TV, radio and video can't be played"
+
+The video player in the box has stopped and needs a restart. The box does that by itself. If something's recording, it waits until that's finished, or you can choose Restart now and lose the rest of the recording. If it doesn't restart after a few minutes and nothing's recording, choose Restart now yourself.
+
+## "All tuners are busy"
+
+The box can tune to four broadcasters at once, shared between the TV, recordings and [other screens](/other-screens). Stop watching on another screen, or wait for a recording to finish.
+
+If the TV shows "Recording clash", there's more to record at the same time than the box can manage. Pick the one you can live without.
+
+## The guide is empty
+
+The guide comes in with the TV signal, so after an install it takes a while to fill up. To hurry it along, use Settings › Channels › Update guide. If it stays empty, check the [signal](#channels-are-missing-or-break-up).
+
+## Wi-Fi won't connect
+
+- Check the password. Choose Show on the keyboard to see what you typed.
+- The box can't join a network that has no password.
+- Plug in a network cable if you can. The box uses the cable whenever there's one in it.
+
+Slow Wi-Fi only affects logos, pictures, updates, streams and [Away from home](/away-from-home). Free-to-air TV doesn't use the internet. To test the speed, open Settings › System › Status › Network and press Green ●. One test can use up to 135 MB, so think twice if the box is on a mobile connection.
+
+## The web app won't open
+
+- Put your phone on your home Wi-Fi, not mobile data. If you're out, use the [Away from home](/away-from-home) address.
+- Look up the address again in Settings › Network › Web app. It can change when the router restarts, and most routers let you give the box a fixed one.
+
+## The disk is full
+
+Delete a few recordings you've watched, or have the box delete old episodes for you with Settings › Recordings › [Episodes to keep](/recordings#disk-space).
+
+## "The disk is wearing out" or "The disk is failing"
+
+[Download the recordings](/using-web-app#downloads) you want to keep and [save a backup](/backup), today if you can. Then read [Failed hard drive](/hard-drive).
+
+## The Freetvbox menu doesn't appear
+
+Switch the box off at the wall, wait a minute and switch it on again. Do that a few times if you have to.
+
+If it comes back, download the recordings you care about straight away, because the hard drive may be on its way out. If it doesn't, see [what to do about a dead drive](/hard-drive#drive-already-dead).
+
+## The box restarts by itself
+
+It does that to install an update, and to recover when something has frozen. Once in a while is nothing to worry about. If it keeps happening, send a [bug report](#bug-reports).
+
+When you restart the box yourself, use Settings › System › Restart and reset instead of the switch at the wall. That gives it a chance to save the guide and your schedule.
+
+## "Update failed"
+
+The new version didn't start, so the box went back to the old one. Your recordings and settings are safe, and you can try again later in Settings › System › Updates.
+
+> [!WARNING]<br>
+> Don't unplug the box while the TV shows "Updating Freetvbox. Don't switch off or unplug the box."
+
+## Forgot your PIN?
+
+You can turn the lock off from the computer you installed Freetvbox with:
+
+```sh
+freetvbox reset-pin <box-address>
+```
+
+If the computer doesn't have the `freetvbox` command, see [Run commands later](/install#run-commands-later).
+
+This turns off parental controls too. Set a new PIN and your rating limit and blocked channels come back.
+
+It has to be that computer, because pairing a different one needs the PIN. If you no longer have that computer, but you turned on [SSH access](/developer-mode#reset-the-pin) earlier, you can use that. Otherwise Settings stay locked, though TV, the guide, recordings and games all still work.
+
+## Install problems
+
+The installer tells you what went wrong and how to fix it. These are the usual ones:
+
+- "The PhoenixDVR USB stick is in the box": take it out and try again. See [Move from PhoenixDVR](/from-phoenix#installer-messages).
+- "The box did not come back": switch the box off at the wall and on again. If the TV shows the Service Mode screen, click **Find the box again** and type the new IP address. If it shows Freetvbox, click **Try again**.
+
+  ![The install stopped page of the installer, after the box did not come back](/installer/installer-stopped.png)
+
+- The TV shows "The install stopped": open the installer on the computer and click **Finish the install**. You can press any button on the remote to use the TV as it is in the meantime.
+- "The hard drive has only 2.1 GB free": it needs 4&nbsp;GB. Delete some recordings in the software that made them.
+- The box won't go into Service Mode: see [If nothing happens](/service-mode#if-nothing-happens).
+
+## The installer can't reach the box
+
+Check the address on the TV first, because it changes each time the box restarts. Service Mode can also take a minute to start.
+
+- Plug the box into your router, not into your computer.
+- Put the computer on your main Wi-Fi. Guest networks often keep devices apart.
+- Turn off any VPN.
+- If you use a program that asks before others go online, such as Little Snitch, allow the Freetvbox installer in it.
+- If none of that helps, plug the computer into the router with a cable as well.
+
+If the installer says there's still a spare address on your computer, restart the computer to clear it. On Windows, choose **Restart**, not **Shut down**. Your usual address hasn't changed.
+
+## Bug reports
+
+If you're stuck, [open an issue on GitHub](https://github.com/furey/freetvbox/issues) and say what you did and what the TV showed. On a computer at home, run this and paste in the report it prints:
+
+```sh
+freetvbox doctor <box-address>
+```
+
+There are no passwords in it. If the problem is with the install, add the two Fetch versions from the [Service Mode screen](/service-mode#reading-the-screen), next to `kernel0` and `kernel1`.
+
+> [!IMPORTANT]<br>
+> Type the versions in. Don't post a photo of that screen, because it shows the serial number and the MAC address of your box.

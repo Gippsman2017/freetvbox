@@ -1,0 +1,323 @@
+#!/bin/sh
+set -u
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+source_script=$repo/boot-hook/update.sh
+root=/tmp/update-runner-test
+failures=0
+. $repo/freetvboxd/tests/update_cuts.sh
+
+main() {
+  test_apply_leaves_runner_to_freetvboxd
+  test_apply_and_go_back_with_the_recorder_program
+  test_trial_rollback_keeps_runners
+  test_revert_keeps_runners
+  test_clean_reboot_starts_forced_reboot
+  test_clean_reboot_waits_for_channel_scan
+  test_self_check_changes_nothing
+  test_short_boots_go_back_with_kids_menu_off
+  test_short_boots_stay_with_kids_menu_on
+  test_short_boots_go_back_to_a_release_with_the_kids_menu
+  test_failed_trial_goes_back_with_kids_menu_on
+  test_apply_saves_the_abilities_of_the_running_release
+  test_full_disk_keeps_a_complete_version
+  test_power_cuts
+  [ $failures = 0 ] || { echo "update_runner_test: $failures failures"; exit 1; }
+  echo "update_runner_test: all passed"
+}
+
+test_apply_leaves_runner_to_freetvboxd() {
+  setup
+  installed freetvboxd "freetvboxd a"
+  installed freetvbox-web "web with runner"
+  release freetvboxd "freetvboxd b"
+  release freetvbox-web "web without runner"
+  release freetvbox-games "runner b"
+  echo b > $root/data/update/next/version
+  installed freetvbox-games "runner b"
+  update apply b a
+  expect $? 0 "apply: exit code 0 once the reboot starts"
+  expect "$(test -f $root/home/update/planned-reboot && echo noted)" noted "apply: reboot noted"
+  expect "$(cat $root/data/freetvboxd)" "freetvboxd b" "apply: new freetvboxd"
+  expect "$(cat $root/data/freetvbox-web)" "web without runner" "apply: new web app"
+  expect "$(cat $root/data/freetvbox-games)" "runner b" "apply: runner left as placed"
+  expect "$(grep -c freetvbox-games $root/home/update/trial-files)" 0 \
+    "apply: runner not in trial files"
+  expect "$(ls $root/data/update/previous | grep -c freetvbox-games)" 0 \
+    "apply: runner not in previous"
+  expect "$(cat $root/reboots)" "clean reboot" "apply: clean reboot"
+}
+
+test_apply_and_go_back_with_the_recorder_program() {
+  setup
+  installed freetvboxd "freetvboxd a"
+  release freetvboxd "freetvboxd b"
+  release freetvbox-recorder "recorder b"
+  echo b > $root/data/update/next/version
+  update apply b a
+  expect "$(cat $root/data/freetvbox-recorder)" "recorder b" "apply: new recorder program"
+  expect "$(grep -c freetvbox-recorder $root/home/update/trial-files)" 1 "apply: recorder checked"
+  : > $root/home/update/rollback-pending
+  update data-ready
+  expect "$(cat $root/data/freetvboxd)" "freetvboxd a" "go back: old freetvboxd"
+  expect "$(test -e $root/data/freetvbox-recorder && echo left)" "" \
+    "go back: no recorder program where there was none"
+  setup
+  installed freetvboxd "freetvboxd b"
+  installed freetvbox-recorder "recorder b"
+  release freetvboxd "freetvboxd c"
+  release freetvbox-recorder "recorder c"
+  echo c > $root/data/update/next/version
+  update apply c b
+  expect "$(cat $root/data/freetvbox-recorder)" "recorder c" "apply: next recorder program"
+  : > $root/home/update/rollback-pending
+  update data-ready
+  expect "$(cat $root/data/freetvbox-recorder)" "recorder b" "go back: the recorder program before"
+}
+
+test_trial_rollback_keeps_runners() {
+  setup
+  installed freetvboxd "freetvboxd c"
+  installed freetvbox-games "runner c"
+  installed freetvbox-games.previous "runner b"
+  saved freetvboxd "freetvboxd b"
+  echo b > $root/data/update/previous/version
+  echo c > $root/home/update/trial
+  echo 1 > $root/home/update/attempts
+  : > $root/home/update/rollback-pending
+  update data-ready
+  expect "$(cat $root/data/freetvboxd)" "freetvboxd b" "rollback: old freetvboxd back"
+  expect "$(cat $root/data/freetvbox-games)" "runner c" "rollback: newest runner kept"
+  expect "$(cat $root/data/freetvbox-games.previous)" "runner b" "rollback: own runner kept"
+  expect "$(test -f $root/home/update/trial && echo trial)" "" "rollback: trial cleared"
+}
+
+test_revert_keeps_runners() {
+  setup
+  installed freetvboxd "freetvboxd c"
+  installed freetvbox-games "runner c"
+  installed freetvbox-games.previous "runner b"
+  saved freetvboxd "freetvboxd b"
+  echo b > $root/data/update/previous/version
+  update revert c
+  expect $? 0 "revert: exit code 0 once the reboot starts"
+  expect "$(test -f $root/home/update/planned-reboot && echo noted)" noted "revert: reboot noted"
+  expect "$(cat $root/data/freetvboxd)" "freetvboxd b" "revert: old freetvboxd back"
+  expect "$(cat $root/data/freetvbox-games)" "runner c" "revert: newest runner kept"
+  expect "$(cat $root/data/freetvbox-games.previous)" "runner b" "revert: own runner kept"
+}
+
+test_clean_reboot_starts_forced_reboot() {
+  setup
+  sed -i "s#^forced_reboot_seconds=1#forced_reboot_seconds=3#" $root/home/update.sh
+  installed freetvboxd "freetvboxd c"
+  saved freetvboxd "freetvboxd b"
+  echo b > $root/data/update/previous/version
+  export FORCED_REBOOT_LOG=$root/this-forced-reboot
+  update revert c
+  unset FORCED_REBOOT_LOG
+  expect "$(cat $root/reboots)" "clean reboot" "forced reboot: clean reboot first"
+  expect "$(cat $root/this-forced-reboot 2>/dev/null)" "" "forced reboot: waits"
+  wait_for_file $root/this-forced-reboot
+  expect "$(cat $root/this-forced-reboot 2>/dev/null)" "forced reboot" "forced reboot: fires after the wait"
+}
+
+test_clean_reboot_waits_for_channel_scan() {
+  setup
+  cat > $root/bin/wget <<EOF
+#!/bin/sh
+case "\$*" in *channels/scan*) ;; *) exit 1 ;; esac
+echo x >> $root/scan-polls
+[ \$(wc -l < $root/scan-polls) -lt 3 ] && echo '{"stage":"scanning"}' || echo '{"stage":"done"}'
+EOF
+  installed freetvboxd "freetvboxd c"
+  saved freetvboxd "freetvboxd b"
+  echo b > $root/data/update/previous/version
+  update revert c
+  expect "$(wc -l < $root/scan-polls | tr -d ' ')" 3 "channel scan: polls until the scan ends"
+  expect "$(cat $root/reboots)" "clean reboot" "channel scan: reboots after the scan"
+  rm -f $root/scan-polls $root/reboots
+  update clean-reboot box-restart now
+  expect "$(cat $root/scan-polls 2>/dev/null)" "" "channel scan: Restart now does not ask for it"
+  expect "$(cat $root/reboots)" "clean reboot" "channel scan: Restart now reboots at once"
+}
+
+test_self_check_changes_nothing() {
+  setup
+  rm -rf $root/home/update
+  expect "$(update self-check)" "update.sh ok" "self-check: answers"
+  expect "$(test -e $root/home/update && echo made)" "" "self-check: no state folder made"
+  expect "$(test -e $root/home/update.log && echo written)" "" "self-check: no log line"
+}
+
+test_short_boots_go_back_with_kids_menu_off() {
+  for state in none off no_lock open; do
+    short_boot_setup
+    [ $state = off ] && { kids_menu 0; : > $root/data/settings-lock; }
+    [ $state = no_lock ] && kids_menu 2
+    [ $state = open ] && { kids_menu 1 0; : > $root/data/settings-lock; }
+    three_short_boots
+    expect "$(cat $root/data/freetvboxd)" "freetvboxd b" "short boots, kids menu $state: goes back"
+    expect "$(cat $root/home/update/failed)" c "short boots, kids menu $state: blocks the version"
+  done
+}
+
+test_short_boots_stay_with_kids_menu_on() {
+  for opens in 1 2 broken '1 1' '2 1' '1 broken'; do
+    short_boot_setup
+    kids_menu $opens
+    : > $root/data/settings-lock
+    three_short_boots
+    three_short_boots
+    expect "$(cat $root/data/freetvboxd)" "freetvboxd c" "short boots, opens=$opens: stays"
+    expect "$(test -e $root/home/update/failed && echo blocked)" "" \
+      "short boots, opens=$opens: nothing blocked"
+    expect "$(test -f $root/data/update/previous/freetvboxd && echo kept)" kept \
+      "short boots, opens=$opens: the previous version is kept for Settings"
+    expect "$(grep -c 'has no kids menu' $root/home/update.log)" 4 \
+      "short boots, opens=$opens: the log says why"
+  done
+  short_boot_setup
+  kids_menu 2
+  : > $root/data/settings-lock
+  printf 'kids-menu\n' > $root/data/update/previous/version
+  three_short_boots
+  expect "$(cat $root/data/freetvboxd)" "freetvboxd c" "short boots: a version text is no ability"
+}
+
+test_short_boots_go_back_to_a_release_with_the_kids_menu() {
+  short_boot_setup
+  kids_menu 2
+  : > $root/data/settings-lock
+  printf 'b\nkids-menu\n' > $root/data/update/previous/abilities
+  three_short_boots
+  expect "$(cat $root/data/freetvboxd)" "freetvboxd b" "short boots: goes back to a kids release"
+}
+
+test_failed_trial_goes_back_with_kids_menu_on() {
+  short_boot_setup
+  kids_menu 2
+  : > $root/data/settings-lock
+  echo c > $root/home/update/trial
+  echo 1 > $root/home/update/attempts
+  update boot
+  update data-ready
+  expect "$(cat $root/data/freetvboxd)" "freetvboxd b" "failed trial: goes back with the kids menu on"
+  expect "$(cat $root/home/update/notice)" rolled-back "failed trial: the notice is written"
+}
+
+test_apply_saves_the_abilities_of_the_running_release() {
+  for running in b a; do
+    setup
+    installed freetvboxd "freetvboxd b"
+    release freetvboxd "freetvboxd c"
+    echo c > $root/data/update/next/version
+    printf '%s\nkids-menu\n' $running > $root/home/update/abilities
+    update apply c b
+    expect "$(grep -cxF kids-menu $root/data/update/previous/abilities 2>/dev/null)" \
+      "$([ $running = b ] && echo 1)" "apply: abilities of $running while b runs"
+  done
+}
+
+test_full_disk_keeps_a_complete_version() {
+  short_boot_setup
+  installed freetvbox-web "web c"
+  saved freetvbox-web "web b"
+  printf '#!/bin/sh\ncase "$1" in */freetvbox-web) exit 1 ;; esac\nexec %s "$@"\n' \
+    "$(command -v cp)" > $root/bin/cp
+  chmod 755 $root/bin/cp
+  update revert c
+  expect $? 1 "full disk: the go back is refused"
+  expect "$(cat $root/data/freetvboxd $root/data/freetvbox-web)" "freetvboxd cweb c" \
+    "full disk: no file goes back alone"
+  expect "$(ls $root/data/*.new $root/home/update/failed $root/home/update/notice 2> /dev/null)" "" \
+    "full disk: nothing is left behind"
+  echo c > $root/home/update/trial
+  : > $root/home/update/rollback-pending
+  update data-ready
+  expect "$(cat $root/data/freetvboxd $root/data/freetvbox-web)" "freetvboxd cweb c" \
+    "full disk: a failed trial stays complete until it can go back"
+  rm $root/bin/cp
+  update data-ready
+  expect "$(cat $root/data/freetvboxd $root/data/freetvbox-web)" "freetvboxd bweb b" \
+    "full disk: the trial goes back once there is space"
+}
+
+test_power_cuts() {
+  command -v cut-power > /dev/null || {
+    echo "update_runner_test: power cuts skipped, need cut-power from tools/box-shell"
+    return 0
+  }
+  local phase runs= run
+  for phase in $cut_phases; do
+    cut_phase $phase &
+    runs="$runs $!"
+  done
+  for run in $runs; do wait $run || failures=$((failures + 1)); done
+}
+
+cut_phase() {
+  root=$root-$1
+  failures=0
+  cut_every_step $1 keep
+  cut_every_step $1 lose
+  rm -rf $root
+  [ $failures = 0 ]
+}
+
+short_boot_setup() {
+  setup
+  printf '#!/bin/sh\nexit 0\n' > $root/bin/setsid
+  installed freetvboxd "freetvboxd c"
+  saved freetvboxd "freetvboxd b"
+  echo b > $root/data/update/previous/version
+  echo c > $root/home/update/installed
+}
+
+three_short_boots() {
+  for boot in 1 2 3; do
+    update boot
+    update data-ready
+  done
+}
+
+kids_menu() {
+  printf 'opens=%s\nstop=0\n' "$1" > $root/data/kids-menu
+  [ -z "${2:-}" ] || printf 'locked=%s\n' "$2" >> $root/data/kids-menu
+}
+
+setup() {
+  rm -rf $root
+  mkdir -p $root/home/update $root/data/update/next $root/data/update/previous $root/bin $root/run
+  sed -e "s#^home=/root/freetvbox#home=$root/home#" \
+    -e "s#^data=/tmp/sda1/freetvbox#data=$root/data#" \
+    -e "s#^watchdog_run=/tmp/freetvbox-watchdog#watchdog_run=$root/run#" \
+    -e "s#^forced_reboot_seconds=90#forced_reboot_seconds=1#" \
+    -e "s#^channel_scan_poll_seconds=10#channel_scan_poll_seconds=1#" \
+    "$source_script" > $root/home/update.sh
+  printf '#!/bin/sh\n[ "${1:-}" = -f ] && { echo "forced reboot" >> "${FORCED_REBOOT_LOG:-%s/forced-reboots}"; exit 0; }\n' \
+    $root > $root/bin/reboot
+  printf 'echo "clean reboot" >> %s/reboots\n' $root >> $root/bin/reboot
+  printf '#!/bin/sh\nexit 1\n' > $root/bin/wget
+  printf '#!/bin/sh\nexec "$@"\n' > $root/bin/setsid
+  chmod 755 $root/bin/reboot $root/bin/wget $root/bin/setsid
+  echo '{}' > $root/data/update/next/manifest.json
+  echo sig > $root/data/update/next/manifest.sig
+}
+
+update() {
+  PATH=$root/bin:$PATH sh $root/home/update.sh "$@" 2> /dev/null
+}
+
+wait_for_file() {
+  local waited=0
+  while [ ! -s $1 ] && [ $waited -lt 60 ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+
+installed() { printf '%s' "$2" > $root/data/$1; }
+release() { printf '%s' "$2" > $root/data/update/next/$1; }
+saved() { printf '%s' "$2" > $root/data/update/previous/$1; }
+
+main

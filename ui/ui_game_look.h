@@ -1,0 +1,15 @@
+#ifndef FREETVBOX_UI_GAME_LOOK_H
+#define FREETVBOX_UI_GAME_LOOK_H
+
+#define CHIP_SPRING_MS 300
+#define BALL_SPRING_MS 400
+#define POP_MS 160
+#define POP_GROWTH 0.25f
+#define SQUASH_MS 160
+#define SQUASH_DEPTH 0.3f
+#define SQUASH_SPREAD 0.08f
+#define BACK_OVERSHOOT 2.2f
+#define SPRING_DAMPING 3.5f
+#define SPRING_TURNS 1.25f
+
+#endif

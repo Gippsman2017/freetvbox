@@ -1,0 +1,60 @@
+From 1c24edf173981e4140bf5c1482761d9feb7e744b Mon Sep 17 00:00:00 2001
+From: Daniel Albers <daniel@lbe.rs>
+Date: Tue, 22 Dec 2026 15:00:30 +0100
+Subject: [PATCH 15/15] http: guard against NULL username/response in Digest
+ authentication
+
+In process_request(), a Digest Authorization header containing a valid
+nonce but omitting the username parameter caused http_get_header_value()
+to return NULL, which was passed directly to tvh_strdupa(v) -> strlen(NULL)
+and crashed the server (SIGSEGV).
+
+Similarly, http_verify_prepare() did not reject a missing response
+parameter, allowing v->d_response == NULL to reach strcmp(m, v->d_response)
+in http_verify_callback().
+
+Reject missing username with HTTP_STATUS_UNAUTHORIZED, reject missing
+response in http_verify_prepare(), and guard v->d_all / v->d_response in
+http_verify_callback().
+
+(cherry picked from commit 47eef5e159539fd670aaf4c33e208f29e084d9eb)
+---
+ src/http.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/src/http.c b/src/http.c
+index 71a041805..e1f2abb7e 100644
+--- a/src/http.c
++++ b/src/http.c
+@@ -1021,6 +1021,8 @@ http_verify_callback(void *aux, const char *passwd)
+    int res;
+ 
+    if (v->d_ha1) {
++     if (v->d_all == NULL || v->d_response == NULL)
++       return 0;
+      snprintf(ha1, sizeof(ha1), "%s:%s", v->d_ha1, passwd);
+      m = http_get_digest_hash(v->algo, ha1);
+      snprintf(all, sizeof(all), "%s:%s", m, v->d_all);
+@@ -1065,7 +1067,7 @@ http_verify_prepare(http_connection_t *hc, struct http_verify_structure *v)
+       goto end;
+     }
+ 
+-    if (qop == NULL || uri == NULL)
++    if (response == NULL || qop == NULL || uri == NULL)
+       goto end;
+      
+     if (strcasecmp(qop, "auth-int") == 0) {
+@@ -1510,6 +1512,10 @@ process_request(http_connection_t *hc, htsbuf_queue_t *spill)
+           free(hc->hc_nonce);
+           hc->hc_nonce = v;
+           v = http_get_header_value(argv[1], "username");
++          if (v == NULL) {
++            http_error(hc, HTTP_STATUS_UNAUTHORIZED);
++            return -1;
++          }
+           hc->hc_authhdr  = tvh_strdupa(argv[1]);
+           hc->hc_username = tvh_strdupa(v);
+           http_deescape(hc->hc_username);
+-- 
+2.39.3 (Apple Git-146)
+
