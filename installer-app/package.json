@@ -32,6 +32,7 @@
       "@electron/universal": {
         "minimatch@^9": "^11.0.4"
       }
-    }
+    },
+    "tar": "^8.0.2"
   }
 }

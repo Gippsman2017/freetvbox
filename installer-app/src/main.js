@@ -19,8 +19,7 @@ const LINKS = {
   ownership: 'https://furey.github.io/freetvbox/faq#is-my-box-mine-to-change',
   drive: 'https://furey.github.io/freetvbox/hard-drive',
   serviceMode: 'https://furey.github.io/freetvbox/service-mode',
-  newest: 'https://github.com/furey/freetvbox/releases/latest',
-  issues: 'https://github.com/furey/freetvbox/issues/new'
+  newest: 'https://github.com/furey/freetvbox/releases/latest'
 }
 const SHOW_FALLBACK_MS = 10000
 const GPU_FALLBACKS = [
