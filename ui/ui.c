@@ -373,6 +373,7 @@ static void place_toast(void);
 static void show_toast(const char *message);
 static void show_toast_within(const char *message, int width);
 static void answer_resolution_confirm(enum ui_key key);
+static void clear_for_full_page(void);
 static void answer_update_prompt(enum ui_key key);
 static int notice_has_room(void);
 static int menu_is_free(void);
@@ -869,16 +870,26 @@ int ui_update_offered(void) {
 }
 
 void ui_show_updating(void) {
-  ui_screensaver_stop();
-  ui_pin_cancel();
-  ui_game_interrupt();
-  if (ui_help_showing()) ui_help_hide();
+  clear_for_full_page();
   ui_updating_show();
 }
 
 void ui_show_restarting(void) {
+  clear_for_full_page();
+  ui_stop_playing();
+  ui_restarting_show();
+}
+
+void ui_restart_failed(void) {
+  ui_updating_hide();
+  ui_show_message("Freetvbox could not restart");
+}
+
+static void clear_for_full_page(void) {
+  ui_screensaver_stop();
+  ui_pin_cancel();
   ui_game_interrupt();
-  ui_show_message("Restarting Freetvbox");
+  if (ui_help_showing()) ui_help_hide();
 }
 
 static void answer_resolution_confirm(enum ui_key key) {

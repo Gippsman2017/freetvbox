@@ -141,3 +141,13 @@ test('one busy moment is asked again after a wait, and the fast search goes on',
     readAll: async (tunings) => ++round === 1 ? [] : readers.readAll(tunings)})
   assert.deepEqual(waits, [11000])
 })
+
+test('tuners that fail at once are not reported as an area with no signal', async () => {
+  const broken = await search({signals: SYDNEY, broken: true})
+  assert.deepEqual(broken.frequencies, [])
+  assert.equal(broken.tunersFailed, true)
+  assert.equal((await oneByOne({signals: SYDNEY, broken: true})).tunersFailed, true)
+  assert.equal((await search({signals: {}})).tunersFailed, false)
+  assert.equal((await oneByOne({signals: {}})).tunersFailed, false)
+  assert.equal((await search({signals: SYDNEY})).tunersFailed, false)
+})

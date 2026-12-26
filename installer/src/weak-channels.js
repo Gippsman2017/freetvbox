@@ -3,6 +3,7 @@ import {DATA_DIR} from './box.js'
 const STRONG_PERCENT = 50
 const BUSY_RETRIES = 15
 const BUSY_ROUND_MS = 11000
+const TOO_QUICK_TO_SEARCH_MS = 1000
 
 export const readSignal = async ({shell, address, frequency, bandwidth, fetchReply = fetch,
   pause = sleep}) => {
@@ -11,7 +12,7 @@ export const readSignal = async ({shell, address, frequency, bandwidth, fetchRep
     await readWhenFree({pause, ask: () => askOverNetwork({address, path, fetchReply})}) ?? NO_LOCK
   const first = await read()
   if (first === BUSY) return UNCHECKED
-  if (!isWeakReading(first)) return {locked: first.locked, weak: false}
+  if (!isWeakReading(first)) return {locked: first.locked, weak: false, ms: first.ms}
   const second = await read()
   if (second === BUSY) return UNCHECKED
   return {locked: true, weak: !second.locked || isWeakReading(second)}
@@ -25,14 +26,14 @@ export const readTogether = async ({shell, tunings}) => {
   const asked = new Set(tunings.map(({frequency}) => frequency))
   return (output.match(/\{[^{}]*\}/g) || []).map(parseReply)
     .filter((reply) => reply && asked.has(reply.frequency))
-    .map((reply) => ({frequency: reply.frequency, locked: reply.locked,
+    .map((reply) => ({frequency: reply.frequency, locked: reply.locked, ms: reply.ms,
       weak: isWeakReading({...reply, sampled: true})}))
 }
 
 export const findSignals = async ({plan, read, readAll, tuners = 1, onProgress = () => {},
   pause = sleep}) => {
   const looks = new Map(plan.map((tuning) => [tuning, {tuning, answers: 0, locked: false,
-    weak: false}]))
+    weak: false, longestMs: 0}]))
   const all = [...looks.values()]
   const foundCount = () => all.filter(({locked}) => locked).length
   const report = ({stage, tunings, checked, total}) => onProgress({stage,
@@ -51,8 +52,12 @@ export const findSignals = async ({plan, read, readAll, tuners = 1, onProgress =
   const found = all.filter(({locked}) => locked)
   return {frequencies: found.map(({tuning}) => tuning.frequency),
     weakFrequencies: found.filter(({weak}) => weak).map(({tuning}) => tuning.frequency),
-    unchecked: unchecked.map(({tuning}) => tuning)}
+    unchecked: unchecked.map(({tuning}) => tuning),
+    tunersFailed: all.length > 0 && !found.length &&
+      all.every(({longestMs}) => longestMs < TOO_QUICK_TO_SEARCH_MS)}
 }
+
+const longestOf = ({longestMs}, {ms = Infinity}) => Math.max(longestMs, ms)
 
 const lookTogether = async ({stage, rounds, readAll, report, pause}) => {
   const total = rounds.flat().length
@@ -65,7 +70,7 @@ const lookTogether = async ({stage, rounds, readAll, report, pause}) => {
     for (const {look} of round) {
       const reply = replies.find(({frequency}) => frequency === look.tuning.frequency)
       if (reply) Object.assign(look, {answers: look.answers + 1, locked: reply.locked,
-        weak: reply.weak})
+        weak: reply.weak, longestMs: longestOf(look, reply)})
     }
     checked += round.length
     report({stage, tunings, checked, total})
@@ -88,7 +93,8 @@ const lookAlone = async ({looks, read, report, stage}) => {
       report({...progress, checked})
       const signal = await read(look.tuning)
       if (signal.busy) busy.push(look)
-      else if (signal.locked) Object.assign(look, {locked: true, weak: signal.weak})
+      else Object.assign(look, {longestMs: longestOf(look, signal)},
+        signal.locked && {locked: true, weak: signal.weak})
       report({...progress, checked: checked + 1})
     }
     return busy

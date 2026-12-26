@@ -8,6 +8,7 @@ static void test_wake(void);
 static void test_standby(void);
 static void test_tv_switch(void);
 static void test_state_names(void);
+static void test_power_while_starting(void);
 static struct power_plan plan_of(int standing_by, enum power_wanted wanted, int tv_wanted,
   int tv_control);
 static void expect(int condition, const char *test, const char *what);
@@ -17,6 +18,7 @@ int main(void) {
   test_standby();
   test_tv_switch();
   test_state_names();
+  test_power_while_starting();
   if (failures) {
     fprintf(stderr, "power_plan_test: %d failure%s\n", failures, failures == 1 ? "" : "s");
     return 1;
@@ -31,6 +33,14 @@ static void test_wake(void) {
   const struct power_plan awake = plan_of(0, POWER_WANTED_ON, 1, 1);
   expect(awake.step == POWER_STAY, test, "an awake box stays as it is");
   expect(!awake.switch_tv, test, "an awake box leaves the TV alone");
+}
+
+static void test_power_while_starting(void) {
+  const char *test = "Power while the box starts";
+  expect(!power_key_counts(0, 0), test, "a press from before the menu does not turn the box off");
+  expect(!power_key_counts(0, POWER_START_MS - 1), test, "nor does one during the start");
+  expect(power_key_counts(0, POWER_START_MS), test, "a later press does");
+  expect(power_key_counts(1, 0), test, "a box that starts in standby wakes at once");
 }
 
 static void test_standby(void) {

@@ -21,6 +21,7 @@ static int going_back;
 static lv_obj_t *buttons[PROMPT_BUTTONS];
 static lv_obj_t *button_labels[PROMPT_BUTTONS];
 static lv_obj_t *updating;
+static lv_obj_t *updating_text;
 static int selected;
 static uint32_t shown_at;
 
@@ -28,6 +29,7 @@ static lv_obj_t *build_backdrop(lv_obj_t *screen, lv_opa_t opacity);
 static lv_obj_t *prompt_text(lv_obj_t *card, const lv_font_t *font, uint32_t colour,
   const char *value);
 static void build_buttons(lv_obj_t *card);
+static void show_page(const char *text);
 static void style_buttons(void);
 static void show_prompt(const char *title, const char *detail, const char *const names[]);
 
@@ -44,12 +46,11 @@ void ui_update_create(lv_obj_t *screen) {
   lv_obj_set_style_pad_bottom(prompt_detail, ui_px(12), 0);
   build_buttons(card);
   updating = build_backdrop(screen, LV_OPA_COVER);
-  lv_obj_t *message = ui_text(updating, ui_fonts.title, COLOUR_TEXT_1, "");
-  lv_obj_set_width(message, SCREEN_WIDTH - 2 * SCREEN_PAD);
-  lv_obj_set_style_text_align(message, LV_TEXT_ALIGN_CENTER, 0);
-  lv_label_set_long_mode(message, LV_LABEL_LONG_MODE_WRAP);
-  ui_set_wrapped_text(message, "Updating Freetvbox. Don't switch off or unplug the box.");
-  lv_obj_center(message);
+  updating_text = ui_text(updating, ui_fonts.title, COLOUR_TEXT_1, "");
+  lv_obj_set_width(updating_text, SCREEN_WIDTH - 2 * SCREEN_PAD);
+  lv_obj_set_style_text_align(updating_text, LV_TEXT_ALIGN_CENTER, 0);
+  lv_label_set_long_mode(updating_text, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_center(updating_text);
 }
 
 void ui_update_prompt_show(void) {
@@ -99,6 +100,19 @@ enum ui_update_answer ui_update_prompt_handle_key(enum ui_key key) {
 }
 
 void ui_updating_show(void) {
+  show_page("Updating Freetvbox. Don't switch off or unplug the box.");
+}
+
+void ui_restarting_show(void) {
+  show_page("Restarting Freetvbox. This takes about a minute.");
+}
+
+void ui_updating_hide(void) {
+  lv_obj_add_flag(updating, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void show_page(const char *text) {
+  ui_set_wrapped_text(updating_text, text);
   lv_obj_add_flag(prompt, LV_OBJ_FLAG_HIDDEN);
   lv_obj_remove_flag(updating, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(updating);

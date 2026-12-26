@@ -1302,6 +1302,17 @@ static void capture_settings_restart(lv_display_t *display, const char *director
   press(UI_KEY_OK, 1);
   expect_page_title("Restart and reset");
   expect(restart_presses == before + 1, "Restart runs the restart once");
+  ui_show_restarting();
+  capture(display, directory, "11ee-settings-restarting");
+  expect(ui_updating_showing() && text_starts_shown(lv_screen_active(), "Restarting"),
+    "a restart covers the whole screen");
+  press(UI_KEY_DOWN, 1);
+  press(UI_KEY_OK, 1);
+  expect(ui_updating_showing() && restart_presses == before + 1,
+    "no button does anything during a restart");
+  ui_restart_failed();
+  expect(!ui_updating_showing(), "a restart that fails gives the menu back");
+  expect_page_title("Restart and reset");
   struct ui_status recording = sample_status();
   recording.network.kind = UI_NETWORK_ETHERNET;
   snprintf(recording.address, sizeof recording.address, "192.168.1.50");

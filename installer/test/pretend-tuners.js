@@ -3,13 +3,16 @@ import {readSignal, readTogether} from '../src/weak-channels.js'
 const NO_LOCK_SECONDS = 9
 const SAMPLE_SECONDS = 4
 
-export const pretendTuners = ({signals, deaf = [], taken = [], busyRounds = 0, cutAfter = Infinity}) => {
+export const pretendTuners = ({signals, deaf = [], taken = [], busyRounds = 0, cutAfter = Infinity,
+  broken = false}) => {
   const box = {seconds: 0, asked: [], commands: 0}
   let waiting = busyRounds
   const answer = ({frequency, tuner}) => {
+    if (broken) return {seconds: 0.02, reply: {tuner, frequency, locked: false, ms: 20, strength: 0}}
     const signal = signals[frequency / 1e6]
     const locks = signal && !deaf.includes(tuner) && lockSecondsOf(signal, tuner) <= NO_LOCK_SECONDS
-    if (!locks) return {seconds: NO_LOCK_SECONDS, reply: {tuner, frequency, locked: false, strength: 0}}
+    if (!locks) return {seconds: NO_LOCK_SECONDS, reply: {tuner, frequency, locked: false,
+      ms: NO_LOCK_SECONDS * 1000, strength: 0}}
     return {seconds: lockSecondsOf(signal, tuner) + SAMPLE_SECONDS,
       reply: {tuner, frequency, locked: true, strength: signal.strength ?? 94,
         errors: errorsOf(signal)}}

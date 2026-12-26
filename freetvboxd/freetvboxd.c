@@ -203,7 +203,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.1"
+#define FREETVBOXD_VERSION "1.0.2"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -3298,7 +3298,12 @@ static void *stream_worker(void *argument) {
 static int start_tune(struct slot *slot) {
   slot->module[MODULE_FREQUENCY_KHZ] = slot->frequency_hz / 1000;
   slot->module[MODULE_BANDWIDTH] = slot->bandwidth_mhz;
-  return DTV_frontend_Tune(slot->module);
+  const int rc = DTV_frontend_Tune(slot->module);
+  if (rc) {
+    say("TUNE_FAILED", "TUNER=%d FREQUENCY=%u RC=%d BUS=%u ADDRESS=%x", slot->tag, slot->frequency_hz,
+      rc, slot->module[MODULE_BUS], slot->module[MODULE_DEMODULATOR_ADDRESS]);
+  }
+  return rc;
 }
 
 static int tune_and_wait_for_lock(struct slot *slot) {

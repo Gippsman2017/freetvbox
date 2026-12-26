@@ -1,4 +1,4 @@
-import {trialStopped} from '../src/install.js'
+import {showTunerLog, trialStopped} from '../src/install.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readDynamicSymbols, definedSymbols} from '../src/elf.js'
@@ -276,4 +276,18 @@ test('a stopped trial tells whether the box was put back to Service Mode', () =>
   const left = trialStopped({...details, reverted: null})
   assert.equal(left.code, 'trial-failed')
   assert.match(left.advice, /switching the box off at the wall/)
+})
+
+test('a failed trial keeps the tuner lines of the box log, each one once', async () => {
+  const shown = []
+  const shell = {run: async (command) => {
+    assert.match(command, /freetvboxd\.log/)
+    return {output: '.DTV_frontend_config.cfg_DVBT_mxl_4\n' +
+      'FREETVBOXD TUNE_FAILED TUNER=1 RC=-1\nFREETVBOXD TUNE_FAILED TUNER=1 RC=-1\n'}
+  }}
+  await showTunerLog({shell, ui: {info: (text) => shown.push(text)}})
+  assert.equal(shown.length, 1)
+  assert.match(shown[0], /cfg_DVBT_mxl_4/)
+  assert.equal(shown[0].match(/TUNE_FAILED/g).length, 1)
+  await showTunerLog({shell: {run: async () => { throw new Error('gone') }}, ui: {info: assert.fail}})
 })

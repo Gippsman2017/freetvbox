@@ -1598,6 +1598,7 @@ void ui_offer_update(void);
 int ui_update_offered(void);
 void ui_show_updating(void);
 void ui_show_restarting(void);
+void ui_restart_failed(void);
 void ui_set_learning_cancel_seconds(int seconds);
 void ui_set_learning_cancel_key(enum ui_key key);
 void ui_set_learning_working_remote(int pressed);

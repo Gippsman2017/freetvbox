@@ -45,6 +45,7 @@
 #include "low_space.h"
 #include "channel_scan.h"
 #include "bt_keymap.h"
+#include "infrared_hold.h"
 #include "key_dedupe.h"
 #include "library.h"
 #include "live_clash_notice.h"
@@ -282,6 +283,9 @@ static uint32_t last_list_release_ms;
 static int lists_held_now;
 static unsigned library_applied;
 static struct key_dedupe last_key;
+static struct infrared_hold infrared_hold;
+static int restarting_box;
+static int64_t keys_read_since_ms;
 static volatile int wake_requested;
 static volatile int tv_off_standby_requested;
 static volatile int tv_wake_requested;
@@ -542,6 +546,8 @@ static void standby_after_screensaver(void);
 static void stay_on(void);
 static void standby_after_no_use(void);
 static void apply_library(unsigned *applied);
+static void show_library(unsigned *applied);
+static void show_saved_lists(void);
 static void stop_deleted_stream(void);
 static void end_stream_trial(const char *kept_id);
 static void apply_guide(unsigned *marks_applied);
@@ -1031,12 +1037,14 @@ static void *ui_thread(void *argument) {
     set_subtitles, guide_request, set_sleep_timer, add_reminder,
   };
   voice_actions_start(&voice_handlers);
+  show_saved_lists();
   resume_standby();
   ui_set_update_answer_handler(answer_update);
   unsigned guide_marks_applied = 0;
   unsigned schedule_applied = 0;
   unsigned reminders_applied = 0;
   int64_t next_status = 0;
+  keys_read_since_ms = monotonic_ms();
   for (;;) {
     last_ui_loop_ms = monotonic_ms();
     if (hardware_ready) chip_watchdog_pet();
@@ -1135,10 +1143,11 @@ static void *input_thread(void *argument) {
     const int result = yhw_input_getEvent(event, 1000);
     if (result == EVENT_NOT_TRANSLATED && errno != EINTR) push_other_remote();
     if (result) continue;
-    if (event[2] == EVENT_RELEASE) continue;
     char input[REMOTE_INPUT_TEXT];
     remote_input_text(event[3], event[4], input, sizeof input);
-    printf("FREETVBOXD KEY %s\n", input);
+    printf("FREETVBOXD KEY %s KIND=%u AT_MS=%lld\n", input, (unsigned)event[2],
+      (long long)monotonic_ms());
+    if (event[2] == EVENT_RELEASE) continue;
     if (event[3] == EVENT_HOTPLUG_CODE && event[4] == EVENT_HOTPLUG_RAW) {
       tv_cec_note_hotplug();
       display_output_note_hotplug();
@@ -1426,9 +1435,15 @@ static enum box_control_answer restart_now(void) {
     ui_show_message(box_control_restart_refusal(answer));
     return answer;
   }
+  if (standing_by) return box_restart() ? BOX_CONTROL_FAILED : BOX_CONTROL_OK;
+  restarting_box = 1;
   ui_show_restarting();
+  lv_refr_now(NULL);
+  apply_overlay();
+  present_layer();
   if (!box_restart()) return BOX_CONTROL_OK;
-  ui_show_message("Freetvbox could not restart");
+  restarting_box = 0;
+  ui_restart_failed();
   return BOX_CONTROL_FAILED;
 }
 
@@ -1462,10 +1477,11 @@ static void handle_codes(void) {
       const int accepted = key_dedupe_accept(&last_key, key, source, &signal);
       log_bluetooth_key(key, source, &signal, accepted);
       if (!accepted) continue;
+      if (signal.infrared && !infrared_hold_accept(&infrared_hold, key, &signal)) continue;
       log_extra_button(key, code);
       if (switches_tv_to_box(code, key)) tv_cec_note_own_key();
       ui_games_note_press_source(source == KEY_SOURCE_BLUETOOTH);
-      key_repeated = signal.repeated;
+      key_repeated = signal.repeated || (signal.infrared && infrared_hold.held);
       handle_key(key);
       continue;
     }
@@ -1482,6 +1498,10 @@ static void handle_codes(void) {
     }
     else settings_screen_show_learning(remote_code_is_key(code));
   }
+  const enum ui_key late = infrared_hold_late_press(&infrared_hold, monotonic_ms());
+  if (late == UI_KEY_NONE) return;
+  key_repeated = 0;
+  handle_key(late);
 }
 
 static enum ui_key key_of_signal(const struct remote_signal *signal) {
@@ -1539,9 +1559,10 @@ static enum key_source key_source_of(uint32_t code) {
 
 static void handle_key(enum ui_key key) {
   key_pressed_since_start = 1;
-  if (show_updating_on_key()) return;
+  if (restarting_box || show_updating_on_key()) return;
   if (key == UI_KEY_POWER) {
-    toggle_standby();
+    if (power_key_counts(standing_by, monotonic_ms() - keys_read_since_ms)) toggle_standby();
+    else printf("FREETVBOXD POWER IGNORED CAUSE=just-started\n");
     return;
   }
   if (standing_by) {
@@ -2887,8 +2908,19 @@ static void keep_newest_episodes(void) {
   }
 }
 
+static void show_saved_lists(void) {
+  const int64_t started_us = monotonic_us();
+  show_library(&library_applied);
+  refresh_kids();
+  printf("FREETVBOXD UI SAVED_LISTS CHANNELS=%d MS=%lld\n", library_view.channel_count,
+    (long long)((monotonic_us() - started_us) / 1000));
+}
+
 static void apply_library(unsigned *applied) {
-  if (intro_showing()) return;
+  if (!intro_showing()) show_library(applied);
+}
+
+static void show_library(unsigned *applied) {
   char problem[UI_LONG_TEXT];
   if (recording_state_take_problem(problem, sizeof problem)) ui_show_message(problem);
   if (lists_held()) return;

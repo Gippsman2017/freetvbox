@@ -85,7 +85,7 @@ test('a frequency that was busy is checked again after the others', async () => 
   const found = await searchWith({177.5: [BUSY_SIGNAL, {locked: true, weak: false}],
     184.5: [{locked: false, weak: false}], 191.5: [{locked: true, weak: true}]})
   assert.deepEqual(found, {frequencies: [177500000, 191500000], weakFrequencies: [191500000],
-    unchecked: []})
+    unchecked: [], tunersFailed: false})
 })
 
 test('a frequency that is busy twice is reported, not dropped', async () => {

@@ -559,6 +559,8 @@ compile_tests() {
     freetvboxd/recorded_length.c freetvboxd/large_file.c -lpthread
   compile box_requests_test -Ifreetvboxd freetvboxd/tests/box_requests_test.c \
     freetvboxd/box_requests.c -lpthread
+  compile infrared_hold_test -Ifreetvboxd -Iui freetvboxd/tests/infrared_hold_test.c \
+    freetvboxd/infrared_hold.c freetvboxd/bt_keymap.c
   compile power_plan_test -Ifreetvboxd freetvboxd/tests/power_plan_test.c freetvboxd/power_plan.c
   compile box_control_test -Ifreetvboxd -Iui freetvboxd/tests/box_control_test.c \
     freetvboxd/box_control.c freetvboxd/cjson/cJSON.c

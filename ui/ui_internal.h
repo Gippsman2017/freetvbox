@@ -1164,6 +1164,8 @@ void ui_update_prompt_show(void);
 int ui_update_prompt_showing(void);
 enum ui_update_answer ui_update_prompt_handle_key(enum ui_key key);
 void ui_updating_show(void);
+void ui_restarting_show(void);
+void ui_updating_hide(void);
 int ui_updating_showing(void);
 int ui_reminder_count(void);
 const struct ui_reminder *ui_reminder_at(int index);

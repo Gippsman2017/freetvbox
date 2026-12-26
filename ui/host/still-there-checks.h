@@ -692,7 +692,10 @@ static void leave_best_game(enum best_way way) {
   if (way == BEST_EXIT) press(UI_KEY_EXIT, 1);
   if (way == BEST_STANDBY) ui_leave_for_standby();
   if (way == BEST_OTHER_GAME) ui_games_play_built_in(STILL_THERE_TENNIS);
-  if (way == BEST_RESTART) ui_show_restarting();
+  if (way == BEST_RESTART) {
+    ui_show_restarting();
+    ui_restart_failed();
+  }
   if (way != BEST_PHONE) return;
   ui_watch_channel(TV_WAY_CHANNEL);
   ui_player_update(UI_PLAYER_PLAYING, "");

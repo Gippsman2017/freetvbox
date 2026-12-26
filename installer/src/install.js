@@ -27,6 +27,7 @@ import {showProgress} from './search-progress.js'
 import {ensureSshKey} from './ssh-key.js'
 import {assessCompatibility, readIdentity, saveTrialResult, removeTrialFilesCommand}
   from './compat-check.js'
+import {redactSecrets} from './redact.js'
 import {checkIdentity, stopReason, trialRecordingProblem, trialFailureMessage} from './compat.js'
 import {compatFiles} from './payload.js'
 import {tidyComputerCopies} from './kept.js'
@@ -247,12 +248,23 @@ const failTrial = async ({error, ui, facts, assessment, session}) => {
   const cause = error.cause?.message || error.message
   await saveTrialResult({mac: facts.mac, fingerprint: assessment.fingerprint,
     trial: {result: 'failed', reason: cause}})
+  if (session) await showTunerLog({shell: session, ui})
   const reverted = session
     ? await ui.step('Put the box back to Service Mode with the Fetch software',
       () => revertTrial({shell: session, facts})).catch(() => null)
     : null
   throw trialStopped({reverted, factoryVersion: facts.identity.factoryVersion, cause})
 }
+
+export const showTunerLog = async ({shell, ui}) => {
+  const {output} = await shell.run('readlink /home/hybroad/share/.DTV_frontend_config.cfg; ' +
+    `grep -iE 'tuner|tune|frontend|mxl|i2c' ${box.DATA_DIR}/freetvboxd.log 2>/dev/null | head -${TUNER_LOG_LINES}`)
+    .catch(() => ({output: ''}))
+  const lines = [...new Set(output.split('\n').map((line) => line.trim()).filter(Boolean))]
+  if (lines.length) ui.info(`Tuner log of the box:\n${redactSecrets(lines.join('\n'))}`)
+}
+
+const TUNER_LOG_LINES = 400
 
 export const trialStopped = ({reverted, ...details}) => withAdvice(
   Object.assign(new Error(trialFailureMessage(details)), {code: reverted ? TRIAL_REVERTED : TRIAL_FAILED}),
@@ -761,13 +773,17 @@ const startAlpine = async ({shell, address}) => {
 }
 
 const findMultiplexes = async ({shell, address, region, tuners, ui}) => {
-  const {frequencies, weakFrequencies, unchecked} = await findSignals({plan: frequencyPlan(region),
+  const {frequencies, weakFrequencies, unchecked, tunersFailed} = await findSignals({plan: frequencyPlan(region),
     tuners, readAll: (tunings) => readTogether({shell, tunings}),
     read: ({frequency, bandwidth}) => readSignal({shell, address, frequency, bandwidth}),
     onProgress: (progress) => showProgress({ui, event: {kind: 'signal-search', ...progress}})})
   if (unchecked.length) {
     throw withAdvice(new Error('The tuners were busy, so the channel search could not finish.'),
       'Wait until no recording or live TV uses the box, then run install again.')
+  }
+  if (tunersFailed) {
+    throw withAdvice(new Error('The tuners in the box did not answer.'),
+      'Switch the box off at the wall and on again, then run install again.')
   }
   if (!frequencies.length) {
     throw withAdvice(new Error('No TV signal on any frequency.'),
