@@ -46,6 +46,10 @@ Once it's installed, TV, the guide and recordings work without the internet. You
 > [!NOTE]<br>
 > Freetvbox is a personal project. It isn't made by, affiliated with or endorsed by Fetch TV or Telstra.
 
+## PDF guide
+
+The whole guide is also a [PDF](https://furey.github.io/freetvbox/freetvbox-guide.pdf), laid out for A4 paper. It's made again each time the website changes, and leaves out the pages for developers.
+
 ## Freetvarr
 
 If you run a home server, have a look at [Freetvarr](https://github.com/furey/freetvarr), my other TV project. It records free-to-air TV into a media library such as Plex, and it can [use a Freetvbox](/freetvarr) to do it.

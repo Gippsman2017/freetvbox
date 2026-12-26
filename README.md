@@ -56,6 +56,8 @@ You can change your mind, too. Your Fetch recordings and the Fetch software both
 
 Watch [what it does in three minutes](https://furey.github.io/freetvbox/overview), or the [full walkthrough](https://furey.github.io/freetvbox/using).
 
+Prefer to read? The [guide](https://furey.github.io/freetvbox/overview) is on the website, and there's a [PDF](https://furey.github.io/freetvbox/freetvbox-guide.pdf) to print or keep.
+
 ## Screenshots
 
 <p align="center">

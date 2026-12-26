@@ -1,0 +1,107 @@
+@font-face { font-family: Figtree; src: url(../../../docs/.vitepress/theme/fonts/figtree-latin-variable.woff2); font-weight: 300 900; }
+@font-face { font-family: "Geist Mono"; src: url(../../../docs/.vitepress/theme/fonts/geist-mono-latin-400-normal.woff2); font-weight: 400; }
+@font-face { font-family: "Geist Mono"; src: url(../../../docs/.vitepress/theme/fonts/geist-mono-latin-500-normal.woff2); font-weight: 500; }
+
+@page {
+  size: A4;
+  margin: 22mm 20mm 20mm;
+  @top-left { content: "Freetvbox guide"; font: 8pt Figtree; color: #5a6672; }
+  @top-right { content: string(chapter); font: 8pt Figtree; color: #5a6672; }
+  @bottom-left { content: "furey.github.io/freetvbox"; font: 8pt Figtree; color: #5a6672; }
+  @bottom-right { content: counter(page) " of " counter(pages); font: 8pt Figtree; color: #5a6672; }
+  @footnote { border-top: 0.4pt solid #b8c1ca; margin-top: 5mm; padding-top: 2mm; }
+}
+@page :first { margin: 24mm 20mm; @top-left { content: none } @top-right { content: none } @bottom-left { content: none } @bottom-right { content: none } }
+
+html { font: 10pt/1.5 Figtree, sans-serif; color: #111820; }
+body { margin: 0; }
+a { color: #0b5cad; text-decoration: none; }
+h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; break-after: avoid; text-wrap: balance; }
+h1 { font-size: 23pt; margin: 0 0 6mm; }
+h2 { font-size: 14.5pt; margin: 8mm 0 2.5mm; }
+h3 { font-size: 11.5pt; margin: 6mm 0 2mm; }
+h4 { font-size: 10pt; margin: 4mm 0 1.5mm; }
+p, li, dd { orphans: 3; widows: 3; text-wrap: pretty; }
+p { margin: 0 0 2.6mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1mm; }
+li > p { margin-bottom: 1.2mm; }
+
+.chapter { break-before: page; }
+.chapter h1 { string-set: chapter content(); bookmark-level: 1; }
+.chapter h2 { bookmark-level: 2; }
+.chapter h3 { bookmark-level: 3; }
+.chapter h4 { bookmark-level: none; }
+.part { margin: 0 0 1.5mm; font-size: 9pt; font-weight: 600; color: #5a6672; bookmark-level: none; }
+
+a.inside::after { content: " (p.\a0" target-counter(attr(href), page) ")"; font-size: 8pt; color: #5a6672; }
+.footnote { float: footnote; font-size: 7.5pt; line-height: 1.35; color: #3c4854; overflow-wrap: anywhere; }
+.footnote::footnote-call { font-size: 6.5pt; color: #0b5cad; }
+.footnote::footnote-marker { font-size: 7.5pt; color: #3c4854; }
+.address { overflow-wrap: anywhere; }
+
+img { max-width: 100%; }
+p > img, .film img, .diagram img { display: block; max-height: 78mm; max-width: 122mm; margin: 3mm auto; border-radius: 1.5mm; }
+.phone-frames { text-align: center; break-inside: avoid; margin: 4mm 0; }
+.screen-pair { display: flex; gap: 5mm; break-inside: avoid; margin: 4mm 0; }
+.screen-pair > div { flex: 1; text-align: center; font-size: 8.5pt; }
+.screen-pair img { width: 100%; border-radius: 1.5mm; }
+.phone-frames > div { display: inline-block; margin: 0 4mm; }
+.phone-frames img { max-height: 100mm; border-radius: 2.5mm; }
+figure { margin: 4mm 0; break-inside: avoid; }
+.diagram img { max-width: 160mm; max-height: 170mm; }
+.diagram.is-single img { max-width: 110mm; max-height: 75mm; }
+figcaption { font-size: 8.5pt; color: #3c4854; text-align: center; text-wrap: balance; }
+
+table { width: 100%; border-collapse: collapse; margin: 3mm 0 4mm; font-size: 8.8pt; line-height: 1.4; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { text-align: left; font-weight: 700; border-bottom: 1pt solid #111820; }
+th, td { padding: 1.6mm 2.5mm 1.6mm 0; vertical-align: top; }
+td { border-bottom: 0.4pt solid #c9d1d9; }
+
+code { font: 0.88em "Geist Mono", monospace; overflow-wrap: anywhere; }
+pre { margin: 0; padding: 3mm 3.5mm; border: 0.5pt solid #c9d1d9; border-radius: 1.5mm; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 8.2pt; line-height: 1.5; }
+pre code { font-size: 1em; }
+div[class*="language-"] { margin: 2.5mm 0 4mm; }
+
+.custom-block { margin: 4mm 0; padding: 3mm 4mm; border: 0.6pt solid #9aa6b2; border-radius: 1.5mm; break-inside: avoid; }
+.custom-block p:last-child { margin-bottom: 0; }
+.custom-block-title, .details-title { font-weight: 700; margin-bottom: 1mm; break-after: avoid; }
+.warning, .caution, .danger { border-color: #111820; border-width: 1.2pt; }
+
+.key-dot-red { color: #c62828; } .key-dot-green { color: #2e7d32; } .key-dot-yellow { color: #d9a400; } .key-dot-blue { color: #1565c0; }
+
+.source-card { display: flow-root; break-inside: avoid; margin: 0 0 4mm; padding-bottom: 4mm; border-bottom: 0.4pt solid #c9d1d9; }
+.source-card__picture { float: left; width: 42mm; margin-right: 6mm; }
+.source-card__picture p { margin: 0; }
+.source-card__picture img { width: 42mm; max-height: none; margin: 0; }
+.source-card__intro h4, .source-card__intro p { margin: 0 0 1mm; }
+.source-card__credit { font-size: 7.5pt; color: #3c4854; }
+.source-card__credit p { margin: 0 0 1mm; }
+.source-card__facts { font-size: 9pt; }
+.source-card__credit, .source-card__intro, .source-card__facts, .source-card__links { margin: 0 0 1mm 48mm; }
+.source-card__facts dt { display: inline; font-weight: 700; }
+.source-card__facts dt::after { content: ": "; }
+.source-card__facts dd { display: inline; margin: 0; }
+.source-card__facts dd::after { content: "\a"; white-space: pre; }
+.source-card__facts p { display: inline; margin: 0; }
+
+.cover { break-after: page; text-align: center; }
+.cover .mark { width: 22mm; margin-top: 8mm; }
+.cover h1 { font-size: 34pt; margin: 6mm 0 3mm; bookmark-level: none; string-set: none; }
+.cover .lead { font-size: 13pt; text-wrap: balance; margin: 0 auto 10mm; max-width: 120mm; }
+.cover .picture { display: block; width: 150mm; margin: 0 auto 10mm; border-radius: 2mm; }
+.cover .facts { font-size: 11pt; }
+.cover .small { font-size: 8pt; color: #5a6672; max-width: 130mm; margin: 10mm auto 0; text-wrap: balance; }
+
+.contents { font-size: 8.6pt; line-height: 1.27; columns: 2; column-gap: 9mm; }
+.contents h1 { column-span: all; bookmark-level: 1; string-set: chapter content(); }
+.contents h2 { font-size: 10.5pt; margin: 4mm 0 1.5mm; bookmark-level: none; }
+.contents ul { list-style: none; padding: 0; margin: 0; }
+.contents .chapters > li { margin: 0 0 1.4mm; }
+.contents .chapters > li > a { font-weight: 600; break-after: avoid; }
+.contents ul ul { padding-left: 3.5mm; font-size: 8pt; }
+.contents li li { margin: 0; }
+.contents a { color: #111820; }
+.contents a::after { content: leader(". ") target-counter(attr(href), page); font-weight: 400; color: #5a6672; }

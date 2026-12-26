@@ -7,7 +7,11 @@ description: Answers to common questions about Freetvbox and the Fetch Mighty.
 
 ## Which Fetch boxes does it work on?
 
-Only the Fetch Mighty, model `M616T`. It won't install on any other Fetch box, and the installer checks yours before it changes anything.
+Only the Fetch Mighty with model number `M616T`. There's a newer Mighty, the `M681T`, and it won't work on that one or on a Mini.
+
+To check, open Menu › Settings › Device Info on the TV while the box still runs the Fetch software. If the box no longer gets that far, look for the model number on its label. The installer also checks the box before it changes anything, and stops if it's the wrong one.
+
+A box from Optus or another provider should work if it's an `M616T`, because Freetvbox doesn't use the provider's software or account. I haven't tested one. [Check that it's yours](#is-my-box-mine-to-change) first.
 
 ## Do I need a Fetch account?
 
