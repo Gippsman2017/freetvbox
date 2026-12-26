@@ -38,13 +38,16 @@ const writeAt = (image, offset, data) => {
 const hashOf = (image) => tool(`sync; tar --sparse --mtime=@0 -cf - -C /var/tmp ${path.basename(image)} | sha256sum`)
 
 const attach = ({image, bus = SATA, name = 'sda', cmdline = SERVICE_MODE, others = [], over = null,
-  sectorBytes = 512, isMounted = false}) => {
+  sectorBytes = 512, isMounted = false, ports = ['ata1', 'ata2']}) => {
   const root = fs.mkdtempSync('/var/tmp/box-')
   const loop = tool(`losetup --show -f -P -b ${sectorBytes} ${image}`)
   const device = over ? over({loop, id: folder++}) : {node: loop, close: () => {}}
   const number = tool(`lsblk -dno MAJ:MIN ${device.node}`)
   const add = ({name: diskName, bus: diskBus}) => {
     const place = path.join(root, 'sys', diskBus, diskName)
+    for (const port of ports) {
+      fs.mkdirSync(path.join(root, 'sys/devices/platform/strict-ahci.0', port), {recursive: true})
+    }
     fs.mkdirSync(path.join(place, 'queue'), {recursive: true})
     fs.mkdirSync(path.join(place, 'device'), {recursive: true})
     fs.writeFileSync(path.join(place, 'size'), tool(`blockdev --getsz ${device.node}`) + '\n')
@@ -189,6 +192,15 @@ test('the old format tool, near the age of the one on the box, makes a sound fil
   fs.rmSync(image)
 })
 
+test('a blank drive on the first port works when the box counted its ports again', async () => {
+  const image = makeImage()
+  const layout = {bus: SATA.replace('ata1/host0/target0:0:0/0:0:0:0', 'ata3/host2/target2:0:0/2:0:0:0'),
+    ports: ['ata3', 'ata4']}
+  const {inspected, code} = await setUp({image, layout})
+  assert.deepEqual([inspected.state, code], ['empty', 'done'])
+  fs.rmSync(image)
+})
+
 test('the look and the reading write nothing to a blank drive', async () => {
   const image = makeImage()
   const before = hashOf(image)
@@ -248,6 +260,9 @@ const REFUSED = {
     layout: {bus: USB, others: [{name: 'sdb', bus: SATA}]}},
   'two internal drives': {expected: 'more-drives', layout: {others: [{name: 'sdb', bus: SATA}]}},
   'another port': {expected: 'unknown-port', layout: {bus: SATA.replace('ata1', 'ata2')}},
+  'the second port after the ports were counted again': {expected: 'unknown-port',
+    layout: {bus: SATA.replace('ata1/host0/target0', 'ata4/host3/target3'), ports: ['ata3', 'ata4']}},
+  'a controller with one port': {expected: 'unknown-port', layout: {ports: ['ata1']}},
   'a drive in use': {expected: 'mounted', layout: {isMounted: true}},
   'a box that starts Fetch': {expected: 'not-service-mode',
     layout: {cmdline: SERVICE_MODE.replace('runlevel=4', 'runlevel=1')}},

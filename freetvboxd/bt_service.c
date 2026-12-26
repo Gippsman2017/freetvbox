@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
@@ -403,7 +404,7 @@ static void make_device(void) {
 }
 
 static void stop_stale_servers(void) {
-  char own_directory[PATH_BYTES];
+  char own_directory[PATH_MAX];
   if (!realpath(run_directory, own_directory)) return;
   for (pid_t pid = 2; pid < 32768; pid++) {
     char path[64];

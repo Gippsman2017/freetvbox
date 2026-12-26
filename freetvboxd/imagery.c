@@ -9,7 +9,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-#include "lodepng/lodepng.h"
+#include "png_picture.h"
 #include "ui.h"
 #include "child_limits.h"
 #include "freeview.h"
@@ -507,18 +507,12 @@ static int download_logo(const char *url, struct picture *out) {
   size_t size = 0;
   unsigned char *png = read_file(on_host, PNG_BYTES, &size);
   unlink(on_host);
-  unsigned width = 0;
-  unsigned height = 0;
-  LodePNGState state;
-  lodepng_state_init(&state);
-  const int sane = png && !lodepng_inspect(&width, &height, &state, png, size) &&
-    width <= PNG_SIDE_LIMIT && height <= PNG_SIDE_LIMIT;
-  lodepng_state_cleanup(&state);
-  unsigned char *rgba = NULL;
-  const unsigned failed = sane ? lodepng_decode32(&rgba, &width, &height, png, size) : 1;
+  struct png_picture logo = {0};
+  const unsigned failed = png ? png_picture_decode(png, size, PNG_SIDE_LIMIT, &logo) : 1;
   free(png);
-  const int converted = !failed && rgba && !picture_from_rgba(rgba, (int)width, (int)height, out);
-  free(rgba);
+  const int converted = !failed &&
+    !picture_from_rgba(logo.rgba, (int)logo.width, (int)logo.height, out);
+  free(logo.rgba);
   return !converted;
 }
 

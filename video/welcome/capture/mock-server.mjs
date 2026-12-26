@@ -200,5 +200,5 @@ const serve = (unpaired) => http.createServer(async (request, response) => {
   }
 })
 
-serve(false).listen(PORT)
-serve(true).listen(PORT + 1)
+serve(false).listen(PORT, '127.0.0.1')
+serve(true).listen(PORT + 1, '127.0.0.1')

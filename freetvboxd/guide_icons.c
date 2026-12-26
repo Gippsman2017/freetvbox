@@ -4,7 +4,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include "lodepng/lodepng.h"
+#include "png_picture.h"
 #include "guide_icons.h"
 
 #define ICON_DIRECTORY "/tmp/sda1/freetvbox/icons"
@@ -51,7 +51,6 @@ static unsigned char *read_file(const char *path, size_t limit, size_t *size);
 static int write_file(const char *path, const void *data, size_t size);
 static int file_exists(const char *path);
 static void icon_path(const char *uuid, const char *extension, char *out, size_t size);
-static uint32_t big_endian(const unsigned char *at);
 
 void guide_icons_update(const struct tvh_guide_channel *channels, int count) {
   static struct icon_want wants[ICON_SLOTS];
@@ -168,22 +167,15 @@ static int decode_png(const char *path, uint32_t *out) {
   size_t size = 0;
   unsigned char *data = read_file(path, PNG_LIMIT, &size);
   if (!data) return 1;
-  const unsigned width = size > 24 ? big_endian(data + 16) : 0;
-  const unsigned height = size > 24 ? big_endian(data + 20) : 0;
-  const int sane = width && height && width <= PNG_SIDE_LIMIT && height <= PNG_SIDE_LIMIT;
-  unsigned char *rgba = NULL;
-  unsigned decoded_width = 0;
-  unsigned decoded_height = 0;
-  const unsigned failed = sane
-    ? lodepng_decode32(&rgba, &decoded_width, &decoded_height, data, size) : 1;
+  struct png_picture icon;
+  const unsigned failed = png_picture_decode(data, size, PNG_SIDE_LIMIT, &icon);
   free(data);
-  if (failed || !rgba) {
-    free(rgba);
+  if (failed) {
     unlink(path);
     return 1;
   }
-  scale_into(rgba, decoded_width, decoded_height, out);
-  free(rgba);
+  scale_into(icon.rgba, icon.width, icon.height, out);
+  free(icon.rgba);
   return 0;
 }
 
@@ -261,8 +253,4 @@ static int file_exists(const char *path) {
 
 static void icon_path(const char *uuid, const char *extension, char *out, size_t size) {
   snprintf(out, size, "%s/%s.%s", ICON_DIRECTORY, uuid, extension);
-}
-
-static uint32_t big_endian(const unsigned char *at) {
-  return (uint32_t)at[0] << 24 | (uint32_t)at[1] << 16 | (uint32_t)at[2] << 8 | at[3];
 }

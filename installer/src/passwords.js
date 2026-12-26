@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 
 export const randomPassword = (length = 20) => {
   const alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  return [...crypto.randomBytes(length)].map((byte) => alphabet[byte % alphabet.length]).join('')
+  return Array.from({length}, () => alphabet[crypto.randomInt(alphabet.length)]).join('')
 }
 
 export const sha512Crypt = ({password, salt = randomSalt(), rounds = DEFAULT_ROUNDS}) => {

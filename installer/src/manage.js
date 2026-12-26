@@ -50,10 +50,29 @@ export const doctor = async ({host}) => {
   report.freetvboxdLog = (await shell.run(`tail -40 ${box.DATA_DIR}/freetvboxd.log 2>/dev/null ` +
     `|| tail -40 ${box.DATA_DIR}/core.log 2>/dev/null ` +
     `|| tail -40 ${box.DATA_DIR}/bridge.log 2>/dev/null`)).output
+  report.starts = await startLogs(shell)
+  for (const [name, path] of Object.entries(HISTORY_LOGS)) {
+    report[name] = (await shell.run(`tail -60 ${path} 2>/dev/null`)).output
+  }
   report.wifiLog = (await shell.run(`tail -40 ${box.DATA_DIR}/wifi.log 2>/dev/null`)).output
   report.processes = (await shell.run('ps -ef | grep -vE "\\[|ps -ef"')).output
   shell.close?.()
   return redactSecrets(report)
+}
+
+const HISTORY_LOGS = {watchdogLog: `${box.DATA_DIR}/watchdog.log`,
+  updateLog: `${box.INSTALL_DIR}/update.log`}
+const START_LOGS = ['freetvboxd.log', 'freetvboxd.previous.log', 'freetvboxd.older.log']
+const START_LINES = 'FREETVBOXD (BOARD_INIT|PLAYER_START|DISPLAY_START|FRONTEND_INIT|TUNER|READY|VSYNC|OUTPUT|' +
+  'CEC|STANDBY|POWER|UPDATE|HEALTH|WATCHDOG|RESTART|CRASH|UI (LAYER|SCREEN|FRAMEBUFFER|SAVED_LISTS))'
+
+const startLogs = async (shell) => {
+  const starts = {}
+  for (const name of START_LOGS) {
+    const {output} = await shell.run(`grep -aE '${START_LINES}' ${box.DATA_DIR}/${name} 2>/dev/null | head -120`)
+    if (output) starts[name] = output
+  }
+  return starts
 }
 
 export const SETTINGS_LOCK_OFF_COMMAND = `/sbin/chroot ${box.DATA_DIR}/alpine /usr/bin/curl -fsS ` +

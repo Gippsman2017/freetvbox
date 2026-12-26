@@ -113,7 +113,8 @@ require_one_internal_drive() {
     link=$(readlink $root/sys/block/$name)
     case "$link" in
       */usb*) usb="$usb $name" ;;
-      */ata1/host*/block/$name) internal="$internal $name" ;;
+      */ata[0-9]*/host*/block/$name)
+        if on_first_port "$link"; then internal="$internal $name"; else unknown="$unknown $link"; fi ;;
       *) unknown="$unknown $link" ;;
     esac
   done
@@ -121,6 +122,14 @@ require_one_internal_drive() {
   [ -n "$internal" ] || { [ -n "$usb" ] && stop only-usb; stop no-drive; }
   [ -z "$usb" ] || stop more-drives
   [ "$internal" = " sda" ] || stop more-drives
+}
+
+on_first_port() {
+  controller=$(echo "$1" | sed 's|/ata[0-9].*||')
+  port=$(echo "$1" | sed 's|.*/ata\([0-9]*\)/.*|\1|')
+  ports=$(ls $root/sys/block/$controller | grep '^ata[0-9]*$' | sed 's/^ata//' | sort -n | tr '\n' ' ')
+  set -- $ports
+  [ $# -eq 2 ] && [ "$1" = "$port" ]
 }
 
 read_facts() {

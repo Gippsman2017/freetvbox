@@ -40,6 +40,8 @@ check_vendor_calls() {
 compile_tests() {
   compile guide_history_test -Ifreetvboxd -Iui freetvboxd/tests/guide_history_test.c \
     freetvboxd/guide_store.c ui/ui_ratings.c freetvboxd/cjson/cJSON.c
+  compile png_picture_test -Ifreetvboxd freetvboxd/tests/png_picture_test.c \
+    freetvboxd/png_picture.c freetvboxd/lodepng/lodepng.c
   compile imagery_test -Ifreetvboxd -Iui freetvboxd/tests/imagery_test.c freetvboxd/logo_cache.c \
     freetvboxd/freeview.c freetvboxd/picture.c freetvboxd/cjson/cJSON.c
   compile subtitles_test -Ifreetvboxd freetvboxd/tests/subtitles_test.c freetvboxd/teletext.c \
