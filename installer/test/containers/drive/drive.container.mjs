@@ -83,11 +83,12 @@ const attach = ({image, bus = SATA, name = 'sda', cmdline = SERVICE_MODE, others
 }
 
 const KEEP_LOOP = 'exec /box/umount -D "$@"'
+const DD_OF_THE_BOX = 'case " $* " in *" conv="*) echo "Usage: dd" >&2; exit 1 ;; esac; exec /box/dd "$@"'
 
 const shellFor = ({root, shims = {}}) => {
   const shimFolder = path.join(root, 'shims')
   fs.mkdirSync(shimFolder, {recursive: true})
-  for (const [name, script] of Object.entries({umount: KEEP_LOOP, ...shims})) {
+  for (const [name, script] of Object.entries({umount: KEEP_LOOP, dd: DD_OF_THE_BOX, ...shims})) {
     fs.writeFileSync(path.join(shimFolder, name), `#!/bin/sh\n${script}\n`, {mode: 0o755})
   }
   const script = driveScript({root, path: `${shimFolder}:${BOX_PATH}`})

@@ -104,7 +104,7 @@ static int read_setting(const char *line, const char *name, uint32_t *value) {
 static void show_words(int tag, const uint32_t *module) {
   char text[WORDS_SHOWN * 9 + 1];
   size_t used = 0;
-  for (int i = 0; i < WORDS_SHOWN; i++) {
+  for (int i = 0; i < WORDS_SHOWN && used < sizeof text; i++) {
     used += (size_t)snprintf(text + used, sizeof text - used, " %x", (unsigned)module[i]);
   }
   printf("FREETVBOXD TUNER_WORDS TAG=%d%s\n", tag, text);
