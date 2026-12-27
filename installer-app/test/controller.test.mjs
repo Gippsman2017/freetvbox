@@ -81,6 +81,34 @@ test('an address from last time is told at the start', async () => {
   assert.deepEqual(await makeController().controller.leftoverAddress(), {address: null})
 })
 
+const findHidden = async ({env, answer = true}) => {
+  const {controller, events} = makeController({env})
+  const finding = controller.findHidden()
+  while (!events.length) await new Promise((resolve) => setTimeout(resolve, 1))
+  assert.equal((await controller.reach({address: '10.1.2.3'})).error, 'already-reaching')
+  assert.equal(events[0].title, 'Let the installer find the box')
+  controller.answerPrompt({id: events[0].id, answer})
+  return finding
+}
+
+test('a black TV: one question, then each box at its home address with its MAC', async () => {
+  const views = ({boxes}) => boxes.map(({host, mac, action}) => [host, mac, action])
+  const first = ['192.0.2.40', '0c:56:5c:00:1a:2b', 'install']
+  assert.deepEqual(views(await findHidden({})), [first])
+  assert.deepEqual(views(await findHidden({env: {FREETVBOX_FAKE_HIDDEN: '2'}})),
+    [first, ['192.0.2.77', '0c:56:5c:00:3c:4d', 'install']])
+})
+
+test('a black TV: No, no reply and a refused prompt each name the button to click', async () => {
+  const no = await findHidden({answer: false})
+  assert.equal(no.reason, 'cancelled')
+  assert.match(no.failure.advice, /Click Find it for me to try again\./)
+  const silent = await findHidden({env: {FREETVBOX_FAKE_HIDDEN: '0'}})
+  assert.equal(silent.reason, 'hidden-no-reply')
+  const refused = await findHidden({env: {FREETVBOX_FAKE_REACH_FAIL: 'refused'}})
+  assert.equal(refused.reason, 'refused')
+})
+
 test('the search tells of a box that is near but not reachable', async () => {
   const {controller} = makeController({env: {FREETVBOX_FAKE_NEARBY: '1'}})
   assert.deepEqual(await controller.hasNearbyBox(), {isNearby: true})

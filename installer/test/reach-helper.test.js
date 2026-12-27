@@ -136,6 +136,23 @@ test('the next admin step takes an old address away, but never one of the router
   assert.equal(takesOld({address: ''}), false)
 })
 
+const WIDE = '10.0.0.88'
+
+test('the factory server address gets the mask of all 10.x, beside a home 10.0.0.x, and goes', async () => {
+  const mac = pretendMac('wide', {extra: '\tinet 10.0.0.5 netmask 0xffffff00\n'})
+  const watched = startWatched()
+  assert.equal(runHelper(mac.helper, 'en0', WIDE, watched.pid, 60).status, 0)
+  assert.match(mac.calls(), /en0 inet 10\.0\.0\.88 netmask 255\.0\.0\.0 alias/)
+  assert.equal(runHelper(mac.helper, 'en0', WIDE, watched.pid, 60).status, 22)
+  watched.kill()
+  await sleep(2500)
+  assert.doesNotMatch(mac.addresses(), /10\.0\.0\.88/)
+  assert.match(mac.addresses(), /10\.0\.0\.5 /)
+  const line = (mask) => `\tinet ${WIDE} netmask ${mask}\n`
+  assert.equal(takesOld({address: WIDE, extra: line('0xff000000')}), true)
+  assert.equal(takesOld({address: WIDE, extra: line('0xffffff00')}), false)
+})
+
 test('a changed note gives the helper no old address', () => {
   const oldOf = (old) => {
     const {oldCard, oldAddress} = checkedValues({...good, old})

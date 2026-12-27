@@ -10,24 +10,28 @@ const NUMBER_WAIT_MS = 10000
 const SCAN_STALL_SECONDS = 120
 const MUX_STOP_MS = 1000
 
-export const createClient = ({url, username = '', password = ''}) => {
+export const askTvheadend = (url, {headers, ...options} = {}) =>
+  fetch(url, {...options, keepalive: false, headers: {...headers, connection: 'close'}})
+
+export const createClient = ({url, username = '', password = '', loginSource}) => {
   const call = async (path, fields) => {
     const body = fields && new URLSearchParams(Object.entries(fields).map(([key, value]) =>
       [key, typeof value === 'object' ? JSON.stringify(value) : String(value)]))
-    const request = (authorization) => fetch(`${url}/api/${path}`, {
+    const request = (authorization) => askTvheadend(`${url}/api/${path}`, {
       method: body ? 'POST' : 'GET',
       body,
       headers: authorization ? {authorization} : {},
       signal: AbortSignal.timeout(60000),
     })
     let response = await request()
+    let challenge = null
     if (response.status === 401 && username) {
-      const challenge = response.headers.get('www-authenticate')
+      challenge = response.headers.get('www-authenticate')
       response = await request(authorizationFor({challenge, method: body ? 'POST' : 'GET',
         uri: new URL(`${url}/api/${path}`).pathname, username, password}))
     }
     if (!response.ok) throw Object.assign(new Error(`TVHeadend ${path}: HTTP ${response.status}`),
-      {status: response.status})
+      {status: response.status, loginSource, challengeRepeated: isRepeated({challenge, response})})
     const text = await response.text()
     return text ? JSON.parse(text) : {}
   }
@@ -291,6 +295,9 @@ const muxName = (mux) => mux.name || mux.iptv_muxname || mux.iptv_url || mux.uui
 const networkMuxes = async ({client, networkUuid}) =>
   (await client.call('mpegts/mux/grid?limit=500')).entries
     .filter((mux) => mux.network_uuid === networkUuid)
+
+const isRepeated = ({challenge, response}) => Boolean(challenge) &&
+  response.headers.get('www-authenticate') === challenge
 
 const authorizationFor = ({challenge, method, uri, username, password}) => {
   if (/^\s*basic/i.test(challenge || '')) {

@@ -8,14 +8,22 @@
 #define PARSER_BAND 11
 #define DEMODULATOR 12
 #define TUNER_ADDRESS 13
-#define FREQUENCY_KHZ 14
-#define BANDWIDTH 16
 #define LOCK_CALL 26
+#define TUNE_CALL 25
+#define FIRST_CALL 21
+#define TUNE_CODE_HALFWORDS 40
+#define BANDWIDTH_AFTER_FREQUENCY 2
 #define WORDS_SHOWN 35
 
+static const struct tuner_request_words usual_request = {14, 16};
+static const struct tuner_request_words leading_request = {0, 2};
+static struct tuner_request_words request = {14, 16};
 static int shift;
 
 static int fits(const uint32_t *module, const struct tuner_facts *facts, int candidate);
+static int find_request_words(const uint32_t *module, uint32_t lock_call);
+static int is_wide_instruction(uint16_t halfword);
+static int loads_from_first_argument(uint16_t halfword);
 static int read_setting(const char *line, const char *name, uint32_t *value);
 static void show_words(int tag, const uint32_t *module);
 
@@ -55,19 +63,41 @@ int tuner_layout_find(uint32_t *const modules[TUNER_LAYOUT_TUNERS],
   return -1;
 }
 
-void tuner_layout_use(uint32_t *const modules[TUNER_LAYOUT_TUNERS], const char *config_path) {
+int tuner_layout_read_tune_code(const uint16_t *code, struct tuner_request_words *words) {
+  int loaded[2];
+  int loads = 0;
+  for (int i = 0; i < TUNE_CODE_HALFWORDS && loads < 2; i++) {
+    if (is_wide_instruction(code[i])) {
+      const int is_call = (code[i] & 0xf800) == 0xf000 && (code[i + 1] & 0xc000) == 0xc000;
+      if (is_call) return 0;
+      i++;
+      continue;
+    }
+    if (loads_from_first_argument(code[i])) loaded[loads++] = (code[i] >> 6) & 0x1f;
+  }
+  if (loads < 2 || loaded[1] - loaded[0] != BANDWIDTH_AFTER_FREQUENCY) return 0;
+  if (loaded[1] >= FIRST_CALL) return 0;
+  words->frequency = loaded[0];
+  words->bandwidth = loaded[1];
+  return 1;
+}
+
+void tuner_layout_use(uint32_t *const modules[TUNER_LAYOUT_TUNERS], const char *config_path,
+  uint32_t lock_call) {
   struct tuner_facts facts[TUNER_LAYOUT_TUNERS];
   const int read = tuner_layout_read_facts(config_path, facts);
   const int found = tuner_layout_find(modules, facts);
   shift = found > 0 ? found : 0;
-  printf("FREETVBOXD TUNER_LAYOUT SHIFT=%d FOUND=%d CONFIGURED=%d\n", shift, found >= 0, read);
-  if (found == 0) return;
+  const int from_code = find_request_words(modules[0], lock_call);
+  printf("FREETVBOXD TUNER_LAYOUT SHIFT=%d FOUND=%d CONFIGURED=%d FREQUENCY=%d BANDWIDTH=%d "
+    "FROM_CODE=%d\n", shift, found >= 0, read, request.frequency, request.bandwidth, from_code);
+  if (found == 0 && from_code) return;
   for (int i = 0; i < TUNER_LAYOUT_TUNERS; i++) show_words(i + 1, modules[i]);
 }
 
 void tuner_layout_set_frequency(uint32_t *module, uint32_t kilohertz, uint32_t bandwidth_mhz) {
-  module[FREQUENCY_KHZ + shift] = kilohertz;
-  module[BANDWIDTH + shift] = bandwidth_mhz;
+  module[request.frequency] = kilohertz;
+  module[request.bandwidth] = bandwidth_mhz;
 }
 
 uint32_t tuner_layout_parser_band(const uint32_t *module) { return module[PARSER_BAND + shift]; }
@@ -81,7 +111,7 @@ uint32_t tuner_layout_tuner_address(const uint32_t *module) {
 }
 
 int tuner_layout_uses_lock_call(const uint32_t *module, uint32_t lock_call) {
-  return module[LOCK_CALL + shift] == lock_call;
+  return module[LOCK_CALL] == lock_call;
 }
 
 static int fits(const uint32_t *module, const struct tuner_facts *facts, int candidate) {
@@ -89,6 +119,20 @@ static int fits(const uint32_t *module, const struct tuner_facts *facts, int can
     module[INPUT_BAND + candidate] == facts->input_band &&
     module[PARSER_BAND + candidate] == facts->input_band + 1 &&
     module[DEMODULATOR + candidate] == facts->demodulator;
+}
+
+static int find_request_words(const uint32_t *module, uint32_t lock_call) {
+  request = shift ? leading_request : usual_request;
+  const uint32_t tune = module[TUNE_CALL];
+  const int is_thumb_code = lock_call && module[LOCK_CALL] == lock_call && (tune & 1);
+  if (!is_thumb_code) return 0;
+  return tuner_layout_read_tune_code((const uint16_t *)(uintptr_t)(tune & ~1u), &request);
+}
+
+static int is_wide_instruction(uint16_t halfword) { return (halfword >> 11) >= 0x1d; }
+
+static int loads_from_first_argument(uint16_t halfword) {
+  return (halfword & 0xf800) == 0x6800 && ((halfword >> 3) & 7) == 0;
 }
 
 static int read_setting(const char *line, const char *name, uint32_t *value) {

@@ -118,17 +118,22 @@ The installer tells you what went wrong and how to fix it. These are the usual o
 
 - The TV shows "The install stopped": open the installer on the computer and click **Finish the install**. You can press any button on the remote to use the TV as it is in the meantime.
 - "The hard drive has only 2.1 GB free": it needs 4&nbsp;GB. Delete some recordings in the software that made them.
+- The TV went black after the keys: the box is usually in Service Mode and not dead. In the installer, click **Find the box**, then **Find it for me**. See [Black screen](/service-mode#black-screen).
 - The box won't go into Service Mode: see [If nothing happens](/service-mode#if-nothing-happens).
 
 ## The installer can't reach the box
 
-Check the address on the TV first, because it changes each time the box restarts. Service Mode can also take a minute to start.
+Check the address on the TV first, because it changes each time the box restarts. If the TV is black or shows no address, click **Find it for me**, or run `freetvbox find`. Service Mode can also take a minute to start.
 
 - Plug the box into your router, not into your computer. If it's plugged into a network switch or a mesh Wi-Fi unit, try the main router.
 - Put the computer on your main Wi-Fi. Guest networks often keep devices apart.
 - Turn off any VPN.
 - If you use a program that asks before others go online, such as Little Snitch, allow the Freetvbox installer in it.
 - If none of that helps, plug the computer into the router with a cable as well.
+
+If **Find it for me** doesn't find the box, switch the box off and on at the wall, wait a minute and try once more. The box stays in Service Mode when you do that. If there's still nothing, do the remote keys again.
+
+If the installer says that another device uses `10.0.0.88`, switch that device off for now. The page of your router shows which one it is.
 
 If the installer says there's still a spare address on your computer, restart the computer to clear it. On Windows, choose **Restart**, not **Shut down**. Your usual address hasn't changed.
 

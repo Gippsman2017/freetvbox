@@ -6,6 +6,9 @@ export const DANGER = {
     'down now. You won’t need it until the install is done.',
 }
 
+export const STAYS_BLACK = 'If the TV stays black instead, carry on: the box is usually in ' +
+  'Service Mode, not dead.'
+
 export const TRY_AGAIN_LINE = 'The box restarts within a few seconds of the last key. If it doesn\'t, ' +
   'switch it off and on and try again. It often takes a few tries.'
 

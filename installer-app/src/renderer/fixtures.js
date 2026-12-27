@@ -1,4 +1,5 @@
-import {CONNECTING, reachFailure, secondAddressQuestion}
+import {CONNECTING, findQuestion, LOOKING, reachFailure, secondAddressQuestion,
+  SEVERAL_BOXES}
   from '../../../installer/src/reach-words.js'
 import {answersFor} from '../../../installer/src/source-choice.js'
 import {cameBackOf} from '../../../installer/src/came-back.js'
@@ -119,6 +120,12 @@ const reachFailed = (reason, kind = 'error') => {
   return {...findScreen, addressNotice: {kind, title: message, text: advice}}
 }
 
+const hiddenFailed = (reason, kind = 'error') => {
+  const {message, advice} = describeFailure(reachFailure({reason, isHidden: true}))
+  return {...findScreen, address: '', isNearby: true, hiddenNotice: {kind, title: message,
+    text: advice.replace('Click Connect', 'Click Find it for me')}}
+}
+
 const sameBox = {...installedBox, version, action: 'repair'}
 
 const laterSources = {...allSources, isLater: true, isInstalled: true,
@@ -177,6 +184,20 @@ export const fixtures = {
   'find-searching': {...findScreen, address: '', searching: true},
   'find-nothing': {...findScreen, address: '', platform: 'darwin'},
   'reach-nearby': {...findScreen, address: '', isNearby: true},
+  'hidden-question': {...findScreen, address: '', isNearby: true, checking: true, isFinding: true,
+    reaching: 'connecting', prompt: {id: 5, kind: 'confirm', ...findQuestion('win32')}},
+  'hidden-looking': {...findScreen, address: '', isNearby: true, checking: true, isFinding: true,
+    reaching: 'connecting', connecting: LOOKING},
+  'hidden-no-reply': hiddenFailed('hidden-no-reply'),
+  'hidden-not-here': {...hiddenFailed('hidden-not-here'), isNearby: false},
+  'hidden-in-use': hiddenFailed('address-in-use'),
+  'hidden-vpn': hiddenFailed('vpn'),
+  'hidden-wide': hiddenFailed('wide-network'),
+  'hidden-cancelled': hiddenFailed('cancelled', 'plain'),
+  'hidden-two-boxes': {...findScreen, address: '', chosen: '192.168.1.57', boxes: [
+    {...serviceModeBox, host: '192.168.1.57', mac: '0c:56:5c:00:1a:2b'},
+    {...serviceModeBox, host: '192.168.1.58', mac: '0c:56:5c:00:3c:4d'}],
+  notice: {kind: 'plain', title: SEVERAL_BOXES.message, text: SEVERAL_BOXES.advice}},
   'reach-another': {...findScreen, address: '', boxes: [serviceModeBox, installedBox], chosen: serviceModeBox.host,
     isAddressOpen: true},
   'reach-leftover': {...findScreen, address: '', boxes: [serviceModeBox],

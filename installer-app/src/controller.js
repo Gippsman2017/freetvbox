@@ -49,9 +49,11 @@ export const createController = ({core, appVersion, emit, platform = process.pla
     return {}
   }
 
-  const findBoxes = async () => {
-    const boxes = await core.labelBoxes({boxes: await core.findBoxes()})
-    return {boxes: await Promise.all(boxes.map((found) => withUnfinished(boxView({found, appVersion}))))}
+  const findBoxes = async () => ({boxes: await viewBoxes(await core.findBoxes())})
+
+  const viewBoxes = async (found) => {
+    const boxes = await core.labelBoxes({boxes: found})
+    return Promise.all(boxes.map((box) => withUnfinished(boxView({found: box, appVersion}))))
   }
 
   const withUnfinished = async (view) => ({...view,
@@ -69,8 +71,8 @@ export const createController = ({core, appVersion, emit, platform = process.pla
 
   const dropPrompts = () => [...prompts.keys()].forEach((id) => answerPrompt({id, answer: null}))
 
-  const {hasNearbyBox, leftoverAddress, reach, cancelReach} = createReach({core, prompt, dropPrompts,
-    emit, platform, connect: (args) => connect(args)})
+  const {hasNearbyBox, leftoverAddress, reach, findHidden, cancelReach} = createReach({core, prompt,
+    dropPrompts, emit, platform, viewBoxes, connect})
 
   const checkBox = ({host}) => {
     if (state.check?.host === host) return state.check.reply
@@ -266,7 +268,8 @@ export const createController = ({core, appVersion, emit, platform = process.pla
 
   return {findBoxes, connect, checkBox, goBackToFetch, readFacts, cleanUpReturned, chooseBackup,
     deleteKept, run, stopWaiting,
-    answerPrompt, details, hasNearbyBox, leftoverAddress, reach, cancelReach, isRunning: () => state.running,
+    answerPrompt, details, hasNearbyBox, leftoverAddress, reach, findHidden, cancelReach,
+    isRunning: () => state.running,
     runningAction: () => (state.running ? state.last?.action ?? null : null),
     runningStep: () => state.last?.ui.phase() ?? 0}
 }

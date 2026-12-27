@@ -12,10 +12,17 @@ struct tuner_facts {
   uint32_t demodulator;
 };
 
+struct tuner_request_words {
+  int frequency;
+  int bandwidth;
+};
+
 int tuner_layout_read_facts(const char *path, struct tuner_facts facts[TUNER_LAYOUT_TUNERS]);
 int tuner_layout_find(uint32_t *const modules[TUNER_LAYOUT_TUNERS],
   const struct tuner_facts facts[TUNER_LAYOUT_TUNERS]);
-void tuner_layout_use(uint32_t *const modules[TUNER_LAYOUT_TUNERS], const char *config_path);
+int tuner_layout_read_tune_code(const uint16_t *code, struct tuner_request_words *words);
+void tuner_layout_use(uint32_t *const modules[TUNER_LAYOUT_TUNERS], const char *config_path,
+  uint32_t lock_call);
 void tuner_layout_set_frequency(uint32_t *module, uint32_t kilohertz, uint32_t bandwidth_mhz);
 uint32_t tuner_layout_parser_band(const uint32_t *module);
 uint32_t tuner_layout_bus(const uint32_t *module);

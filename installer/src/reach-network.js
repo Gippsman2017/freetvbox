@@ -1,6 +1,8 @@
+import dgram from 'node:dgram'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import {execFile} from 'node:child_process'
+import {arpTable, portState} from './discover.js'
 import {windowsProgram, withoutModulePath} from './reach-helper.js'
 
 export const BOX_MAC_PREFIX = '0c:56:5c:'
@@ -35,12 +37,33 @@ export const boxMacsNear = async ({card, platform = process.platform, run = runP
 }
 
 export const boxMacsIn = (text) => {
-  const listed = [...String(text).matchAll(/\b[0-9a-f]{1,2}([:-][0-9a-f]{1,2}){5}\b/gi)]
-    .map(([mac]) => mac.toLowerCase().split(/[:-]/).map((part) => part.padStart(2, '0')).join(':'))
+  const listed = macsIn(text)
   const fromAddresses = [...String(text).matchAll(/fe80::([0-9a-f:]+)/gi)]
     .map(([, tail]) => macOfAddress(tail)).filter(Boolean)
-  return [...new Set([...listed, ...fromAddresses])].filter((mac) => mac.startsWith(BOX_MAC_PREFIX))
+  return [...new Set([...listed, ...fromAddresses])].filter(isBoxMac)
 }
+
+export const neighboursIn = (text) => String(text).split(/\r?\n/).flatMap((line) => {
+  const host = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/.exec(line)?.[0]
+  const [mac] = macsIn(line)
+  return host && mac && mac !== NO_MAC ? [{host, mac}] : []
+})
+
+export const isBoxMac = (mac) => mac.startsWith(BOX_MAC_PREFIX)
+
+export const isUsedByAnother = async ({host, readNeighbours = arpTable, knock = portState}) => {
+  await knock({host, port: DISCARD_PORT, timeoutMs: 1500})
+  return neighboursIn(await readNeighbours().catch(() => '')).some((entry) => entry.host === host)
+}
+
+export const sourceAddressFor = (host) => new Promise((resolve) => {
+  const socket = dgram.createSocket('udp4')
+  socket.on('error', () => resolve(null))
+  socket.connect(DISCARD_PORT, host, (error) => {
+    resolve(error ? null : socket.address().address)
+    socket.close()
+  })
+})
 
 export const sharesNetwork = ({host, entry}) => {
   const mask = toNumber(entry.netmask)
@@ -53,6 +76,15 @@ export const sharesSmallNetwork = ({host, entry}) =>
 export const ipv4Of = (entries) => (entries ?? [])
   .filter((entry) => entry.family === 'IPv4' && !entry.internal)
 
+export const coversAllOfTen = (entry) => entry.address.startsWith('10.') &&
+  toNumber(entry.netmask) <= CLASS_A_MASK
+
+const macsIn = (text) => [...String(text).matchAll(/\b[0-9a-f]{1,2}([:-][0-9a-f]{1,2}){5}\b/gi)]
+  .map(([mac]) => mac.toLowerCase().split(/[:-]/).map((part) => part.padStart(2, '0')).join(':'))
+
+const NO_MAC = '00:00:00:00:00:00'
+const DISCARD_PORT = 9
+const CLASS_A_MASK = 0xff000000
 const SMALL_NETWORK_MASK = 0xffffff00
 const VIRTUAL_LINUX_CARD = new RegExp('^(lo|docker|br-|veth|virbr|vnet|vmnet|vboxnet|tun|tap|wg|' +
   'tailscale|zt|ppp|bnep|lxc|lxd|incus|cni|flannel|podman|nordlynx|proton)', 'i')

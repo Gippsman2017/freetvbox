@@ -137,6 +137,7 @@ const registerIpc = (controller) => {
   handle('address:leftover', () => controller.leftoverAddress())
   handle('boxes:reach', ({address, isReachable}) => controller.reach({address,
     isReachable: isReachable === true}))
+  handle('boxes:find-hidden', () => controller.findHidden())
   handle('boxes:cancel-reach', async () => controller.cancelReach())
   handle('box:check', ({host}) => controller.checkBox({host: String(host ?? '')}))
   handle('box:fetch', ({host, mac}) => controller.goBackToFetch({host: String(host ?? ''),

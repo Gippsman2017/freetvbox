@@ -70,6 +70,8 @@ compile_tests() {
     freetvboxd/channel_scan_rules.c ui/ui_health.c freetvboxd/cjson/cJSON.c -lpthread -lm
   compile lock_gate_test -Ifreetvboxd freetvboxd/tests/lock_gate_test.c freetvboxd/lock_gate.c \
     freetvboxd/pace.c
+  compile copy_protection_test -Ifreetvboxd freetvboxd/tests/copy_protection_test.c \
+    freetvboxd/copy_protection.c
   compile tuner_layout_test -Ifreetvboxd freetvboxd/tests/tuner_layout_test.c \
     freetvboxd/tuner_layout.c
   compile lock_search_test -Ifreetvboxd freetvboxd/tests/lock_search_test.c \

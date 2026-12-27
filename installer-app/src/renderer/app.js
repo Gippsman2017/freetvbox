@@ -1,6 +1,6 @@
 import {renderParts, isQuietSearch, searchLine, DRIVE_STEPS, INSTALL_STEPS, INSTALLED_STEPS} from './views.js'
 import {fixtures} from './fixtures.js'
-import {stayedAddress} from '../../../installer/src/reach-words.js'
+import {DARK_TV, SEVERAL_BOXES, stayedAddress} from '../../../installer/src/reach-words.js'
 import {answersFor, firstSource, firstTicks, hasSourceToOffer, sourceNote, sourceRows}
   from '../../../installer/src/source-choice.js'
 import {nameButton} from '../advice.js'
@@ -212,7 +212,7 @@ const askingVisit = () => {
 
 const search = async () => {
   const visit = nextVisit()
-  update({searching: true, notice: null, addressNotice: null, isAddressOpen: false, isNearby: false,
+  update({searching: true, notice: null, addressNotice: null, hiddenNotice: null, isAddressOpen: false, isNearby: false,
     cleaned: false})
   const {boxes} = await bridge.findBoxes()
   if (visit !== state.visit) return
@@ -276,7 +276,7 @@ const connect = async (address) => {
   if (state.checking) return
   const visit = askingVisit()
   update({address, searching: false, checking: true, reaching: 'connecting', connecting: null,
-    notice: null})
+    notice: null, hiddenNotice: null})
   const reply = await reachOrConnect(address)
   const isCancelled = state.reaching === 'cancelling'
   Object.assign(state, {connecting: null, reaching: null,
@@ -307,6 +307,39 @@ const connect = async (address) => {
   const isWrongPath = state.flow === 'manage' && reply.box.kind === 'service-mode'
   return isWrongPath ? update({notice}) : continueWithBox({notice})
 }
+
+const findHidden = async () => {
+  if (state.checking) return
+  const visit = askingVisit()
+  update({searching: false, checking: true, reaching: 'connecting', isFinding: true,
+    connecting: null, notice: null, addressNotice: null, hiddenNotice: null})
+  const reply = await bridge.findHiddenBoxes()
+  const isCancelled = state.reaching === 'cancelling'
+  Object.assign(state, {connecting: null, reaching: null, isFinding: false,
+    leftoverAddress: (await bridge.leftoverAddress()).address})
+  if (visit !== state.visit) return
+  const hiddenNotice = hiddenNoticeOf({reply, isCancelled})
+  if (hiddenNotice) return update({checking: false, hiddenNotice})
+  const boxes = mergeBoxes(reply.boxes, state.boxes ?? [])
+  update({checking: false, address: '', isAddressOpen: false, boxes, chosen: reply.boxes[0].host})
+  const notice = reply.isLeftover
+    ? noticeOf({kind: 'warning', words: stayedAddress(state.platform)}) : null
+  return reply.boxes.length > 1 ? update({notice: 
+    notice ?? noticeOf({kind: 'plain', words: SEVERAL_BOXES})})
+    : continueWithBox({notice})
+}
+
+const hiddenNoticeOf = ({reply, isCancelled}) => {
+  if (reply.error === 'already-reaching') return forFinding(BUSY_NOTICE)
+  if (reply.error) {
+    return noticeOf({kind: ['cancelled', 'stopped'].includes(reply.reason) ? 'plain' : 'error',
+      words: reply.failure})
+  }
+  return isCancelled ? forFinding(CANCELLED_NOTICE) : null
+}
+
+const forFinding = (notice) => ({...notice,
+  text: notice.text.replace('Connect', DARK_TV.button)})
 
 const failConnect = (addressNotice) => {
   update({checking: false, addressNotice})
@@ -703,6 +736,7 @@ const ACTIONS = {
   },
   search: () => search(),
   'cancel-connect': () => cancelConnect(),
+  'find-hidden': () => findHidden(),
   'show-address': () => {
     update({isAddressOpen: true})
     document.querySelector('#address')?.focus()
@@ -798,7 +832,8 @@ const goBackToFetch = async () => {
 
 const FRESH = {ownershipTicked: false, boxes: [], chosen: null, box: null, boxFacts: null, facts: null, notice: null,
   address: '', failed: false, searching: false, checking: false, cleaned: false,
-  reaching: null, addressNotice: null, isAddressOpen: false, isNearby: false}
+  reaching: null, isFinding: false, addressNotice: null, hiddenNotice: null, isAddressOpen: false,
+  isNearby: false}
 
 const goBack = () => {
   nextVisit()

@@ -24,12 +24,15 @@ import {packagesNotice} from '../src/finish-words.js'
 import {weakChannelsNotice} from '../src/weak-channels.js'
 import {phoenixNotice, STICK_MESSAGE} from '../src/phoenix-dvr.js'
 import {chooseBox, finishSteps, showServiceModeSteps} from '../src/guide.js'
+import {findHiddenFromTerminal} from '../src/find-hidden-box.js'
 import {hasUnreachedBox, nearbyBoxLine, reachFromTerminal} from '../src/reach.js'
+import {DARK_TV, macEnd} from '../src/reach-words.js'
 
 const USAGE = `freetvbox: turn a Fetch Mighty into a self-contained 4-tuner TVHeadend recorder
 
 Usage:
-  freetvbox find                 List Fetch boxes on this network
+  freetvbox find                 List Fetch boxes on this network. If none shows up, look for one
+                                 in Service Mode, even when the TV is black
   freetvbox check   <address>    Check the model, chip, firmware, libraries, tuners and
                                  drive; change nothing
   freetvbox install [address]    Install, or repair and upgrade an existing install
@@ -156,14 +159,28 @@ const main = async () => {
 
 const runFind = async ({ui}) => {
   const boxes = await ui.step('Search this network for Fetch boxes', () => findBoxes())
-  if (!boxes.length) {
-    ui.warn('No boxes found.')
-    if (await hasUnreachedBox({boxes}).catch(() => false)) ui.info(nearbyBoxLine)
-    return showServiceModeSteps(ui)
-  }
+  if (!boxes.length) return runFindHidden({ui})
+  showBoxes({ui, boxes})
+}
+
+const runFindHidden = async ({ui}) => {
+  ui.warn('No boxes found.')
+  if (await hasUnreachedBox({boxes: []}).catch(() => false)) ui.info(nearbyBoxLine)
+  ui.title(DARK_TV.title)
+  ui.info(DARK_TV.text)
+  const boxes = await findHiddenFromTerminal({ui}).catch((error) => {
+    if (error.code !== 'cancelled') throw error
+    return []
+  })
+  if (!boxes.length) return showServiceModeSteps(ui)
+  ui.info(`To install Freetvbox, run "freetvbox install ${boxes.length > 1 ? '<address>'
+    : boxes[0].host}".`)
+}
+
+const showBoxes = ({ui, boxes}) => {
   ui.table(boxes.map((found) => [addressList(found), found.kind === 'installed'
     ? `Freetvbox ${found.version || '(old version)'} installed, ${found.tuners} tuners, MAC ${found.mac || 'unknown'}`
-    : 'Service Mode (ready to install)']))
+    : `Service Mode (ready to install)${found.mac ? `, MAC ends in ${macEnd(found.mac)}` : ''}`]))
 }
 
 const addressList = (found) => found.addresses.length > 1
@@ -234,7 +251,8 @@ const runFingerprint = async ({ui, address}) => {
 const runInstall = async ({ui, address, values}) => {
   const backup = values.backup ? await readBackupFile(values.backup) : null
   const host = await reachFromTerminal({ui,
-    host: address || await chooseBox({ui, find: findBoxes, hasUnreachedBox})})
+    host: address || await chooseBox({ui, find: findBoxes, hasUnreachedBox,
+      findHidden: () => findHiddenFromTerminal({ui})})})
   const steps = values.details ? ui : withStepNames({ui})
   const result = await install({host, ui: steps, options: {region: values.region, timezone: values.timezone,
     skipRecordingTest: values['skip-recording-test'], skipRebootTest: values['skip-reboot-test'],

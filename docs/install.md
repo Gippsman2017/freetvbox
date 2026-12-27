@@ -95,7 +95,7 @@ This video shows the whole install on the command line, with the wait of about 2
 
 <FilmPlayer name="install-cli" label="Install Freetvbox on the command line" />
 
-When it asks for the IP address, type the one from the top right of the TV. It may then ask for your computer's password, or for a **Yes** in Windows, to make a [temporary network change](/service-mode#find-the-box).
+When it asks for the IP address, type the one from the top right of the TV. If the TV is black, type `find` instead. It may then ask for your computer's password, or for a **Yes** in Windows, to make a [temporary network change](/service-mode#find-the-box).
 
 On Linux you'll need a 64-bit system such as Ubuntu, Debian, Fedora, Arch or the 64-bit Raspberry Pi OS, but not Alpine Linux. Some work and school PCs block PowerShell, and then you'll have to use another computer.
 
@@ -139,13 +139,17 @@ The box only lets the installer in while it's in Service Mode, a test mode that 
 > 3. Cover the remote again and press 123 to leave number mode.
 > 4. Uncover the remote and press Red ●.
 
-You'll know within a few seconds of the last key, because the box restarts by itself. If it doesn't, the keys didn't work, so switch the box off and on and have another go. It often takes a few tries. There's more help on the [Service Mode](/service-mode) page.
+You'll know within a few seconds of the last key, because the box restarts by itself. If it doesn't, the keys didn't work, so switch the box off and on and have another go. It often takes a few tries.
+
+If the TV goes black after the keys and stays that way, carry on to the next step. It usually means the box is in Service Mode and not dead. There's more help on the [Service Mode](/service-mode) page.
 
 ### 3. Install Freetvbox
 
 1. In the installer, click **Find the box**.
 2. Type the IP address from the top right of the TV and click **Connect**. If the installer lists your box instead, choose it and click **Continue**.
-3. If you see "Let the installer reach the box", click **Continue**, then type your Mac password, or click **Yes** in Windows. The installer needs this to [reach the box](/service-mode#find-the-box).
+   If the TV is black or shows no IP address, click **Find it for me** instead.
+
+3. If you see "Let the installer reach the box" or "Let the installer find the box", click **Continue**, then type your Mac password, or click **Yes** in Windows. The installer needs this to [reach the box](/service-mode#find-the-box).
 
    ![The "Let the installer reach the box" window on a Mac, with Continue and Cancel](/installer/installer-network-change.png)
 

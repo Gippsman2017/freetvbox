@@ -1,7 +1,8 @@
-import {reachFailure, secondAddressQuestion} from '../../installer/src/reach-words.js'
+import {findQuestion, reachFailure, secondAddressQuestion}
+  from '../../installer/src/reach-words.js'
 import {describeFailure} from './advice.js'
 
-export const createReach = ({core, connect, prompt, dropPrompts, emit, platform}) => {
+export const createReach = ({core, connect, viewBoxes, prompt, dropPrompts, emit, platform}) => {
   const state = {isReaching: false, stop: null}
 
   const hasNearbyBox = async () => ({isNearby: await core.hasUnreachedBox({boxes: []})
@@ -11,21 +12,40 @@ export const createReach = ({core, connect, prompt, dropPrompts, emit, platform}
 
   const reach = async ({address, isReachable}) => {
     const host = String(address ?? '').trim()
-    if (state.isReaching) return {error: 'already-reaching', host}
+    const reply = await onceAtATime(secondAddressQuestion(platform), async (session) => {
+      const {host: home, found, isLeftover} = await core.reachBox({host, isSilent: !isReachable,
+        ...session.options})
+      session.requireGoing()
+      if (!found) return {error: 'no-answer'}
+      return {...await connect({address: home}), isLeftover}
+    })
+    return reply.error ? {...reply, host} : reply
+  }
+
+  const findHidden = async () => {
+    const reply = await onceAtATime(findQuestion(platform), async (session) => {
+      const {boxes, isLeftover} = await core.findHiddenBoxes(session.options)
+      session.requireGoing()
+      return {boxes: await viewBoxes(boxes), isLeftover}
+    })
+    if (!reply.failure) return reply
+    return {...reply, failure: {...reply.failure,
+      advice: reply.failure.advice.replace('Click Connect', 'Click Find it for me')}}
+  }
+
+  const onceAtATime = async (question, work) => {
+    if (state.isReaching) return {error: 'already-reaching'}
     state.isReaching = true
     const stop = createStop()
     state.stop = stop
+    const options = {listenForStop: () => stop,
+      ask: async () => !stop.isStopped() && prompt({kind: 'confirm', ...question}),
+      tell: (text) => emit({type: 'connecting', text})}
+    const requireGoing = () => { if (stop.isStopped()) throw cancelled() }
     try {
-      const {host: home, found, isLeftover} = await core.reachBox({host, isSilent: !isReachable,
-        listenForStop: () => stop,
-        ask: async () => !stop.isStopped() &&
-          prompt({kind: 'confirm', ...secondAddressQuestion(platform)}),
-        tell: (text) => emit({type: 'connecting', text})})
-      if (stop.isStopped()) throw cancelled()
-      if (!found) return {error: 'no-answer', host}
-      return {...await connect({address: home}), isLeftover}
+      return await work({options, requireGoing})
     } catch (error) {
-      return {error: 'not-reached', host, reason: error.code, failure: describeFailure(error)}
+      return {error: 'not-reached', reason: error.code, failure: describeFailure(error)}
     } finally {
       state.isReaching = false
       state.stop = null
@@ -40,7 +60,7 @@ export const createReach = ({core, connect, prompt, dropPrompts, emit, platform}
     return {}
   }
 
-  return {hasNearbyBox, leftoverAddress, reach, cancelReach}
+  return {hasNearbyBox, leftoverAddress, reach, findHidden, cancelReach}
 }
 
 const cancelled = () => Object.assign(reachFailure({reason: 'stopped', isCancel: true}),

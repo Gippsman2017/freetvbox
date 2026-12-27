@@ -119,6 +119,15 @@ Object.assign(HEADINGS, {
   'drive-ready': 'The hard drive is ready.',
   'find-searching': 'Type the IP address shown on the TV',
   'find-nothing': 'Settings › Privacy &amp; Security › Local Network.',
+  'hidden-question': 'Let the installer find the box',
+  'hidden-looking': 'Looking for the box…',
+  'hidden-no-reply': 'its address didn&#39;t show up.',
+  'hidden-not-here': 'no sign of the box on this network.',
+  'hidden-in-use': 'Another device on your network uses 10.0.0.88.',
+  'hidden-vpn': 'A VPN on this computer is in the way.',
+  'hidden-wide': 'The installer can&#39;t search this network',
+  'hidden-cancelled': 'Click Find it for me to try again.',
+  'hidden-two-boxes': 'MAC ends in 00:3C:4D',
   'reach-another': 'Type the IP address shown on the TV',
   'reach-nearby': 'Your box is on this network.',
   'reach-leftover': 'choose Restart in Windows, not Shut down.',
@@ -488,11 +497,20 @@ test('while the app works, every older hint on Find the box is hidden', () => {
     const {view} = renderParts(fixtures[name])
     assert.match(view, /class="hint placeholder" aria-hidden="true">/, name)
     assert.match(view, /class="panel where is-busy"/, name)
-    assert.match(view, /class="no-box-help placeholder" aria-hidden="true">/, name)
+    assert.doesNotMatch(view, /class="no-box-help/, name)
     assert.doesNotMatch(view, /Your box is on this network/, name)
   }
   assert.match(renderParts(fixtures['find-checking']).view, /data-action="show-address" disabled>/)
   assert.doesNotMatch(renderParts(fixtures['reach-no-reply']).view, /is-busy|placeholder"/)
+})
+
+test('the way to find a box with a black TV is beside each address field, and not for a box with Freetvbox', () => {
+  const offers = (state) => /data-action="find-hidden">Find it for me</.test(renderParts(state).view)
+  for (const name of ['find-nothing', 'reach-nearby', 'reach-another', 'no-box', 'reach-no-reply',
+    'hidden-no-reply', 'hidden-cancelled']) assert.equal(offers(fixtures[name]), true, name)
+  assert.equal(offers(fixtures['find-the-box']), false)
+  assert.equal(offers(fixtures['find-none']), false)
+  assert.doesNotMatch(renderParts(fixtures['reach-nearby']).view, /put the box in Service Mode first/)
 })
 
 test('a box near by is never called No box found', () => {
@@ -719,7 +737,9 @@ const controlsOf = (name) => Object.fromEntries([...fullHtml(renderParts(fixture
 
 test('while the app connects, only Cancel works', () => {
   assert.deepEqual(controlsOf('reach-connecting'), {address: false, 'Connecting…': false,
-    'cancel-connect': true, 'back-to-ready': false})
+    'cancel-connect': true, 'find-hidden': false, 'back-to-ready': false})
+  assert.deepEqual(controlsOf('hidden-looking'), {address: false, Connect: false,
+    'cancel-connect': true, 'find-hidden': false, 'back-to-ready': false})
   assert.equal(controlsOf('reach-cancelling')['cancel-connect'], false)
   assert.match(renderParts(fixtures['reach-connecting']).view, /value="10\.204\.236\.90"\s+aria-label="IP address from the TV" disabled/)
 })

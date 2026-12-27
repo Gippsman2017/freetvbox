@@ -19,7 +19,8 @@ import {createCopy} from './fast-copy.js'
 import {installWelcomeVideo} from './welcome-video.js'
 import {snapshotFetchData} from './fetch-import.js'
 import {readFetchTimezone} from './fetch-settings.js'
-import {boxAdminPassword} from './admin-login.js'
+import {boxAdminLogin} from './admin-login.js'
+import {showLoginReport} from './login-report.js'
 import {neighbourMac, passwordForBox} from './box-login.js'
 import {pairComputer} from './computer-pairing.js'
 import {findSignals, readSignal, readTogether} from './weak-channels.js'
@@ -144,6 +145,7 @@ const installConfirmed = async ({host, ui, options, payload, shell, facts, asses
   const trialRun = {}
   const {address, session, summary} = await runFirstBoot({ui, facts, secrets, payload, options,
     host, needsCommit, trial, trialRun, tvHold}).catch(async (error) => {
+    await showLoginReport({error, shell: trialRun.session, ui})
     if (!trial) throw error
     await tvHold.release()
     return failTrial({error, ui, facts, assessment, session: trialRun.session})
@@ -156,8 +158,12 @@ const installConfirmed = async ({host, ui, options, payload, shell, facts, asses
   const tvhUrl = `http://${address}:9981`
   const reader = await readerShell({session, address, secrets})
   const adminClient = tvh.createClient({url: tvhUrl, username: tvh.ADMIN_USERNAME,
-    password: secrets.tvheadendPassword})
+    password: secrets.tvheadendPassword, loginSource: secrets.loginSource})
   const across = await bringAcross({shell: reader, client: adminClient, ui, mac: facts.mac, chosen})
+    .catch(async (error) => {
+      await showLoginReport({error, shell: session, ui})
+      throw error
+    })
   await saveBoxState({mac: facts.mac, state: {...(await loadBoxState(facts.mac)), installed: true,
     address, tvhUrl, installedVersion: payload.manifest.built}})
   const welcome = await ui.step('Copy the welcome video',
@@ -207,8 +213,9 @@ const runFirstBoot = async ({ui, facts, secrets, payload, options, host, needsCo
     () => bootstrapAlpine({shell: session, timezone, isUnconfirmed: needsCommit}))
   await ui.step('Install the SSH key for this computer', () => installSshKey({shell: session, secrets}))
   await ui.step('Start TVHeadend', () => startAlpine({shell: session, address}))
-  secrets.tvheadendPassword = await ui.step('Read the TVHeadend login from the box',
-    () => boxAdminPassword({shell: session, mac: facts.mac, seconds: ADMIN_LOGIN_SECONDS}))
+  const login = await ui.step('Read the TVHeadend login from the box',
+    () => boxAdminLogin({shell: session, mac: facts.mac, seconds: ADMIN_LOGIN_SECONDS}))
+  Object.assign(secrets, {tvheadendPassword: login.password, loginSource: login.loginSource})
   const confirm = () => ui.step('Confirm the boot settings once SSH works',
     () => confirmBootSettings({shell: session, facts, address, keyFile: secrets.keyFile}))
   if (needsCommit && !trial) await confirm()
@@ -222,7 +229,7 @@ const runFirstBoot = async ({ui, facts, secrets, payload, options, host, needsCo
   const summary = await ui.step('Set up TVHeadend and scan channels',
     () => setUpTvheadend({tvhUrl, frequencies, weakFrequencies, secrets, timezone, ui}))
   const admin = () => tvh.createClient({url: tvhUrl, username: tvh.ADMIN_USERNAME,
-    password: secrets.tvheadendPassword})
+    password: secrets.tvheadendPassword, loginSource: secrets.loginSource})
   if (trial || !options.skipRecordingTest) {
     summary.recording = await ui.step('Record a 30 second test',
       () => tvh.recordTest({client: admin(), seconds: 30}))
@@ -812,7 +819,7 @@ const findMultiplexes = async ({shell, address, region, tuners, ui}) => {
 export const setUpTvheadend = async ({tvhUrl, frequencies, weakFrequencies = [], secrets, timezone,
   ui}) => {
   const client = tvh.createClient({url: tvhUrl, username: tvh.ADMIN_USERNAME,
-    password: secrets.tvheadendPassword})
+    password: secrets.tvheadendPassword, loginSource: secrets.loginSource})
   await tvh.configureBasics({client, timezone})
   const network = await tvh.ensureNetwork({client, freetvboxdUrl: 'http://127.0.0.1:9990', frequencies})
   const muxes = await tvh.scanUntilDone({client, networkUuid: network.uuid, weakFrequencies,

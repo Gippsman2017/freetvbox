@@ -5,6 +5,7 @@ import {spawn} from 'node:child_process'
 import {MAC_PASSWORD_LINE, passwordPrompt, reachFailure} from './reach-words.js'
 
 export const LONGEST_SECONDS = 120
+export const FACTORY_SERVER = '10.0.0.88'
 
 export const addSecondAddress = async ({card, address, host, old = null,
   seconds = LONGEST_SECONDS, inWindow = false, platform = process.platform,
@@ -107,9 +108,12 @@ export const unixHelper = (platform) => [
   `[ "$seconds" -le ${LONGEST_SECONDS} ] || exit 20`,
   'if is_second_address "$old_address"; then remove_old; fi',
   'is_second_address "$address" || exit 20',
+  `case "$address" in ${FACTORY_SERVER}) mask=255.0.0.0 bits=8 ;; ` +
+    '*) mask=255.255.255.0 bits=24 ;; esac',
   'has_card || exit 20',
   'kill -0 "$watched" 2>/dev/null || exit 21',
-  'addresses | grep -F "inet $network." >/dev/null && exit 22',
+  'if [ "$bits" = 8 ]; then has_address; else ' +
+    'addresses | grep -F "inet $network." >/dev/null; fi && exit 22',
   'remove_address() {',
   '  for try in 1 2 3 4 5; do',
   '    has_address || return 0',
@@ -133,7 +137,7 @@ export const unixHelper = (platform) => [
   '}',
   'trap remove_address EXIT',
   'trap "exit 23" HUP INT TERM',
-  'add_address || { trap - EXIT; exit 23; }',
+  'add_address || exit 23',
   '(guard) </dev/null >/dev/null 2>&1 &',
   'trap - EXIT',
   'exit 0',
@@ -151,10 +155,12 @@ export const windowsHelper = ({card, address, pid, seconds, oldCard, oldAddress}
   'if ($bytes[0] -ne 10 -or $bytes[3] -lt 1 -or $bytes[3] -gt 254) { exit 20 }',
   '$network = $address.Substring(0, $address.LastIndexOf(\'.\') + 1)',
   '$hasCard = $false',
+  `$isWide = $address -eq '${FACTORY_SERVER}'`,
   'foreach ($item in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) { ' +
     '$details = $item.GetIPProperties(); ' +
     'foreach ($entry in $details.UnicastAddresses) { ' +
-    'if ($entry.Address.ToString().StartsWith($network)) { exit 22 } }; ' +
+    '$used = $entry.Address.ToString(); ' +
+    'if ($used -eq $address -or (-not $isWide -and $used.StartsWith($network))) { exit 22 } }; ' +
     'try { if ($details.GetIPv4Properties().Index -eq [int]$card) { $hasCard = $true } } ' +
     'catch { } }',
   'if (-not $hasCard) { exit 20 }',
@@ -172,10 +178,12 @@ export const windowsHelper = ({card, address, pid, seconds, oldCard, oldAddress}
     '\'Standard\', [uint32], $signatures[$name], \'Winapi\', \'Auto\')' +
     '.SetImplementationFlags(\'PreserveSig\') }',
   '$native = $type.CreateType()',
+  '[uint32]$mask = 16777215',
+  'if ($isWide) { $mask = 255 }',
   '[uint32]$context = 0',
   '[uint32]$instance = 0',
   '$started = [DateTime]::UtcNow',
-  '$code = $native::AddIPAddress([BitConverter]::ToUInt32($bytes, 0), [uint32]16777215, ' +
+  '$code = $native::AddIPAddress([BitConverter]::ToUInt32($bytes, 0), $mask, ' +
     '[uint32]$card, [ref]$context, [ref]$instance)',
   'if ($code -ne 0) { exit 23 }',
   'try { for ($turn = 0; $turn -lt [int]$seconds; $turn++) { ' +
@@ -195,7 +203,8 @@ const windowsRemoveOld = ({oldCard, oldAddress}) => !oldAddress ? [] : [
   'try { $entry = Get-NetIPAddress @old -PolicyStore ActiveStore; ' +
     '$saved = Get-NetIPAddress -PolicyStore PersistentStore -ErrorAction Stop | ' +
     'Where-Object { $_.IPAddress -eq $old.IPAddress }; ' +
-    'if (-not $saved -and $entry.PrefixLength -eq 24 -and $entry.PrefixOrigin -eq \'Manual\') { ' +
+    'if (-not $saved -and $entry.PrefixLength -eq ' +
+    `${oldAddress === FACTORY_SERVER ? 8 : 24} -and ` + '$entry.PrefixOrigin -eq \'Manual\') { ' +
     'Remove-NetIPAddress @old -PolicyStore ActiveStore -Confirm:$false } } catch { }',
   '$PSModuleAutoLoadingPreference = \'None\'',
 ]
@@ -238,13 +247,15 @@ const UNIX_NETWORK = {
     'case "$card" in en[0-9]|en[0-9][0-9]|en[0-9][0-9][0-9]) ;; *) exit 20 ;; esac',
     'has_card() { /sbin/ifconfig "$card" >/dev/null 2>&1; }',
     'addresses() { /sbin/ifconfig -a; }',
-    'add_address() { /sbin/ifconfig "$card" inet "$address" netmask 255.255.255.0 alias; }',
+    'add_address() { /sbin/ifconfig "$card" inet "$address" netmask "$mask" alias; }',
     'has_address() { addresses | grep -F "inet $address " >/dev/null; }',
     'delete_address() { /sbin/ifconfig "$card" inet "$address" -alias; }',
     'remove_old() {',
     '  case "$old_card" in en[0-9]|en[0-9][0-9]|en[0-9][0-9][0-9]) ;; *) return 0 ;; esac',
     '  [ "$(/usr/sbin/ipconfig getifaddr "$old_card")" != "$old_address" ] || return 0',
-    '  /sbin/ifconfig "$old_card" | grep -F "inet $old_address netmask 0xffffff00" >/dev/null ||',
+    `  case "$old_address" in ${FACTORY_SERVER}) old_mask=0xff000000 ;; ` +
+      '*) old_mask=0xffffff00 ;; esac',
+    '  /sbin/ifconfig "$old_card" | grep -F "inet $old_address netmask $old_mask" >/dev/null ||',
     '    return 0',
     '  /sbin/ifconfig "$old_card" inet "$old_address" -alias',
     '}',
@@ -254,10 +265,10 @@ const UNIX_NETWORK = {
     '[ "${#card}" -le 15 ] || exit 20',
     'has_card() { [ -d "/sys/class/net/$card" ]; }',
     'addresses() { ip -4 addr show; }',
-    'add_address() { ip addr add "$address/24" dev "$card" valid_lft "$seconds" ' +
+    'add_address() { ip addr add "$address/$bits" dev "$card" valid_lft "$seconds" ' +
       'preferred_lft "$seconds"; }',
     'has_address() { addresses | grep -F "inet $address/" >/dev/null; }',
-    'delete_address() { ip addr del "$address/24" dev "$card"; }',
+    'delete_address() { ip addr del "$address/$bits" dev "$card"; }',
     'remove_old() { :; }',
   ],
 }

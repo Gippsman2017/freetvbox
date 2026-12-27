@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('freetvbox', {
   hasNearbyBox: invoke('boxes:nearby'),
   leftoverAddress: invoke('address:leftover'),
   reachBox: invoke('boxes:reach'),
+  findHiddenBoxes: invoke('boxes:find-hidden'),
   cancelReach: invoke('boxes:cancel-reach'),
   checkBox: invoke('box:check'),
   readFacts: invoke('box:facts'),

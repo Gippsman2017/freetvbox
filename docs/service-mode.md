@@ -12,6 +12,7 @@ Before you can [install Freetvbox](/install), you have to put your Fetch Mighty 
 - [Key sequence](#key-sequence)
 - [Remotes with a 123 button](#remotes-with-a-123-button)
 - [If nothing happens](#if-nothing-happens)
+- [Black screen](#black-screen)
 - [No welcome screen](#no-welcome-screen)
 - [Reading the screen](#reading-the-screen)
 - [Find the box](#find-the-box)
@@ -46,6 +47,16 @@ The installer shows the same keys when you choose **It has a 123 button**:
 ## If nothing happens
 
 After the last key, the box restarts by itself within a few seconds. If you're still waiting after that, the keys didn't work. Switch the box off and on, wait for "Welcome to Fetch" and try again. Press each key once, firmly and at a quick, steady pace. It usually fails because a key got pressed too slowly, twice or by mistake, and it can take a few tries.
+
+## Black screen
+
+On some boxes the TV shows "Preparing system" after the keys, then goes black and stays black. That usually means the box is in Service Mode and not dead. You just can't see its screen, or the IP address on it.
+
+1. Leave the box on, with its network cable in your router, and put the remote down.
+2. Wait a minute.
+3. In the installer, click **Find the box**, then **Find it for me**. On the command line, run `freetvbox find`.
+
+The installer looks for the address itself, so you don't have to type one. There's more on what it does in [Find the box](#find-the-box).
 
 ## No welcome screen
 
@@ -102,11 +113,13 @@ The installer looks for the box on your network, but it can miss a box in Servic
 
 ![The Find the box page of the installer, with a field for the IP address and Connect](/installer/installer-find-the-box.png)
 
+If the TV is black, or there's no IP address on it, click **Find it for me** instead. On the command line, run `freetvbox find`, or type `find` when `freetvbox install` asks for the address. It can take a minute or so. If you have two boxes in Service Mode, the installer lists both, with the end of each MAC address.
+
 The address changes each time the box enters Service Mode, so check the TV again if you've restarted it.
 
 In Service Mode the address starts with `10.`, but most home networks use `192.168.`, so your computer can't reach the box as it is. That's why the installer asks to make a temporary network change. It gives your computer a second address for up to 2 minutes, then takes it away again. Your Wi-Fi and internet keep working.
 
-You'll need your Mac or Linux password for that, or a click on **Yes** in Windows. If it still can't connect, see [The installer can't reach the box](/troubleshooting#the-installer-can-t-reach-the-box).
+You'll need your Mac or Linux password for that, or a click on **Yes** in Windows. If it can't find the box or connect to it, see [The installer can't reach the box](/troubleshooting#the-installer-can-t-reach-the-box).
 
 ## Leave Service Mode
 

@@ -197,7 +197,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.5"
+#define FREETVBOXD_VERSION "1.0.6"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -664,7 +664,7 @@ static int initialise_hardware(void) {
     modules[i] = slots[i].module = DTV_frontend_GetTunerModule(i + 1);
     if (!slots[i].module) return 12;
   }
-  tuner_layout_use(modules, TUNER_CONFIG_FILE);
+  tuner_layout_use(modules, TUNER_CONFIG_FILE, (word)(uintptr_t)MXL101SF_HY_LockStatus);
   for (int i = 0; i < TUNERS; i++) {
     say("TUNER", "TAG=%d PARSER_BAND=%u", i + 1, tuner_layout_parser_band(slots[i].module));
   }

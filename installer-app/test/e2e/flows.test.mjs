@@ -258,6 +258,28 @@ test('Service Mode address: one question, then straight to Confirm at the home a
   }
 })
 
+test('a black TV: Find it for me asks once, then goes to Confirm at the home address', async () => {
+  const {page, close} = await launch({FREETVBOX_FAKE_EMPTY: '1', FREETVBOX_FAKE_NEARBY: '1'})
+  const find = async () => {
+    await click(page, 'find-hidden')
+    await page.waitForSelector('text=Let the installer find the box')
+    await page.waitForSelector('body:not(.is-settling)')
+  }
+  try {
+    await getReady(page)
+    await page.waitForSelector('text=Your box is on this network.')
+    await find()
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('text=Click Find it for me to try again.')
+    await find()
+    await page.click('.modal button[type="submit"]')
+    await page.waitForSelector('text=Install Freetvbox on this box?')
+    assert.match(await page.textContent('.facts'), /192\.0\.2\.40/)
+  } finally {
+    await close()
+  }
+})
+
 test('a Service Mode box reached through the other path still asks for the ownership tick',
   async () => {
     const {page, close} = await launch({FREETVBOX_FAKE_EMPTY: '1'})

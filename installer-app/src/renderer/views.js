@@ -6,9 +6,9 @@ import {usualMinutes} from '../../../installer/src/phases.js'
 import {OWNERSHIP_TITLE, OWNERSHIP_BOX_LINE, OWNERSHIP_SUBSCRIPTION_LINE, OWNERSHIP_FETCH_LINE, OWNERSHIP_TICK,
   OWNERSHIP_LINK_LABEL, REPAIR_LABEL, UNINSTALL_LABEL, appBackToFetchParts}
   from '../../../installer/src/ownership.js'
-import {DANGER, REMOTE_QUESTION, REMOTES, TRY_AGAIN_LINE}
+import {DANGER, REMOTE_QUESTION, REMOTES, STAYS_BLACK, TRY_AGAIN_LINE}
   from '../../../installer/src/service-mode-words.js'
-import {addressFromLastTime, NEARBY_BOX} from '../../../installer/src/reach-words.js'
+import {addressFromLastTime, DARK_TV, LOOKING, macEnd, NEARBY_BOX} from '../../../installer/src/reach-words.js'
 import {FRIENDLY_TIME} from '../../../installer/src/friendly-time.js'
 import {isInstallKey, BRING_IN_TITLE, RESTART_NOTE, answersFor, hasSourceToOffer, isFileMissing}
   from '../../../installer/src/source-choice.js'
@@ -105,7 +105,7 @@ const serviceModeSteps = (remote) => `
       <li><span class="sequence-body">${KEY_WORDS[remote]}
         ${keysHtml(SERVICE_MODE_KEYS[remote])}</span></li>
       <li><span class="sequence-body">The box restarts, and the TV shows the Service Mode screen,
-        in Chinese.</span></li>
+        in Chinese. ${STAYS_BLACK}</span></li>
     </ol>
     <div class="danger-note" role="note">
       ${SERVICE_SCREEN_SVG}
@@ -122,14 +122,16 @@ const KEY_WORDS = {
 
 const findTheBox = (state) => {
   const {searching, boxes = [], chosen, notice, checking, connecting, reaching, isNearby, flow,
-    cleaned, leftoverAddress, platform, isAddressOpen, addressNotice} = state
+    cleaned, leftoverAddress, platform, isAddressOpen, addressNotice, hiddenNotice,
+    isFinding} = state
   const isTyping = !boxes.length || isAddressOpen || Boolean(addressNotice)
   return `
   <section${searching ? ' aria-busy="true"' : ''}>
     <h1>Find the box</h1>
     ${isQuietSearch(state) ? '' : `<div class="searching">
       ${searching || checking ? '<div class="progress is-busy"><span></span></div>' : ''}
-      <span>${searchLine({searching, checking, connecting, reaching, isNearby, count: boxes.length})}</span>
+      <span>${searchLine({searching, checking, connecting, reaching, isFinding, isNearby,
+    count: boxes.length})}</span>
     </div>`}
     ${notice && !checking ? noticeHtml(notice) : ''}
     ${checking ? '' : lockedHtml(boxes.find(({host}) => host === chosen))}
@@ -141,8 +143,9 @@ const findTheBox = (state) => {
     ${boxes.filter(({kind}) => kind === 'installed').length > 1 ? `<p class="hint">Which one is
       which? On each TV, Settings › Network shows its IP address.</p>` : ''}
     ${isTyping ? addressPanel(state) : openAddress(checking)}
-    ${isTyping && !boxes.length && !searching && !addressNotice && flow !== 'manage'
-    ? noBoxHelp({isNearby, platform, checking}) : ''}
+    ${isTyping && flow !== 'manage' ? hiddenBoxPanel(state) : ''}
+    ${isTyping && !boxes.length && !searching && !addressNotice && !hiddenNotice && !isNearby &&
+    flow !== 'manage' ? noBoxHelp({platform, checking}) : ''}
     ${leftoverAddress ? leftoverHtml({address: leftoverAddress, platform}) : ''}
   </section>`
 }
@@ -163,18 +166,31 @@ const lockedHtml = (box) => {
 const openAddress = (checking) => `<p class="hint"><button type="button" class="link is-inline"
   data-action="show-address"${checking ? ' disabled' : ''}>My box isn’t in the list</button></p>`
 
-const noBoxHelp = ({isNearby, platform, checking}) => {
-  const [title, text] = isNearby
-    ? ['No Service Mode screen on the TV?', 'Go back and put the box in Service Mode first.']
-    : ['No IP address on the TV, or it doesn’t connect?', 'Check that the network cable goes from ' +
-      'the box to your router, and that this computer is on the same home network.' +
-      `${platform === 'darwin' ? ' On a Mac, also check that Freetvbox Installer is on in System ' +
-        'Settings › Privacy & Security › Local Network.' : ''}`]
+const hiddenBoxPanel = ({checking, reaching, isFinding, hiddenNotice}) => `
+    <div class="panel hidden-box" role="group" aria-labelledby="hidden-title">
+      <div class="hidden-box-row">
+        <div class="hidden-box-text">
+          <h2 id="hidden-title">${DARK_TV.title}</h2>
+          <p class="hint">${DARK_TV.text}</p>
+        </div>
+        ${isFinding ? cancelButton(reaching) : ''}
+        <button type="button" class="btn" data-action="find-hidden"${
+  checking ? ' disabled' : ''}>${isFinding ? 'Looking…' : DARK_TV.button}</button>
+      </div>
+      ${hiddenNotice && !checking ? `<div class="address-notice">${noticeHtml(hiddenNotice)}</div>` : ''}
+    </div>`
+
+const noBoxHelp = ({platform, checking}) => {
+  const [title, text] = ['Still can’t connect?', 'Check that the network cable goes from ' +
+    'the box to your router, and that this computer is on the same home network.' +
+    `${platform === 'darwin' ? ' On a Mac, also check that Freetvbox Installer is on in System ' +
+      'Settings › Privacy & Security › Local Network.' : ''}`]
   return `<div class="no-box-help${checking ? ' placeholder" aria-hidden="true' : ''}">${
     noticeHtml({kind: 'plain', title, text})}</div>`
 }
 
-const addressPanel = ({flow, address = '', checking, reaching, addressNotice: notice}) => {
+const addressPanel = ({flow, address = '', checking, reaching, isFinding, addressNotice: notice}) => {
+  const isConnecting = Boolean(reaching) && !isFinding
   const {heading, busy, example, hint} = ADDRESS_WORDS[flow] ?? ADDRESS_WORDS.install
   return `
     <form class="panel where${checking ? ' is-busy' : ''}" data-form="connect">
@@ -188,8 +204,8 @@ const addressPanel = ({flow, address = '', checking, reaching, addressNotice: no
             ${notice && !checking ? 'aria-describedby="address-notice"' : ''}${
   checking ? ` aria-label="${busy}" disabled` : ''}>
           <button type="submit" class="btn primary"${checking ? ' disabled' : ''}>${
-  reaching ? 'Connecting…' : 'Connect'}</button>
-          ${reaching ? cancelButton(reaching) : ''}
+  isConnecting ? 'Connecting…' : 'Connect'}</button>
+          ${isConnecting ? cancelButton(reaching) : ''}
         </div>
         ${belowAddress({notice, hint, checking})}
       </div>
@@ -232,8 +248,10 @@ const leftoverHtml = ({address, platform}) => {
 export const isQuietSearch = ({flow, boxes = [], checking, isNearby}) =>
   flow !== 'manage' && !boxes.length && !checking && !isNearby
 
-export const searchLine = ({searching, checking, connecting, reaching, isNearby, count}) => {
-  if (reaching === 'cancelling') return 'Stopping the connection…'
+export const searchLine = ({searching, checking, connecting, reaching, isFinding, isNearby,
+  count}) => {
+  if (reaching === 'cancelling') return isFinding ? 'Stopping the search…' : 'Stopping the connection…'
+  if (isFinding) return connecting ?? LOOKING
   if (reaching) return connecting ?? 'Connecting to the box…'
   if (checking) return connecting ?? 'Checking the box…'
   if (searching) return 'Searching this network…'
@@ -939,7 +957,8 @@ const boxChoice = ({box, flow, checked, disabled}) => {
     data-action="choose-box" data-host="${escapeHtml(box.host)}"${disabled ? ' disabled' : ''}>
     <span class="radio"></span>
     <span class="row-text"><span class="row-title">${title}</span>
-      <span class="row-detail number">${escapeHtml(box.host)} · ${box.network}</span></span>
+      <span class="row-detail number">${escapeHtml(box.host)} · ${box.network}${
+  isReady && box.mac ? ` · MAC ends in ${escapeHtml(macEnd(box.mac))}` : ''}</span></span>
     <span class="row-side${isReady ? ' is-ready' : ''}${box.problem ? ' is-problem' : ''}">${side}</span>
   </button></li>`
 }
