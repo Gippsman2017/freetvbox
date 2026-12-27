@@ -6,6 +6,7 @@
 #define BUS 4
 #define INPUT_BAND 5
 #define PARSER_BAND 11
+#define HIGHEST_BAND 31
 #define DEMODULATOR 12
 #define TUNER_ADDRESS 13
 #define LOCK_CALL 26
@@ -19,8 +20,10 @@ static const struct tuner_request_words usual_request = {14, 16};
 static const struct tuner_request_words leading_request = {0, 2};
 static struct tuner_request_words request = {14, 16};
 static int shift;
+static int is_lost;
 
 static int fits(const uint32_t *module, const struct tuner_facts *facts, int candidate);
+static int no_tuner_has_a_band(uint32_t *const modules[TUNER_LAYOUT_TUNERS]);
 static int find_request_words(const uint32_t *module, uint32_t lock_call);
 static int is_wide_instruction(uint16_t halfword);
 static int loads_from_first_argument(uint16_t halfword);
@@ -88,14 +91,18 @@ void tuner_layout_use(uint32_t *const modules[TUNER_LAYOUT_TUNERS], const char *
   const int read = tuner_layout_read_facts(config_path, facts);
   const int found = tuner_layout_find(modules, facts);
   shift = found > 0 ? found : 0;
+  is_lost = found < 0 && read == TUNER_LAYOUT_TUNERS && no_tuner_has_a_band(modules);
   const int from_code = find_request_words(modules[0], lock_call);
   printf("FREETVBOXD TUNER_LAYOUT SHIFT=%d FOUND=%d CONFIGURED=%d FREQUENCY=%d BANDWIDTH=%d "
-    "FROM_CODE=%d\n", shift, found >= 0, read, request.frequency, request.bandwidth, from_code);
-  if (found == 0 && from_code) return;
+    "FROM_CODE=%d LOST=%d\n", shift, found >= 0, read, request.frequency, request.bandwidth,
+    from_code, is_lost);
   for (int i = 0; i < TUNER_LAYOUT_TUNERS; i++) show_words(i + 1, modules[i]);
 }
 
+int tuner_layout_is_lost(void) { return is_lost; }
+
 void tuner_layout_set_frequency(uint32_t *module, uint32_t kilohertz, uint32_t bandwidth_mhz) {
+  if (is_lost) return;
   module[request.frequency] = kilohertz;
   module[request.bandwidth] = bandwidth_mhz;
 }
@@ -119,6 +126,14 @@ static int fits(const uint32_t *module, const struct tuner_facts *facts, int can
     module[INPUT_BAND + candidate] == facts->input_band &&
     module[PARSER_BAND + candidate] == facts->input_band + 1 &&
     module[DEMODULATOR + candidate] == facts->demodulator;
+}
+
+static int no_tuner_has_a_band(uint32_t *const modules[TUNER_LAYOUT_TUNERS]) {
+  for (int i = 0; i < TUNER_LAYOUT_TUNERS; i++) {
+    const uint32_t band = modules[i][PARSER_BAND];
+    if (band && band <= HIGHEST_BAND) return 0;
+  }
+  return 1;
 }
 
 static int find_request_words(const uint32_t *module, uint32_t lock_call) {

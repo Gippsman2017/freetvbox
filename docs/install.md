@@ -251,4 +251,4 @@ There are [options for these](/building#installer-options), and a way to [instal
 
 ## Box checks
 
-Freetvbox is tested on factory version `1.0.1832`. If your box has another one, the installer checks it over and gives Freetvbox a trial start. If it can't start and record TV, the box goes back to Service Mode with the Fetch software, and your Fetch recordings aren't touched. On anything that isn't a Fetch Mighty, the installer stops before it changes a thing.
+Freetvbox is tested on factory version `1.0.1832`. If your box has another one, the installer checks it over and gives Freetvbox a trial start. If it can't start, record and play TV, the box goes back to Service Mode with the Fetch software, and your Fetch recordings aren't touched. On anything that isn't a Fetch Mighty, the installer stops before it changes a thing.

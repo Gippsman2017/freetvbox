@@ -65,7 +65,7 @@ quick_checks() {
   start host-preview ./ui/host/build-host.sh
   start host-plain-look sh tools/health/host-plain-look.sh
   start games-host-build ./freetvbox-games/build-host.sh
-  start unit-tests sh freetvboxd/tests/run.sh
+  start unit-tests env FREETVBOX_NEEDS_MAKER_LIBRARY=1 sh freetvboxd/tests/run.sh
   start web-app-tests sh tools/health/web-tests.sh
   start release-tests sh -c 'node --test tools/release.test.mjs'
   start installer-tests sh -c 'cd installer && npm test'

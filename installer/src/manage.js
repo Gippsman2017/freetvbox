@@ -11,6 +11,7 @@ import {deleteKeptSets, listKeptSets} from './kept.js'
 import {laterSources} from './install-choices.js'
 import {bringAcross} from './bring-across.js'
 import {ADMIN_USERNAME, askTvheadend, createClient} from './tvheadend.js'
+import {boxLogLines} from './log-lines.js'
 import {redactSecrets} from './redact.js'
 import {boxAdminLogin} from './admin-login.js'
 import {showLoginReport} from './login-report.js'
@@ -18,6 +19,8 @@ import {loadPayload, compatFiles} from './payload.js'
 import {assessCompatibility, checkLibrariesOnBox, readIdentity, FINGERPRINT_FILE}
   from './compat-check.js'
 import {buildFingerprint} from './compat.js'
+import {readBoxDetails} from './failure-report.js'
+import {runLibraryCheck} from './library-check.js'
 import {requireSameBox} from './same-box.js'
 import {canGoBackToFetch} from './back-to-fetch.js'
 import {withAdvice} from './ui.js'
@@ -48,9 +51,8 @@ export const doctor = async ({host}) => {
   for (const name of ['boot.log', 'boot.previous.log', 'dhcp.log']) {
     report[name] = (await shell.run(`tail -40 ${box.INSTALL_DIR}/${name} 2>/dev/null`)).output
   }
-  report.freetvboxdLog = (await shell.run(`tail -40 ${box.DATA_DIR}/freetvboxd.log 2>/dev/null ` +
-    `|| tail -40 ${box.DATA_DIR}/core.log 2>/dev/null ` +
-    `|| tail -40 ${box.DATA_DIR}/bridge.log 2>/dev/null`)).output
+  report.freetvboxdLog = boxLogLines((await shell.run(
+    `tail -n 1500 ${box.DATA_DIR}/freetvboxd.log 2>/dev/null`)).output).slice(-150).join('\n')
   report.starts = await startLogs(shell)
   for (const [name, path] of Object.entries(HISTORY_LOGS)) {
     report[name] = (await shell.run(`tail -60 ${path} 2>/dev/null`)).output
@@ -136,11 +138,15 @@ export const collectFingerprint = async ({host, ui}) => {
     const {hashes} = await box.fingerprint(shell)
     const environment = (await box.readEnvironment(shell)).values
     const identity = await readIdentity({shell, environment, tuners: described.tuners})
-    const {required, built} = compatFiles(await loadPayload().catch(() => null))
+    const {required, built, libraryCheck} = compatFiles(await loadPayload().catch(() => null))
     const symbols = required
       ? await ui.step('Check the box libraries', () => checkLibrariesOnBox({shell, required}))
       : null
-    return buildFingerprint({identity, hashes, symbols, installerBuilt: built})
+    const library = await ui.step('Check the box libraries keep their settings in place',
+      () => runLibraryCheck({shell, program: libraryCheck}))
+    const details = await readBoxDetails(shell)
+    return redactSecrets({...buildFingerprint({identity, hashes, symbols, library,
+      installerBuilt: built}), box: details})
   } finally {
     shell.close?.()
   }

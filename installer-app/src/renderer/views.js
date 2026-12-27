@@ -295,7 +295,7 @@ const confirm = ({box, facts, sources, source, answers = {}, notice, goingBack})
       <p class="facts-detail">${factsLine(facts)}</p>
     </div>
     ${facts.trial ? warningHtml(`Freetvbox is not tested on this factory version.
-      The first start is a trial. If Freetvbox does not start and record, the box goes back to
+      The first start is a trial. If Freetvbox does not start, record and play TV, the box goes back to
       Service Mode, with the Fetch software and your recordings still on it.`) : ''}
     ${facts.phoenixNotice ? warningHtml(escapeHtml(facts.phoenixNotice)) : ''}
     ${sourcesHtml({sources, source, answers, isOff: Boolean(goingBack)})}

@@ -72,6 +72,13 @@ compile_tests() {
     freetvboxd/pace.c
   compile copy_protection_test -Ifreetvboxd freetvboxd/tests/copy_protection_test.c \
     freetvboxd/copy_protection.c
+  compile input_shape_test -Ifreetvboxd -Iui freetvboxd/tests/input_shape_test.c \
+    freetvboxd/input_shape.c freetvboxd/remote.c freetvboxd/monotonic.c -lpthread
+  compile maker_places_test -Ifreetvboxd freetvboxd/tests/maker_places_test.c \
+    freetvboxd/maker_places.c freetvboxd/maker_code.c
+  compile maker_features_test -Ifreetvboxd freetvboxd/tests/maker_features_test.c \
+    freetvboxd/maker_features.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
+    freetvboxd/nexus_sizes.c freetvboxd/struct_size.c freetvboxd/bsa_sizes.c -lpthread
   compile tuner_layout_test -Ifreetvboxd freetvboxd/tests/tuner_layout_test.c \
     freetvboxd/tuner_layout.c
   compile lock_search_test -Ifreetvboxd freetvboxd/tests/lock_search_test.c \
@@ -283,14 +290,17 @@ compile_tests() {
   compile player_tempo_test -DPLAYBACK_TEMPO_SWITCHED_ON=1 -Ifreetvboxd -Iui \
     freetvboxd/tests/player_tempo_test.c freetvboxd/tests/player_stubs.c \
     freetvboxd/surround_sound.c freetvboxd/playback_tempo.c freetvboxd/playback_tempo_rules.c \
+    freetvboxd/tests/maker_pretend.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
     freetvboxd/timeshift_rules.c $player_parts -lpthread
   compile film_pause_test -DPLAYBACK_TEMPO_SWITCHED_ON=1 -Ifreetvboxd -Iui \
     freetvboxd/tests/film_pause_test.c freetvboxd/tests/player_stubs.c \
     freetvboxd/surround_sound.c freetvboxd/playback_tempo.c freetvboxd/playback_tempo_rules.c \
+    freetvboxd/tests/maker_pretend.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
     freetvboxd/timeshift_rules.c $player_parts -lpthread
   compile live_pause_test -DPLAYBACK_TEMPO_SWITCHED_ON=1 -Ifreetvboxd -Iui \
     freetvboxd/tests/live_pause_test.c freetvboxd/tests/player_stubs.c \
     freetvboxd/surround_sound.c freetvboxd/playback_tempo.c freetvboxd/playback_tempo_rules.c \
+    freetvboxd/tests/maker_pretend.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
     freetvboxd/timeshift_rules.c $player_parts -lpthread
   compile player_orders_test -include freetvboxd/tests/pretend_time.h \
     -DPLAYBACK_TEMPO_SWITCHED_ON=1 -Ifreetvboxd -Iui freetvboxd/tests/player_orders_test.c \
@@ -298,6 +308,7 @@ compile_tests() {
     freetvboxd/tests/player_stubs.c freetvboxd/player.c freetvboxd/vendor_player.c \
     freetvboxd/own_stream_player.c freetvboxd/own_stream_retry.c freetvboxd/pip_rules.c \
     freetvboxd/surround_sound.c freetvboxd/playback_tempo.c freetvboxd/playback_tempo_rules.c \
+    freetvboxd/tests/maker_pretend.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
     freetvboxd/timeshift_rules.c $player_parts -lpthread
   compile player_place_test -include freetvboxd/tests/pretend_time.h \
     -DPLAYBACK_TEMPO_SWITCHED_ON=1 -Ifreetvboxd -Iui freetvboxd/tests/player_place_test.c \
@@ -305,6 +316,7 @@ compile_tests() {
     freetvboxd/tests/player_stubs.c freetvboxd/player.c freetvboxd/vendor_player.c \
     freetvboxd/own_stream_player.c freetvboxd/own_stream_retry.c freetvboxd/pip_rules.c \
     freetvboxd/surround_sound.c freetvboxd/playback_tempo.c freetvboxd/playback_tempo_rules.c \
+    freetvboxd/tests/maker_pretend.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
     freetvboxd/timeshift_rules.c $player_parts -lpthread
   compile player_growing_test -include freetvboxd/tests/pretend_time.h \
     -DPLAYBACK_TEMPO_SWITCHED_ON=1 -Ifreetvboxd -Iui freetvboxd/tests/player_growing_test.c \
@@ -312,6 +324,7 @@ compile_tests() {
     freetvboxd/tests/player_stubs.c freetvboxd/player.c freetvboxd/vendor_player.c \
     freetvboxd/own_stream_player.c freetvboxd/own_stream_retry.c freetvboxd/pip_rules.c \
     freetvboxd/surround_sound.c freetvboxd/playback_tempo.c freetvboxd/playback_tempo_rules.c \
+    freetvboxd/tests/maker_pretend.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
     freetvboxd/timeshift_rules.c $player_parts -lpthread
   compile vendor_player_test -Ifreetvboxd -Iui freetvboxd/tests/vendor_player_test.c \
     freetvboxd/tests/player_stubs.c freetvboxd/timeshift_readers.c $player_parts -lpthread
@@ -655,6 +668,7 @@ run_32_bit_clock_tests() {
   fi
   docker run --rm --cap-add SYS_ADMIN --security-opt apparmor=unconfined -v "$PWD":/v \
     freetvbox-re sh /v/freetvboxd/tests/clock_wrap_arm.sh
+  docker run --rm -v "$PWD":/v freetvbox-re sh /v/freetvboxd/tests/maker_library_arm.sh
 }
 
 run_watchdog_test() {

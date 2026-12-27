@@ -258,6 +258,7 @@ void ui_live_logos_changed(void);
 void ui_guide_logos_changed(void);
 void ui_guide_sheet_set_pictures_enabled(int enabled);
 int ui_guide_sheet_picture_opa(void);
+int ui_guide_sheet_description_top(void);
 
 lv_obj_t *ui_card(lv_obj_t *parent, int width, int height);
 void ui_welcome_show_hint(int paused);

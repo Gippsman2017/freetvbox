@@ -114,10 +114,26 @@ int main(void) {
   words[2][12 + 7] = 0;
   expect(tuner_layout_find(modules, facts) == -1, "one tuner that differs is no match");
   fill_1832();
+  for (int i = 0; i < TUNER_LAYOUT_TUNERS; i++) words[i][11] = 40;
+  tuner_layout_use(modules, config(4), NOT_ON_THIS_COMPUTER);
+  uint32_t before[WORDS];
+  memcpy(before, words[0], sizeof before);
+  tuner_layout_set_frequency(modules[0], 177500, 7);
+  expect(tuner_layout_is_lost() && !memcmp(before, words[0], sizeof before),
+    "nothing is written when no tuner has its own settings");
+  for (int i = 0; i < TUNER_LAYOUT_TUNERS; i++) words[i][11] = 7;
+  tuner_layout_use(modules, config(4), NOT_ON_THIS_COMPUTER);
+  expect(!tuner_layout_is_lost(), "other bands do not stop the tuners");
+  fill_1832();
+  words[1][12] = 0x70;
+  tuner_layout_use(modules, config(4), NOT_ON_THIS_COMPUTER);
+  expect(!tuner_layout_is_lost(), "one other address alone does not stop the tuners");
   tuner_layout_use(modules, "no-such-file.cfg", NOT_ON_THIS_COMPUTER);
   expect(tuner_layout_parser_band(modules[1]) == 2, "usual places without the file");
   expect(tuner_layout_read_facts(config(3), facts) == 3 &&
     tuner_layout_find(modules, facts) == -1, "three tuners are not enough");
+  tuner_layout_use(modules, config(3), NOT_ON_THIS_COMPUTER);
+  expect(!tuner_layout_is_lost(), "an unread file does not stop the tuners");
   check_tune_code();
   remove("tuner-layout-test.cfg");
   if (!failures) printf("tuner_layout_test ok\n");

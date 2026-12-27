@@ -32,14 +32,17 @@ import {showProgress} from './search-progress.js'
 import {ensureSshKey} from './ssh-key.js'
 import {assessCompatibility, readIdentity, saveTrialResult, removeTrialFilesCommand}
   from './compat-check.js'
+import {boxLogLines} from './log-lines.js'
 import {redactSecrets} from './redact.js'
 import {checkIdentity, stopReason, trialRecordingProblem, trialFailureMessage} from './compat.js'
 import {compatFiles} from './payload.js'
+import {askBoxWith, readPlayerAt, remotePart, trialTvProblem, tryTv} from './trial-tv.js'
 import {tidyComputerCopies} from './kept.js'
 import {askSources} from './ask-sources.js'
 import {bringAcross} from './bring-across.js'
 import {installSourcesOn} from './install-choices.js'
 import {showBootSplash, splashShown, BOOT_SPLASH_FILE} from './boot-splash.js'
+import {makeFailureReport, remoteCommand, saveFailureReport} from './failure-report.js'
 import {copyDiskMessage} from './disk-message.js'
 import {chooseSource, saveUpdateSource} from './kit-source.js'
 import {holdTvDuring} from './install-hold.js'
@@ -92,6 +95,12 @@ const installOver = async ({host, expected, ui, options, look, payload, fetchImp
   })
   const assessment = await assessCompatibility({shell, facts, ui, compat: compatFiles(payload),
     options})
+  if (['symbols', 'library'].includes(assessment.decision.reason)) {
+    const file = await reportFailure({shell, ui, assessment, failedPart: 'the library check',
+      reason: stopReason(assessment)})
+    if (file) ui.info(`The report is saved in ${file}.`)
+    shell.close?.()
+  }
   requireInstallable(assessment)
   await requireStickOut({signs: facts.phoenix, ui, ignore: options.ignorePhoenixStick})
     .catch((error) => {
@@ -179,11 +188,12 @@ const installConfirmed = async ({host, ui, options, payload, shell, facts, asses
     await showLoginReport({error, shell: trialRun.session, ui})
     if (!trial) throw error
     await tvHold.release()
-    return failTrial({error, ui, facts, assessment, session: trialRun.session})
+    return failTrial({error, ui, facts, assessment, trialRun})
   })
   if (trial) {
     const file = await saveTrialResult({mac: facts.mac, fingerprint: assessment.fingerprint,
-      trial: {result: 'passed', recording: summary.recording}})
+      trial: {result: 'passed', parts: summary.tv,
+        recording: {channel: summary.recording.channel, bytes: summary.recording.bytes}}})
     ui.info(`The trial boot passed. The fingerprint is saved in ${file}.`)
   }
   const tvhUrl = `http://${address}:9981`
@@ -222,8 +232,9 @@ export const finishOnBox = async ({ui, session, restart}) => {
   if (restart) await ui.step('Restart once more to prove everything starts by itself', restart)
 }
 
-const runFirstBoot = async ({ui, facts, secrets, payload, options, host, needsCommit, trial,
+const runFirstBoot = async ({ui: givenUi, facts, secrets, payload, options, host, needsCommit, trial,
   trialRun, tvHold}) => {
+  const ui = noteSteps({ui: givenUi, trialRun})
   const address = await ui.step('Wait for the box to come back on the network',
     () => waitForBox({mac: facts.mac, previousHost: host, phoenix: facts.phoenix,
       isKept: !needsCommit}))
@@ -264,14 +275,57 @@ const runFirstBoot = async ({ui, facts, secrets, payload, options, host, needsCo
     password: secrets.tvheadendPassword, loginSource: secrets.loginSource})
   if (trial || !options.skipRecordingTest) {
     summary.recording = await ui.step('Record a 30 second test',
-      () => tvh.recordTest({client: admin(), seconds: 30}))
+      () => tvh.recordTest({client: admin(), seconds: 30, keep: Boolean(trial)}))
   }
   const recordingProblem = trial && trialRecordingProblem(summary.recording)
-  if (recordingProblem) throw new Error(recordingProblem)
-  await ui.step('Wait for TVHeadend to restart with the live channel list',
-    () => finishTvheadendSetup({shell: session, client: admin()}))
+  await withoutTestLeft({client: admin(), uuid: summary.recording?.uuid, work: async () => {
+    if (recordingProblem) throw new Error(recordingProblem)
+    await ui.step('Wait for TVHeadend to restart with the live channel list',
+      () => finishTvheadendSetup({shell: session, client: admin()}))
+    if (!trial) return
+    summary.tv = await ui.step('Try live TV, a channel change and the test recording',
+      () => tryTvOnBox({shell: session, address, tvHold, trialRun,
+        recording: summary.recording, isInstalled: Boolean(facts.installed)}))
+    summary.tv.forEach((part) => ui.info(partLine(part)))
+  }})
   if (needsCommit && trial) await confirm()
   return {address, session, summary: {...summary, alpine}}
+}
+
+const noteSteps = ({ui, trialRun}) => Object.assign(Object.create(ui), {
+  step: (name, work) => {
+    trialRun.step = name
+    return ui.step(name, work)
+  },
+})
+
+const partLine = ({part, result, detail, channel}) =>
+  `${part}${channel ? ` (${channel})` : ''}: ${result}, ${detail}`
+
+export const withoutTestLeft = async ({client, uuid, work}) => {
+  try {
+    return await work()
+  } finally {
+    if (uuid) await tvh.deleteTest({client, uuid}).catch(() => null)
+  }
+}
+
+export const tryTvOnBox = async ({shell, address, tvHold, trialRun, recording,
+  isInstalled, play = tryTv}) => {
+  await tvHold.release()
+  const parts = await play({channels: recording.channels, recording: recording.uuid,
+    askBox: askBoxWith(shell), readPlayer: readPlayerAt(address)})
+  const remote = await shell.run(remoteCommand()).catch(() => ({output: ''}))
+  parts.push(remotePart(remote.output))
+  trialRun.parts = parts
+  const problem = trialTvProblem(parts)
+  if (problem && !isInstalled) {
+    trialRun.step = parts.find(({result}) => result === 'failed').part
+    throw new Error(problem)
+  }
+  await tvHold.hold()
+  tvHold.beatAt(address)
+  return parts
 }
 
 export const saveReleaseSource = async ({shell, source, env = process.env}) => {
@@ -283,34 +337,51 @@ export const saveReleaseSource = async ({shell, source, env = process.env}) => {
 export const TRIAL_REVERTED = 'trial-reverted'
 export const TRIAL_FAILED = 'trial-failed'
 
-const failTrial = async ({error, ui, facts, assessment, session}) => {
+const failTrial = async ({error, ui, facts, assessment, trialRun}) => {
+  const {session, step, parts} = trialRun
   const cause = error.cause?.message || error.message
   await saveTrialResult({mac: facts.mac, fingerprint: assessment.fingerprint,
-    trial: {result: 'failed', reason: cause}})
+    trial: {result: 'failed', reason: cause, failedPart: step, parts}})
+  const report = await reportFailure({shell: session, ui, assessment, failedPart: step,
+    reason: cause, parts})
   if (session) await showTunerLog({shell: session, ui})
   const reverted = session
     ? await ui.step('Put the box back to Service Mode with the Fetch software',
       () => revertTrial({shell: session, facts})).catch(() => null)
     : null
-  throw trialStopped({reverted, factoryVersion: facts.identity.factoryVersion, cause})
+  throw trialStopped({reverted, factoryVersion: facts.identity.factoryVersion, cause, report})
+}
+
+const reportFailure = async ({shell, ui, assessment, ...failure}) => {
+  try {
+    const report = await makeFailureReport({shell, fingerprint: assessment.fingerprint, ...failure})
+    return await saveFailureReport({report})
+  } catch (error) {
+    ui.warn(`The report could not be saved: ${error.message}`)
+    return null
+  }
 }
 
 export const showTunerLog = async ({shell, ui}) => {
-  const {output} = await shell.run('readlink /home/hybroad/share/.DTV_frontend_config.cfg; ' +
-    `grep -iE 'tuner|tune|frontend|mxl|i2c' ${box.DATA_DIR}/freetvboxd.log 2>/dev/null | head -${TUNER_LOG_LINES}`)
-    .catch(() => ({output: ''}))
-  const lines = [...new Set(output.split('\n').map((line) => line.trim()).filter(Boolean))]
+  const read = (command) => shell.run(command).then(({output}) => output, () => '')
+  const config = await read('readlink /home/hybroad/share/.DTV_frontend_config.cfg')
+  const log = await read(`grep -aE '^FREETVBOXD (TUNER|TUNE_|FRONTEND)' ` +
+    `${box.DATA_DIR}/freetvboxd.log 2>/dev/null | head -${TUNER_LOG_LINES}`)
+  const lines = [...new Set([config.trim(), ...boxLogLines(log)].filter(Boolean))]
   if (lines.length) ui.info(`Tuner log of the box:\n${redactSecrets(lines.join('\n'))}`)
 }
 
 const TUNER_LOG_LINES = 400
 
-export const trialStopped = ({reverted, ...details}) => withAdvice(
+export const trialStopped = ({reverted, report = null, ...details}) => withAdvice(
   Object.assign(new Error(trialFailureMessage(details)), {code: reverted ? TRIAL_REVERTED : TRIAL_FAILED}),
-  trialAdvice({reverted}))
+  trialAdvice({reverted, reportFile: report}))
 
-const trialAdvice = ({reverted}) => {
-  const report = 'Run "freetvbox fingerprint" and add its output to a bug report.'
+const trialAdvice = ({reverted, reportFile}) => {
+  const report = reportFile
+    ? `Add this file to a bug report: ${reportFile}. It holds no passwords, serial number or MAC ` +
+      'address.'
+    : 'Run "freetvbox fingerprint" and add its output to a bug report.'
   if (!reverted) {
     return 'The boot settings were never confirmed, so switching the box off at the wall and on ' +
       `again returns it to Service Mode with the Fetch software. ${report}`
@@ -626,7 +697,7 @@ const showUntestedWarning = ({ui, assessment}) => {
     'checks, but some features can fail.')
   if (assessment.decision.verdict === 'install-trial') {
     ui.info('The first start is a trial. The installer keeps the new boot settings only if ' +
-      'Freetvbox starts and a 30-second test recording gets TV data. If not, the box goes back ' +
+      'Freetvbox starts, records 30 seconds, and plays live TV and the recording. If not, the box goes back ' +
       'to Service Mode with the Fetch software.')
   }
   ui.line()

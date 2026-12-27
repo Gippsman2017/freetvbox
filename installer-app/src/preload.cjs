@@ -10,6 +10,7 @@ const subscribe = (channel) => (listener) => {
 
 contextBridge.exposeInMainWorld('freetvbox', {
   appInfo: invoke('app:info'),
+  windowDrawn: invoke('window:drawn'),
   findBoxes: invoke('boxes:find'),
   connectToBox: invoke('boxes:connect'),
   hasNearbyBox: invoke('boxes:nearby'),

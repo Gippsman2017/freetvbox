@@ -1,5 +1,4 @@
 #define _GNU_SOURCE
-#include <dlfcn.h>
 #include <errno.h>
 #include <math.h>
 #include <pthread.h>
@@ -12,6 +11,8 @@
 #include <time.h>
 #include <unistd.h>
 #include "lvgl.h"
+#include "maker_codecs.h"
+#include "maker_library.h"
 #include "media_screen.h"
 #include "monotonic.h"
 #include "ui.h"
@@ -47,6 +48,7 @@
 #include "bt_keymap.h"
 #include "infrared_hold.h"
 #include "key_dedupe.h"
+#include "input_shape.h"
 #include "library.h"
 #include "live_clash_notice.h"
 #include "live_takeback.h"
@@ -159,7 +161,7 @@ int yhw_board_exitFakeStandby(void);
 #define EVENT_RELEASE 1
 #define DATA_FOLDER "/tmp/sda1/freetvbox"
 #define EVENT_REPEAT 2
-#define EVENT_NOT_TRANSLATED -1
+#define ODD_EVENTS_LOGGED 6
 #define EVENT_HOTPLUG_CODE 0x2f
 #define EVENT_HOTPLUG_RAW 0x10000
 #define REMOTE_KEYS_FILE "/tmp/sda1/freetvbox/remote-keys.txt"
@@ -188,12 +190,6 @@ int yhw_board_exitFakeStandby(void);
 #define STANDBY_CAUSE_FILE "/tmp/sda1/freetvbox/standby-cause"
 #define CAPTION_POLL_MS 100
 #define CAPTION_TEXT 256
-#define SETTOP_GRAPHIC_MODE_OFFSET 144
-#define SETTOP_FRAMEBUFFER_COUNT_OFFSET 68
-#define SETTOP_SD_DISPLAY_OFFSET 232
-#define SETTOP_HD_FRAMEBUFFERS_OFFSET 420
-#define SETTOP_SD_FRAMEBUFFERS_OFFSET 428
-#define SETTOP_HD_FRAMEBUFFER_INDEX_OFFSET 436
 #define FLIP_WAIT_US 25000
 #define FLIP_POLL_US 250
 #define BLIT_WAIT_SECONDS 8
@@ -327,7 +323,6 @@ static int framebuffers = 1;
 static int presented_once;
 static uint32_t last_present_refresh;
 static uint32_t last_blit_us = EXPECTED_BLIT_US;
-static const uint8_t *settop_params;
 static struct present_health present_health;
 static int32_t last_present_index = -1;
 static uint32_t stale_buffers;
@@ -369,6 +364,8 @@ static int resize_screen(int width, int height);
 static void restore_screen(void);
 static void *ui_thread(void *argument);
 static void *input_thread(void *argument);
+static void note_odd_event(const word *event, word kind, word code);
+static void note_odd_result(int result, int interrupted, word raw);
 static int under_game_picture(const lv_area_t *area, const uint8_t *pixels);
 static void keep_kids_warning(const lv_area_t *area, const uint8_t *pixels);
 static void show_kids_warning_over_game(void);
@@ -682,29 +679,30 @@ static uint32_t video_pixel(const struct video_capture *video, int x, int y);
 static uint32_t blend_over(uint32_t top, uint32_t bottom);
 
 #define WELCOME_CANNOT_PLAY "The welcome video can't be played"
-#define INIT_SETTINGS_HDCP_FIRST 76
-#define INIT_SETTINGS_HDCP_COUNT 4
-#define INIT_SETTINGS_GRAPHIC_BUFFERS 68
+#define COPY_PROTECTION_OFF 0
 #define WANTED_FRAMEBUFFERS 2
 
 static volatile int hdcp_disabled;
 
-static void disable_hdcp(uint8_t *settings);
-static void ask_for_two_framebuffers(uint8_t *settings);
+static int put_init_setting(uint8_t *settings, enum maker_place place, int32_t wanted);
 
 static void apply_init_settings(uint8_t *settings) {
-  disable_hdcp(settings);
-  ask_for_two_framebuffers(settings);
+  hdcp_disabled = !put_init_setting(settings, MAKER_HDCP_MODE, COPY_PROTECTION_OFF);
+  if (maker_can(MAKER_TWO_FRAMEBUFFERS)) {
+    put_init_setting(settings, MAKER_BUFFER_COUNT, WANTED_FRAMEBUFFERS);
+  }
 }
 
-static void disable_hdcp(uint8_t *settings) {
-  memset(settings + INIT_SETTINGS_HDCP_FIRST, 0, INIT_SETTINGS_HDCP_COUNT);
-  hdcp_disabled = 1;
-}
-
-static void ask_for_two_framebuffers(uint8_t *settings) {
-  const int32_t wanted = WANTED_FRAMEBUFFERS;
-  memcpy(settings + INIT_SETTINGS_GRAPHIC_BUFFERS, &wanted, sizeof wanted);
+static int put_init_setting(uint8_t *settings, enum maker_place place, int32_t wanted) {
+  const int offset = maker_settings_offset(place);
+  uint32_t held = 0;
+  if (offset >= 0) memcpy(&held, settings + offset, sizeof held);
+  if (offset < 0 || !maker_place_holds(&maker_library_read()->places, place, held)) {
+    printf("FREETVBOXD START_SETTING NAME=%s NOT_WRITTEN\n", maker_place_name(place));
+    return -1;
+  }
+  memcpy(settings + offset, &wanted, sizeof wanted);
+  return 0;
 }
 
 int display_hdcp_disabled(void) {
@@ -715,8 +713,11 @@ int display_board_init(void) {
   const char *zone = getenv("TZ");
   char saved_zone[UI_TEXT] = {0};
   if (zone) snprintf(saved_zone, sizeof saved_zone, "%s", zone);
+  maker_library_report(0);
   yhw_board_setInitSettingsCallback(apply_init_settings);
   const int rc = yhw_board_init();
+  maker_library_check_running();
+  maker_codecs_report();
   if (saved_zone[0]) setenv("TZ", saved_zone, 1);
   tzset();
   return rc;
@@ -733,7 +734,6 @@ int display_start(const char *version, display_read_tuners_fn tuners) {
     player_set_surround_sound(settings_surround_sound());
   }
   if (open_layer(wanted && display_output_wants_sharp_ui())) return 1;
-  settop_params = dlsym(RTLD_DEFAULT, "gSettopParams");
   framebuffers = 0;
   refresh_framebuffers();
   printf("FREETVBOXD VSYNC START=%d\n", vsync_start());
@@ -762,11 +762,13 @@ static void refresh_framebuffers(void) {
 
 static struct framebuffer_set read_framebuffers(void) {
   struct framebuffer_set set = {0};
-  if (!settop_params) return set;
-  memcpy(&set.count, settop_params + SETTOP_FRAMEBUFFER_COUNT_OFFSET, sizeof set.count);
-  memcpy(set.hd, settop_params + SETTOP_HD_FRAMEBUFFERS_OFFSET, sizeof set.hd);
-  memcpy(set.sd, settop_params + SETTOP_SD_FRAMEBUFFERS_OFFSET, sizeof set.sd);
-  memcpy(&set.sd_display, settop_params + SETTOP_SD_DISPLAY_OFFSET, sizeof set.sd_display);
+  if (!maker_can(MAKER_TWO_FRAMEBUFFERS)) return set;
+  set.count = (int32_t)maker_word(MAKER_BUFFER_COUNT);
+  for (int i = 0; i < WANTED_FRAMEBUFFERS; i++) {
+    set.hd[i] = (void *)(uintptr_t)maker_word_at(MAKER_HD_FRAMEBUFFERS, i);
+    set.sd[i] = (void *)(uintptr_t)maker_word_at(MAKER_SD_FRAMEBUFFERS, i);
+  }
+  set.sd_display = maker_handle(MAKER_SD_DISPLAY);
   return set;
 }
 
@@ -828,9 +830,7 @@ static int resize_screen(int width, int height) {
 
 static void restore_screen(void) {
   if (!resize_screen(UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT)) return;
-  const uint8_t *settop = dlsym(RTLD_DEFAULT, "gSettopParams");
-  if (!settop) return;
-  const int mode = *(const int *)(settop + SETTOP_GRAPHIC_MODE_OFFSET);
+  const int mode = (int)maker_word(MAKER_GRAPHIC_MODE);
   const int created = ys_graphic_create(mode, 0, 0);
   printf("FREETVBOXD UI FRAMEBUFFER RECREATED MODE=%d RC=%d FRAMEBUFFER_RC=%d\n", mode, created,
     ygp_layer_recreate_framebuffer());
@@ -1129,30 +1129,57 @@ static void *ui_thread(void *argument) {
   return NULL;
 }
 
-static void push_other_remote(void) {
-  if (!yhw_input_getIRkey_ori) return;
-  if (!button_capture_active() && !remote_buttons_use_other_remote()) return;
-  remote_push_other_remote((uint32_t)yhw_input_getIRkey_ori());
+static word raw_other_button(int result, int interrupted) {
+  const int in_use = button_capture_active() || remote_buttons_use_other_remote();
+  if (!yhw_input_getIRkey_ori || !input_wants_raw_button(result, interrupted, in_use)) return 0;
+  return (word)yhw_input_getIRkey_ori();
+}
+
+static void note_odd_event(const word *event, word kind, word code) {
+  static int noted;
+  if (input_shape_known(kind, code) || noted >= ODD_EVENTS_LOGGED) return;
+  noted++;
+  char text[INPUT_SHAPE_TEXT];
+  input_shape_text(event, text, sizeof text);
+  printf("FREETVBOXD INPUT ODD_EVENT WORDS=%s\n", text);
+}
+
+static void note_odd_result(int result, int interrupted, word raw) {
+  static struct input_notes notes;
+  if (!input_result_is_new(&notes, result, interrupted)) return;
+  if (result == INPUT_NOT_TRANSLATED) {
+    printf("FREETVBOXD INPUT NOT_TRANSLATED REMOTE=%x\n", (unsigned)input_shape_remote(raw));
+  } else printf("FREETVBOXD INPUT RESULT=%d\n", result);
 }
 
 static void *input_thread(void *argument) {
   (void)argument;
+  const struct maker_event_layout *layout = &maker_library_read()->places.event;
   for (;;) {
-    word event[8] = {0};
+    word event[MAKER_EVENT_ROOM] = {0};
     errno = 0;
     const int result = yhw_input_getEvent(event, 1000);
-    if (result == EVENT_NOT_TRANSLATED && errno != EINTR) push_other_remote();
-    if (result) continue;
+    if (result) {
+      const int interrupted = errno == EINTR;
+      const word raw = raw_other_button(result, interrupted);
+      if (raw) remote_push_other_remote(raw);
+      note_odd_result(result, interrupted, raw);
+      continue;
+    }
+    const word kind = event[layout->kind];
+    const word code = event[layout->code];
+    const word raw = event[layout->raw];
+    note_odd_event(event, kind, code);
     char input[REMOTE_INPUT_TEXT];
-    remote_input_text(event[3], event[4], input, sizeof input);
-    printf("FREETVBOXD KEY %s KIND=%u AT_MS=%lld\n", input, (unsigned)event[2],
+    remote_input_text(code, raw, input, sizeof input);
+    printf("FREETVBOXD KEY %s KIND=%u AT_MS=%lld\n", input, (unsigned)kind,
       (long long)monotonic_ms());
-    if (event[2] == EVENT_RELEASE) continue;
-    if (event[3] == EVENT_HOTPLUG_CODE && event[4] == EVENT_HOTPLUG_RAW) {
+    if (kind == EVENT_RELEASE) continue;
+    if (code == EVENT_HOTPLUG_CODE && raw == EVENT_HOTPLUG_RAW) {
       tv_cec_note_hotplug();
       display_output_note_hotplug();
     }
-    remote_push_input(event[3], event[4], event[2] == EVENT_REPEAT);
+    remote_push_input(code, raw, kind == EVENT_REPEAT);
   }
   return NULL;
 }
@@ -1341,8 +1368,7 @@ static int flipped_since_last_present(void) {
 }
 
 static int32_t framebuffer_index(void) {
-  if (!settop_params) return -1;
-  return *(const volatile int32_t *)(settop_params + SETTOP_HD_FRAMEBUFFER_INDEX_OFFSET);
+  return (int32_t)maker_word(MAKER_HD_FRAMEBUFFER_INDEX);
 }
 
 static void present_layer_left_by_game(void) {

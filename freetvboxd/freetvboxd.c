@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -17,7 +18,9 @@
 #include "freetvboxd.h"
 #include "apps_tuners.h"
 #include "bluetooth.h"
+#include "maker_library.h"
 #include "monotonic.h"
+#include "nexus_sizes.h"
 #include "voice.h"
 #include "welcome_video.h"
 #include "boot_cause.h"
@@ -121,7 +124,6 @@
 
 typedef uint32_t word;
 
-void NEXUS_Platform_GetDefaultSettings(void *settings);
 int NEXUS_Platform_Init_tagged(void *settings, const void *memory_settings, word version,
   word api_version, word struct_size);
 int DTV_frontend_init(void);
@@ -157,14 +159,12 @@ void *NEXUS_PidChannel_Open(word parser_band, uint16_t pid, const void *settings
 void NEXUS_PidChannel_Close(void *pid_channel);
 
 #define NEXUS_ANY_ID 0xfefefefeU
-#define PLATFORM_VERSION 0x17c9fU
-#define PLATFORM_API_VERSION 0xf02U
 #define AUDIO_SWITCH_WAIT_MS 1500
-#define PLATFORM_STRUCT_SIZE 0x1060U
-#define PLATFORM_OPEN_FRONTENDS_BYTE 3
 #define RECPUMP_DATA_READY_CALLBACK 1
 #define RECPUMP_DATA_BUFFER_SIZE 2
 #define RECPUMP_LARGE_BUFFER (12U * 188U * 4096U + 68U)
+#define RECPUMP_SMALLEST_BUFFER (64U * 1024U)
+#define CALLBACK_WORDS 3
 #define RECPUMP_DATA_READY_CONTEXT 2
 #define RECPUMP_DATA_READY_PARAM 3
 #define STALL_LOG_MS 200
@@ -197,7 +197,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.8"
+#define FREETVBOXD_VERSION "1.0.9"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -249,7 +249,7 @@ struct mux {
   word pump_settings[1024];
   volatile unsigned callback_counts[3];
   volatile unsigned parser_counts[3];
-  word parser_settings[64];
+  word parser_settings[1024];
 };
 
 struct slot {
@@ -287,7 +287,6 @@ static pthread_mutex_t frontend_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t connections_lock = PTHREAD_MUTEX_INITIALIZER;
 static int connections;
 static int connections_full;
-static word platform_settings[4096];
 static char box_mac[18] = "unknown";
 static int tuners_ready;
 static int tuners_resting;
@@ -297,6 +296,7 @@ static int last_strength[TUNERS];
 static int last_quality[TUNERS];
 
 static int initialise_hardware(void);
+static int platform_result = -1;
 static int signal_read_wanted(const struct slot *slot);
 static void rest_or_wake_tuners(void);
 static int all_tuners_idle(void);
@@ -630,8 +630,21 @@ static int display_wanted(void) {
   return flag && *flag == '1';
 }
 
+int NEXUS_Platform_Init_tagged(void *settings, const void *memory_settings, word version,
+  word api_version, word struct_size) {
+  int (*real_init)(void *, const void *, word, word, word);
+  *(void **)&real_init = dlsym(RTLD_NEXT, "NEXUS_Platform_Init_tagged");
+  platform_result = real_init
+    ? real_init(settings, memory_settings, version, api_version, struct_size)
+    : -1;
+  say("MAKER_START", "RC=%d VERSION=%u API=%#x SIZE=%u", platform_result, version, api_version,
+    struct_size);
+  return platform_result;
+}
+
 static int initialise_platform(void) {
   chip_watchdog_note_nexus_opened();
+  maker_library_read();
   if (display_wanted()) {
     const int board = display_board_init();
     say("BOARD_INIT", "RC=%d HDCP_DISABLED=%d", board, display_hdcp_disabled());
@@ -642,10 +655,9 @@ static int initialise_platform(void) {
     network_start();
     return 0;
   }
-  NEXUS_Platform_GetDefaultSettings(platform_settings);
-  ((unsigned char *)platform_settings)[PLATFORM_OPEN_FRONTENDS_BYTE] = 0;
-  const int platform = NEXUS_Platform_Init_tagged(platform_settings, NULL, PLATFORM_VERSION,
-    PLATFORM_API_VERSION, PLATFORM_STRUCT_SIZE);
+  int (*const start)(void) = (int (*)(void))(uintptr_t)maker_function("ys_board_init");
+  const int asked = start ? start() : -1;
+  const int platform = asked ? asked : platform_result;
   say("PLATFORM_INIT", "RC=%d", platform);
   return platform ? 10 : 0;
 }
@@ -3287,6 +3299,10 @@ static void *stream_worker(void *argument) {
 }
 
 static int start_tune(struct slot *slot) {
+  if (tuner_layout_is_lost()) {
+    say("TUNE_REFUSED", "TUNER=%d REASON=TUNER_LAYOUT_LOST", slot->tag);
+    return -1;
+  }
   tuner_layout_set_frequency(slot->module, slot->frequency_hz / 1000, slot->bandwidth_mhz);
   const int rc = DTV_frontend_Tune(slot->module);
   if (rc) {
@@ -3363,9 +3379,22 @@ static int lock_alone(struct slot *slot) {
   return locked;
 }
 
+static int looks_like_a_buffer_size(word bytes) {
+  return bytes >= RECPUMP_SMALLEST_BUFFER && bytes <= RECPUMP_LARGE_BUFFER;
+}
+
+static int words_are_empty(const word *settings, int first, int count) {
+  for (int i = 0; i < count; i++) if (settings[first + i]) return 0;
+  return 1;
+}
+
 static void *open_recpump(word *settings) {
   NEXUS_Recpump_GetDefaultOpenSettings(settings);
   const word default_size = settings[RECPUMP_DATA_BUFFER_SIZE];
+  if (!looks_like_a_buffer_size(default_size)) {
+    say("RECPUMP_USUAL_BUFFER", "WORD=%u", default_size);
+    return NEXUS_Recpump_Open(NEXUS_ANY_ID, settings);
+  }
   settings[RECPUMP_DATA_BUFFER_SIZE] = RECPUMP_LARGE_BUFFER;
   void *pump = NEXUS_Recpump_Open(NEXUS_ANY_ID, settings);
   if (pump) return pump;
@@ -3398,11 +3427,29 @@ static void count_parser_callback(void *context, int param) {
   if (param >= 0 && param < 3) __sync_fetch_and_add(&mux->parser_counts[param], 1);
 }
 
+static int is_free_for(word value, void (*callback)(void *, int)) {
+  return !value || value == (word)(uintptr_t)callback;
+}
+
+static int parser_callbacks_fit(const struct mux *mux) {
+  void *const band = (void *)(uintptr_t)mux->parser_band;
+  if (!nexus_size_fits(NEXUS_SIZE_PARSER_BAND, band)) return 0;
+  for (int i = 0; i < 3; i++) {
+    const word callback = mux->parser_settings[parser_callback_words[i]];
+    if (!is_free_for(callback, count_parser_callback)) return 0;
+  }
+  return 1;
+}
+
 static void watch_parser_band(struct mux *mux) {
   NEXUS_ParserBand_GetSettings(mux->parser_band, mux->parser_settings);
   const unsigned char *flags = (const unsigned char *)mux->parser_settings;
   say("PARSER_BAND", "BAND=%u SOURCE=%u INPUT=%u CC_CHECK=%u TEI_IGNORE=%u", mux->parser_band,
     mux->parser_settings[0], mux->parser_settings[1], flags[24], flags[25]);
+  if (!parser_callbacks_fit(mux)) {
+    say("PARSER_BAND", "BAND=%u ERROR_COUNTERS=OFF", mux->parser_band);
+    return;
+  }
   for (int i = 0; i < 3; i++) {
     const int word_index = parser_callback_words[i];
     mux->parser_settings[word_index] = (word)(uintptr_t)count_parser_callback;
@@ -3420,8 +3467,10 @@ static void count_callback(void *context, int param) {
 }
 
 static void watch_callbacks(struct mux *mux) {
+  if (!nexus_size_fits(NEXUS_SIZE_RECPUMP, mux->pump)) return;
   for (int i = 0; i < 3; i++) {
     const int word_index = watched_callback_words[i];
+    if (!words_are_empty(mux->pump_settings, word_index, CALLBACK_WORDS)) continue;
     mux->pump_settings[word_index] = (word)(uintptr_t)count_callback;
     mux->pump_settings[word_index + 1] = (word)(uintptr_t)mux;
     mux->pump_settings[word_index + 2] = (word)i;
@@ -3443,9 +3492,12 @@ static int open_pump(struct mux *mux) {
   NEXUS_PidChannel_GetDefaultSettings(mux->pid_settings);
   NEXUS_Recpump_GetDefaultAddPidChannelSettings(mux->add_settings);
   NEXUS_Recpump_GetSettings(mux->pump, mux->pump_settings);
-  mux->pump_settings[RECPUMP_DATA_READY_CALLBACK] = (word)(uintptr_t)ignore_data_ready;
-  mux->pump_settings[RECPUMP_DATA_READY_CONTEXT] = 0;
-  mux->pump_settings[RECPUMP_DATA_READY_PARAM] = 0;
+  if (words_are_empty(mux->pump_settings, RECPUMP_DATA_READY_CALLBACK, CALLBACK_WORDS)) {
+    mux->pump_settings[RECPUMP_DATA_READY_CALLBACK] = (word)(uintptr_t)ignore_data_ready;
+  } else {
+    say("RECPUMP_SETTINGS", "DATA_READY_WORD=%#x KEPT",
+      mux->pump_settings[RECPUMP_DATA_READY_CALLBACK]);
+  }
   watch_callbacks(mux);
   return NEXUS_Recpump_SetSettings(mux->pump, mux->pump_settings) ? 27 : 0;
 }

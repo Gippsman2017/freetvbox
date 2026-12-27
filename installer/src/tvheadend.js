@@ -166,12 +166,13 @@ export const removeOrphanChannels = async ({client}) => {
   return orphans.length
 }
 
-export const recordTest = async ({client, seconds = 30}) => {
+export const recordTest = async ({client, seconds = 30, keep = false}) => {
   const channels = (await client.call('channel/grid?limit=1000')).entries
   const tags = (await client.call('channeltag/grid?limit=100')).entries
   const tvTag = tags.find((tag) => /^TV channels$/i.test(tag.name))?.uuid
   const tvChannels = tvTag ? channels.filter((c) => (c.tags || []).includes(tvTag)) : channels
   const channel = tvChannels.find((c) => /HD/.test(c.name)) || tvChannels[0] || channels[0]
+  const others = tvChannels.filter((each) => each !== channel)
   if (!channel) throw new Error('No channels to test a recording with.')
   const start = Math.floor(Date.now() / 1000) + 10
   const {uuid} = await client.call('dvr/entry/create', {conf: {channel: channel.uuid, start,
@@ -183,8 +184,13 @@ export const recordTest = async ({client, seconds = 30}) => {
     const done = (await client.call('dvr/entry/grid_finished?limit=50')).entries
       .find((entry) => entry.uuid === uuid)
     if (done) {
-      await client.call('idnode/delete', {uuid})
-      return {channel: channel.name, bytes: done.filesize, errors: done.errors}
+      const recording = {channel: channel.name, bytes: done.filesize, errors: done.errors}
+      if (keep) {
+        const spread = await otherFrequenciesFirst({client, channel, others})
+        return {...recording, uuid, channels: [channel, ...spread].map(channelFacts)}
+      }
+      await deleteTest({client, uuid})
+      return recording
     }
     const failed = (await client.call('dvr/entry/grid_failed?limit=50')).entries
       .find((entry) => entry.uuid === uuid)
@@ -195,6 +201,26 @@ export const recordTest = async ({client, seconds = 30}) => {
   }
   throw new Error('The test recording did not finish in time.')
 }
+
+export const deleteTest = ({client, uuid}) => client.call('idnode/delete', {uuid})
+
+export const otherFrequenciesFirst = async ({client, channel, others}) => {
+  const services = await client.call('mpegts/service/grid?limit=1000')
+    .then(({entries}) => entries, () => [])
+  const frequencyOf = ({uuid}) =>
+    services.find((service) => service.channel?.includes(uuid))?.multiplex_uuid
+  const seen = new Set([frequencyOf(channel)])
+  const isNew = (other) => {
+    const frequency = frequencyOf(other)
+    if (!frequency || seen.has(frequency)) return false
+    seen.add(frequency)
+    return true
+  }
+  const fresh = others.filter(isNew)
+  return [...fresh, ...others.filter((other) => !fresh.includes(other))]
+}
+
+const channelFacts = ({uuid, name}) => ({uuid, name})
 
 const repairNetwork = async ({client, network}) => {
   const renamed = network.networkname !== NETWORK_NAME

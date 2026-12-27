@@ -68,6 +68,7 @@ export const compatFiles = (payload) => {
   return {
     required: files['required-symbols.json']
       ? JSON.parse(files['required-symbols.json'].toString()) : null,
+    libraryCheck: files['library-check'] || null,
     built: payload?.manifest?.built || null,
   }
 }

@@ -6,7 +6,9 @@
 #include "bt_keymap.h"
 #include "cec_messages.h"
 #include "display.h"
+#include "maker_library.h"
 #include "monotonic.h"
+#include "nexus_sizes.h"
 #include "remote.h"
 #include "settings.h"
 #include "tv_ask_plan.h"
@@ -46,11 +48,11 @@ int NEXUS_Cec_GetStatus(void *cec, void *status);
 #define CEC_ACTIVE_TEMP_FILE CEC_ACTIVE_FILE ".new"
 #define NEXUS_CONFIGURATION_BYTES 4096
 #define NEXUS_CONFIGURATION_CEC_OFFSET 0x104
-#define NEXUS_CEC_SETTINGS_WORDS 16
+#define NEXUS_CEC_SETTINGS_WORDS 256
 #define NEXUS_CEC_POLLING_OFF_BYTE 40
 #define NEXUS_CEC_LOGICAL_BYTE 41
 #define NEXUS_CEC_DEVICE_TYPE_WORD 11
-#define NEXUS_CEC_STATUS_WORDS 16
+#define NEXUS_CEC_STATUS_WORDS 256
 #define NEXUS_CEC_STATUS_LOGICAL_BYTE 3
 
 static volatile int ready;
@@ -557,10 +559,11 @@ static const char *read_first_word(const char *path, char *word, size_t size) {
 
 static void *nexus_cec_handle(void) {
   static uint8_t configuration[NEXUS_CONFIGURATION_BYTES] __attribute__((aligned(8)));
+  if (!maker_can(MAKER_TV_NAME)) return NULL;
   NEXUS_Platform_GetConfiguration(configuration);
   void *cec = NULL;
   memcpy(&cec, configuration + NEXUS_CONFIGURATION_CEC_OFFSET, sizeof cec);
-  return cec;
+  return nexus_size_fits(NEXUS_SIZE_CEC, cec) ? cec : NULL;
 }
 
 static int set_nexus_claim(void *cec, struct cec_claim claim) {
@@ -576,7 +579,8 @@ static int set_nexus_claim(void *cec, struct cec_claim claim) {
 static uint8_t nexus_logical(void *cec) {
   uint32_t status[NEXUS_CEC_STATUS_WORDS] = {0};
   if (NEXUS_Cec_GetStatus(cec, status)) return CEC_ADDRESS_UNKNOWN;
-  return ((const uint8_t *)status)[NEXUS_CEC_STATUS_LOGICAL_BYTE];
+  const uint8_t logical = ((const uint8_t *)status)[NEXUS_CEC_STATUS_LOGICAL_BYTE];
+  return logical <= CEC_ADDRESS_BROADCAST ? logical : CEC_ADDRESS_UNKNOWN;
 }
 
 static void announce_device(void) {

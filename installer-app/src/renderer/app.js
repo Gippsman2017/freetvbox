@@ -894,9 +894,19 @@ const startApp = async () => {
     musicMuted: loadHoldMusicMuted(musicStorage)})
   listen()
   render()
+  reportFirstPaint()
   setInterval(tick, TICK_MS)
   const {address} = await bridge.leftoverAddress()
   if (address) update({leftoverAddress: address})
+}
+
+const reportFirstPaint = () => {
+  const observer = new PerformanceObserver((list) => {
+    if (!list.getEntriesByName('first-contentful-paint').length) return
+    observer.disconnect()
+    bridge.windowDrawn()
+  })
+  observer.observe({type: 'paint', buffered: true})
 }
 
 const showFixture = () => {

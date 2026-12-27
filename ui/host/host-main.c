@@ -6771,7 +6771,10 @@ static void check_sheet_fade(lv_display_t *display, const char *directory) {
   press(UI_KEY_INFO, 1);
   run_for(400);
   expect(ui_guide_details_open(), "picture fade: Info opens the programme sheet");
+  const int waiting_top = ui_guide_sheet_description_top();
   deliver_live_details("", 1, 1);
+  expect(ui_guide_sheet_description_top() == waiting_top,
+    "programme sheet: the description keeps its place when no episode arrives");
   expect(ui_guide_sheet_picture_opa() == LV_OPA_TRANSP,
     "picture fade: a late picture starts clear in the programme sheet");
   capture_fade(display, directory, "fade-sheet", ui_guide_sheet_picture_opa);

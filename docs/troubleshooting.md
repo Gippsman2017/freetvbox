@@ -145,6 +145,19 @@ If the installer says that another device uses `10.0.0.88`, switch that device o
 
 If the installer says there's still a spare address on your computer, restart the computer to clear it. On Windows, choose **Restart**, not **Shut down**. Your usual address hasn't changed.
 
+## The installer window is blank or closes
+
+If the window can't be drawn, the installer closes and opens again by itself, up to twice, with simpler graphics. If that doesn't help, it shows a message. If it closes with no message, open it again, up to three times.
+
+An old graphics driver can cause this. Install the newest one for your graphics card, restart the computer and open the installer again. You can also install [via the command line](/install#via-the-command-line), which has no window.
+
+If you ask for help, add the file `main.log`. In the installer, choose Help › Open the log folder (on Windows, press Alt to see the menu). If there's no window, open the folder yourself:
+
+- Windows: `%APPDATA%\Freetvbox Installer\logs`
+- Mac: `~/Library/Application Support/Freetvbox Installer/logs`
+
+On Linux there's no installer window, only the command line.
+
 ## Bug reports
 
 If you're still stuck, or you think it's a bug, start a thread in [Discussions](https://github.com/furey/freetvbox/discussions) on GitHub. Say what you did and what the TV showed. On a computer at home, run this and paste in the report it prints:
