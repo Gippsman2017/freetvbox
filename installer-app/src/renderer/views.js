@@ -910,11 +910,15 @@ const buttonHtml = ({label, action, kind, disabled}) =>
   `<button type="button" class="btn ${kind}"
     data-action="${action}"${disabled ? ' disabled' : ''}>${label}</button>`
 
-const noticeHtml = ({kind, title, text, hasGuide}) => `<div class="notice is-${kind}" role="status">
+const noticeHtml = ({kind, title, text, hasGuide, hasLog}) => `<div class="notice is-${kind}" role="status">
   ${title ? `<p class="notice-title">${withExactText(title)}</p>` : ''}
   ${text ? `<p class="notice-text">${withExactText(text)}</p>` : ''}
   ${hasGuide ? `<p class="notice-text"><button type="button" class="link is-inline"
-    data-action="open-drive-guide">Open the hard drive guide</button></p>` : ''}</div>`
+    data-action="open-drive-guide">Open the hard drive guide</button></p>` : ''}
+  ${hasLog ? `<p class="notice-text log-links"><button type="button" class="link is-inline"
+    data-action="copy-details">Copy the details for a bug report</button>
+    <button type="button" class="link is-inline" data-action="post-on-github">Post it on
+      GitHub</button></p>` : ''}</div>`
 
 const warningHtml = (html) => `<p class="notice is-warning has-icon">${lineIcon('warning')}
   <span>${html}</span></p>`

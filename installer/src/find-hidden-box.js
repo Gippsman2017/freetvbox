@@ -1,14 +1,18 @@
-import {FACTORY_SERVER} from './reach-helper.js'
+import {FACTORY_SERVER, FIXED_ADDRESS} from './reach-helper.js'
 import {coversAllOfTen, ipv4Of, isBoxMac, neighboursIn, sharesNetwork} from './reach-network.js'
 import {isOnCardNetwork, lookForBox, moveToHome, NO_CARDS, PROBE_MS, realSystem, settled,
   withPresentAddress, withSecondAddress} from './reach-steps.js'
-import {askInTerminal, inPlainWords, stopOnCtrlC, tellLeftover, warnStayed}
+import {askInTerminal, inPlainWords, runLogged, stopOnCtrlC, tellLeftover, warnStayed}
   from './reach-terminal.js'
+import {withTrace} from './reach-trace.js'
 import {asHidden, boxName, findQuestion, LOOKING, MOVING, reachFailure, USING_LAST_ADDRESS}
   from './reach-words.js'
 
-export const findHiddenBoxes = async ({ask, tell = () => {}, inWindow = false, ...pretend}) => {
-  const system = {...realSystem, ...pretend}
+export const findHiddenBoxes = ({ask, tell = () => {}, inWindow = false, trace, ...pretend}) =>
+  withTrace({trace, system: {...realSystem, ...pretend},
+    work: (system) => findWith({system, ask, tell, inWindow})})
+
+const findWith = async ({system, ask, tell, inWindow}) => {
   const old = await system.note.current()
   if (old?.isBusy) throw hiddenFailure('busy')
   const {cards, card, isSeen, macs} = (await settled(lookForBox(system))).value ?? NO_CARDS
@@ -45,8 +49,9 @@ export const findHiddenFromTerminal = async ({ui, ...pretend}) => {
   await tellLeftover({ui, note: pretend.note ?? realSystem.note})
   const ask = () => askInTerminal({ui, question: findQuestion(process.platform)})
   try {
-    const {boxes, isLeftover} = await findHiddenBoxes({ask, tell: (text) => ui.info(text),
-      listenForStop: stopOnCtrlC, ...pretend})
+    const {boxes, isLeftover} = await runLogged({ui, name: 'search', work: (trace) =>
+      findHiddenBoxes({ask, tell: (text) => ui.info(text), listenForStop: stopOnCtrlC, trace,
+        ...pretend})})
     if (isLeftover) warnStayed(ui)
     boxes.forEach(({host, mac}) => ui.info(`${boxes.length > 1 ? boxName(mac) : 'The box'} is ` +
       `now at ${host} on your home network.`))
@@ -58,7 +63,6 @@ export const findHiddenFromTerminal = async ({ui, ...pretend}) => {
 
 const FAR_SERVICE_ADDRESS = '10.204.236.90'
 const INTERNET_ADDRESS = '203.0.113.1'
-const FIXED_ADDRESS = '10.0.0.77'
 const OWN_WAY_MS = 6000
 const FINAL_FAILURES = new Set(['no-lease', 'not-moved', 'other-network', 'auth'])
 

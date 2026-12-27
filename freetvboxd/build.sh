@@ -24,6 +24,7 @@ embed_script() {
 embed_script boot_script boot-hook/boot.sh > build/generated/boot_script.c
 embed_script uninstall_script boot-hook/uninstall.sh > build/generated/uninstall_script.c
 embed_script update_script boot-hook/update.sh > build/generated/update_script.c
+embed_script dhcp_script boot-hook/udhcpc.script > build/generated/dhcp_script.c
 embed_script log_cap_script freetvboxd/log-cap.sh > build/generated/log_cap_script.c
 sh tools/licences.sh build/licences
 node tools/embed-licences.mjs build/licences build/generated/licences.c
@@ -53,7 +54,7 @@ flags="-std=gnu11 -Wall -Wextra -Werror -O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=
   -marm -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard \
   -DLV_CONF_INCLUDE_SIMPLE -I/v/ui -I/v/third-party/lvgl -I/v/third-party -I/v/build/generated -I/v/freetvboxd -I/v/freetvbox-games"
 sources="/v/freetvboxd/*.c /v/ui/ui*.c /v/freetvboxd/cjson/cJSON.c /v/freetvboxd/lodepng/lodepng.c /v/freetvbox-games/jpeg_decode.c \
-  /v/build/generated/fonts.c /v/build/generated/boot_script.c /v/build/generated/uninstall_script.c /v/build/generated/update_script.c /v/build/generated/log_cap_script.c /v/build/generated/games_runner_hash.c /v/build/generated/media_helper_hash.c /v/build/generated/sound_clips.c /v/build/generated/game_music.c /v/build/generated/kids_intro_clips.c /v/build/generated/licences.c /v/build/generated/game_art_files.c /v/build/generated/game_art_pack_table.c"
+  /v/build/generated/fonts.c /v/build/generated/boot_script.c /v/build/generated/uninstall_script.c /v/build/generated/update_script.c /v/build/generated/dhcp_script.c /v/build/generated/log_cap_script.c /v/build/generated/games_runner_hash.c /v/build/generated/media_helper_hash.c /v/build/generated/sound_clips.c /v/build/generated/game_music.c /v/build/generated/kids_intro_clips.c /v/build/generated/licences.c /v/build/generated/game_art_files.c /v/build/generated/game_art_pack_table.c"
 objects=
 for source in $sources; do objects="$objects /v/build/arm/freetvboxd-obj/$(echo $source | tr / _).o"; done
 printf "%s\n" $sources | xargs -P "$(nproc)" -n 1 sh -c "$cc $flags -c \"\$1\" -o /v/build/arm/freetvboxd-obj/\$(echo \"\$1\" | tr / _).o" sh

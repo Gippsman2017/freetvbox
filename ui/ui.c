@@ -613,6 +613,7 @@ static int guide_shortcut(enum ui_key key);
 static int list_page_shortcut(enum ui_key key);
 static int search_key_acts(enum ui_key key);
 static int typing_in_settings(void);
+static int typing_address(void);
 static int typing_in_scheduled(void);
 static void submit_text_field(enum ui_text_kind kind);
 static void page_focus(enum section page, int focused);
@@ -893,8 +894,11 @@ static void clear_for_full_page(void) {
 }
 
 static void answer_resolution_confirm(enum ui_key key) {
+  const int for_address = ui_address_confirm_showing();
   const int answer = ui_resolution_confirm_handle_key(key);
-  if (answer >= 0) ui_settings_answer_resolution(answer);
+  if (answer < 0) return;
+  if (for_address) ui_address_answer(answer);
+  else ui_settings_answer_resolution(answer);
 }
 
 static void answer_update_prompt(enum ui_key key) {
@@ -1903,7 +1907,7 @@ static void handle_key(enum ui_key key) {
     show_section();
     return;
   }
-  if (digit_of(key) >= 0) {
+  if (digit_of(key) >= 0 && !typing_address()) {
     type_digit(digit_of(key));
     return;
   }
@@ -2065,6 +2069,10 @@ static int typing_in_scheduled(void) {
 
 static int typing_in_settings(void) {
   return in_settings_content() && ui_settings_typing();
+}
+
+static int typing_address(void) {
+  return in_settings_content() && ui_settings_on_address_edit();
 }
 
 static void submit_text_field(enum ui_text_kind kind) {

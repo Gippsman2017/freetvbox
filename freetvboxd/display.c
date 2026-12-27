@@ -52,6 +52,7 @@
 #include "library.h"
 #include "live_clash_notice.h"
 #include "live_takeback.h"
+#include "fixed_address.h"
 #include "network.h"
 #include "no_use.h"
 #include "own_stream_logos.h"
@@ -365,7 +366,7 @@ static void restore_screen(void);
 static void *ui_thread(void *argument);
 static void *input_thread(void *argument);
 static void note_odd_event(const word *event, word kind, word code);
-static void note_odd_result(int result, int interrupted, word raw);
+static void note_odd_result(int result, word raw);
 static int under_game_picture(const lv_area_t *area, const uint8_t *pixels);
 static void keep_kids_warning(const lv_area_t *area, const uint8_t *pixels);
 static void show_kids_warning_over_game(void);
@@ -1076,6 +1077,7 @@ static void *ui_thread(void *argument) {
     apply_update_notices();
     settings_screen_poll();
     display_output_poll();
+    fixed_address_poll();
     imagery_apply();
     game_art_apply();
     ui_pair_apply();
@@ -1129,10 +1131,17 @@ static void *ui_thread(void *argument) {
   return NULL;
 }
 
-static word raw_other_button(int result, int interrupted) {
+static word raw_button(void) {
+  if (!yhw_input_getIRkey_ori) return 0;
+  return input_read_unprinted(yhw_input_getIRkey_ori, maker_function("ENABLE_MESSAGE_PRINT"));
+}
+
+static void take_no_event(int result, int interrupted) {
+  static struct input_notes notes;
   const int in_use = button_capture_active() || remote_buttons_use_other_remote();
-  if (!yhw_input_getIRkey_ori || !input_wants_raw_button(result, interrupted, in_use)) return 0;
-  return (word)yhw_input_getIRkey_ori();
+  const word raw = input_wants_raw_button(&notes, result, interrupted, in_use) ? raw_button() : 0;
+  if (raw && in_use) remote_push_other_remote(raw);
+  if (input_result_is_new(&notes, result, interrupted)) note_odd_result(result, raw);
 }
 
 static void note_odd_event(const word *event, word kind, word code) {
@@ -1144,12 +1153,14 @@ static void note_odd_event(const word *event, word kind, word code) {
   printf("FREETVBOXD INPUT ODD_EVENT WORDS=%s\n", text);
 }
 
-static void note_odd_result(int result, int interrupted, word raw) {
-  static struct input_notes notes;
-  if (!input_result_is_new(&notes, result, interrupted)) return;
-  if (result == INPUT_NOT_TRANSLATED) {
-    printf("FREETVBOXD INPUT NOT_TRANSLATED REMOTE=%x\n", (unsigned)input_shape_remote(raw));
-  } else printf("FREETVBOXD INPUT RESULT=%d\n", result);
+static void note_odd_result(int result, word raw) {
+  if (result != INPUT_NOT_TRANSLATED) {
+    printf("FREETVBOXD INPUT RESULT=%d\n", result);
+    return;
+  }
+  char remote[INPUT_REMOTE_TEXT];
+  input_remote_text(raw, remote, sizeof remote);
+  printf("FREETVBOXD INPUT NOT_TRANSLATED REMOTE=%s\n", remote);
 }
 
 static void *input_thread(void *argument) {
@@ -1160,10 +1171,7 @@ static void *input_thread(void *argument) {
     errno = 0;
     const int result = yhw_input_getEvent(event, 1000);
     if (result) {
-      const int interrupted = errno == EINTR;
-      const word raw = raw_other_button(result, interrupted);
-      if (raw) remote_push_other_remote(raw);
-      note_odd_result(result, interrupted, raw);
+      take_no_event(result, errno == EINTR);
       continue;
     }
     const word kind = event[layout->kind];
@@ -1934,6 +1942,7 @@ static void apply_update_notices(void) {
   if (kids_control() && !updates_installing()) return;
   if (updates_installing()) {
     display_output_cancel_trial();
+    fixed_address_cancel_trial();
     ui_show_updating();
     return;
   }
@@ -1982,6 +1991,7 @@ static void show_standby(enum standby_cause cause, int turns_tv_off) {
   forget_agent_standby();
   hide_no_use_countdown();
   display_output_cancel_trial();
+  fixed_address_cancel_trial();
   ui_leave_for_standby();
   ui_kids_close_questions();
   ui_kids_set_standby(1);

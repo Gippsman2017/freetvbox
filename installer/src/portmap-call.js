@@ -1,7 +1,8 @@
 import crypto from 'node:crypto'
 import dgram from 'node:dgram'
 
-export const callPortmap = ({from, onReply, everyMs = 1000, createSocket = createUdpSocket}) => {
+export const callPortmap = ({from, onReply, everyMs = 1000, createSocket = createUdpSocket,
+  onSent = () => {}, onFault = () => {}}) => {
   const id = crypto.randomInt(1, 2 ** 32)
   const call = portmapCall(id)
   const state = {socket: null, isBound: false}
@@ -14,21 +15,25 @@ export const callPortmap = ({from, onReply, everyMs = 1000, createSocket = creat
   const open = () => {
     const socket = createSocket()
     state.socket = socket
-    socket.on('error', () => drop(socket))
+    socket.on('error', (error) => {
+      onFault(error)
+      drop(socket)
+    })
     socket.on('message', (reply, {address}) => { if (isReplyTo({id, reply})) onReply(address) })
     socket.bind({port: 0, address: from, exclusive: true}, () => {
       try {
         socket.setBroadcast(true)
         state.isBound = true
         send(socket)
-      } catch {
+      } catch (error) {
+        onFault(error)
         drop(socket)
       }
     })
   }
 
   const send = (socket) => BROADCASTS.forEach((address) =>
-    socket.send(call, PORTMAP_PORT, address, () => {}))
+    socket.send(call, PORTMAP_PORT, address, (error) => onSent(error)))
 
   const turn = () => {
     if (!state.socket) return open()

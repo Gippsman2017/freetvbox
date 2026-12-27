@@ -140,6 +140,10 @@ compile_tests() {
     freetvboxd/board_switch.c
   compile cec_test -Ifreetvboxd -Iui freetvboxd/tests/cec_test.c freetvboxd/cec_messages.c \
     freetvboxd/bt_keymap.c freetvboxd/remote.c freetvboxd/monotonic.c -lpthread
+  compile cec_outbox_test -Ifreetvboxd -Iui freetvboxd/tests/cec_outbox_test.c \
+    freetvboxd/cec_messages.c freetvboxd/bt_keymap.c freetvboxd/remote.c \
+    freetvboxd/monotonic.c freetvboxd/tv_ask_plan.c freetvboxd/tv_follow.c \
+    freetvboxd/tv_power_report.c -lpthread
   compile voice_sbc_test -Ifreetvboxd freetvboxd/tests/voice_sbc_test.c freetvboxd/voice_sbc.c \
     freetvboxd/sha256.c
   compile voice_clip_test -Ifreetvboxd freetvboxd/tests/voice_clip_test.c freetvboxd/voice_clip.c \
@@ -346,6 +350,9 @@ compile_tests() {
     freetvboxd/playback_tempo_rules.c
   compile backtrack_rules_test -Iui freetvboxd/tests/backtrack_rules_test.c \
     ui/ui_backtrack_rules.c
+  compile address_rules_test -Iui freetvboxd/tests/address_rules_test.c ui/ui_address_rules.c
+  compile fixed_address_test -Ifreetvboxd -Iui freetvboxd/tests/fixed_address_test.c \
+    ui/ui_address_rules.c freetvboxd/durable_file.c freetvboxd/cjson/cJSON.c -lpthread
   compile network_rules_test -Iui freetvboxd/tests/network_rules_test.c ui/ui_network_rules.c
   compile up_next_rules_test -Iui freetvboxd/tests/up_next_rules_test.c ui/ui_up_next_rules.c
   compile media_rules_test -Iui freetvboxd/tests/media_rules_test.c ui/ui_media_rules.c \
@@ -674,6 +681,7 @@ run_32_bit_clock_tests() {
 run_watchdog_test() {
   if command -v docker > /dev/null; then
     sh tools/box-shell/run.sh
+    sh tools/box-network/run.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/watchdog_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/update_runner_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/update_script_restore_test.sh

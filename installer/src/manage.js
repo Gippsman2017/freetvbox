@@ -11,7 +11,6 @@ import {deleteKeptSets, listKeptSets} from './kept.js'
 import {laterSources} from './install-choices.js'
 import {bringAcross} from './bring-across.js'
 import {ADMIN_USERNAME, askTvheadend, createClient} from './tvheadend.js'
-import {boxLogLines} from './log-lines.js'
 import {redactSecrets} from './redact.js'
 import {boxAdminLogin} from './admin-login.js'
 import {showLoginReport} from './login-report.js'
@@ -41,8 +40,8 @@ export const status = async ({host}) => {
   }
 }
 
-export const doctor = async ({host}) => {
-  const shell = await connectToBox({host})
+export const doctor = async ({host, connect = connectToBox}) => {
+  const shell = await connect({host})
   const report = {host, collected: new Date().toISOString()}
   report.box = await box.describeBox(shell)
   report.fingerprint = await box.fingerprint(shell)
@@ -51,20 +50,15 @@ export const doctor = async ({host}) => {
   for (const name of ['boot.log', 'boot.previous.log', 'dhcp.log']) {
     report[name] = (await shell.run(`tail -40 ${box.INSTALL_DIR}/${name} 2>/dev/null`)).output
   }
-  report.freetvboxdLog = boxLogLines((await shell.run(
-    `tail -n 1500 ${box.DATA_DIR}/freetvboxd.log 2>/dev/null`)).output).slice(-150).join('\n')
+  report.details = await readBoxDetails(shell)
   report.starts = await startLogs(shell)
-  for (const [name, path] of Object.entries(HISTORY_LOGS)) {
-    report[name] = (await shell.run(`tail -60 ${path} 2>/dev/null`)).output
-  }
+  report.updateLog = (await shell.run(`tail -60 ${box.INSTALL_DIR}/update.log 2>/dev/null`)).output
   report.wifiLog = (await shell.run(`tail -40 ${box.DATA_DIR}/wifi.log 2>/dev/null`)).output
   report.processes = (await shell.run('ps -ef | grep -vE "\\[|ps -ef"')).output
   shell.close?.()
   return redactSecrets(report)
 }
 
-const HISTORY_LOGS = {watchdogLog: `${box.DATA_DIR}/watchdog.log`,
-  updateLog: `${box.INSTALL_DIR}/update.log`}
 const START_LOGS = ['freetvboxd.log', 'freetvboxd.previous.log', 'freetvboxd.older.log']
 const START_LINES = 'FREETVBOXD (BOARD_INIT|PLAYER_START|DISPLAY_START|FRONTEND_INIT|TUNER|READY|VSYNC|OUTPUT|' +
   'CEC|STANDBY|POWER|UPDATE|HEALTH|WATCHDOG|RESTART|CRASH|UI (LAYER|SCREEN|FRAMEBUFFER|SAVED_LISTS))'

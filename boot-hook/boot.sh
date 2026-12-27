@@ -30,6 +30,7 @@ main() {
   bring_up_ethernet
   stage ethernet
   restore_update_script
+  restore_dhcp_script
   update_step boot
   undo_pending_install
   wait_for 60 drivers_loaded || stop "drivers not loaded"
@@ -241,6 +242,15 @@ restore_update_script() {
     echo "BOOT_HOOK update.sh failed its self-check; update.sh.previous put back"
 }
 
+restore_dhcp_script() {
+  local script=$home/udhcpc.script kept=$home/udhcpc.script.previous
+  [ -f $kept ] && sh -n $kept 2> /dev/null || return 0
+  sh -n $script 2> /dev/null && [ "$(sh $script self-check 2> /dev/null)" = "udhcpc.script ok" ] &&
+    return 0
+  cp $kept $script.new && chmod 755 $script.new && sync && mv $script.new $script && sync &&
+    echo "BOOT_HOOK udhcpc.script failed its self-check; udhcpc.script.previous put back"
+}
+
 update_script_ready() {
   local answer=/tmp/freetvbox-update-self-check line=
   update_script_whole $1 || return 1
@@ -286,11 +296,18 @@ move_legacy_data() {
     echo "MOVED $legacy_data to $data (symlink left behind)"
 }
 
+requested_address() {
+  sed -n "s/^$1=//p" "${FREETVBOX_FIXED_CONF:-/root/freetvbox/fixed-address.conf}" 2>/dev/null |
+    awk -F. 'NR == 1 { if (NF != 4) exit
+      for (i = 1; i <= 4; i++) if ($i !~ /^[0-9]+$/ || $i > 255) exit
+      print "-r " $0 }'
+}
+
 start_dhcp() {
   [ -f $home/udhcpc.script ] || return 0
   kill -0 "$(cat /tmp/freetvbox-udhcpc.pid 2>/dev/null)" 2>/dev/null && return 0
   udhcpc -i eth0 -b -t 5 -T 3 -A 30 -s $home/udhcpc.script -x "hostname:$(hostname)" \
-    -p /tmp/freetvbox-udhcpc.pid >> $home/dhcp.log 2>&1 &
+    $(requested_address eth0) -p /tmp/freetvbox-udhcpc.pid >> $home/dhcp.log 2>&1 &
   echo "DHCP started; fallback address stays $(fallback_address)"
 }
 

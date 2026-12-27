@@ -16,12 +16,28 @@ static void expect_text(const uint32_t event[INPUT_SHAPE_WORDS], const char *wan
   expect(!strcmp(text, wanted), text);
 }
 
+static int button_reads;
+static int maker_prints = -1;
+static int printed_while_read;
+
+static int fake_button(void) {
+  button_reads++;
+  printed_while_read |= maker_prints;
+  return 0x10ef4664;
+}
+
+static void expect_remote(uint32_t raw, const char *wanted) {
+  char text[INPUT_REMOTE_TEXT];
+  input_remote_text(raw, text, sizeof text);
+  expect(!strcmp(text, wanted), text);
+}
+
 static void test_no_answer(void) {
   struct input_notes notes = {0};
   int logged = 0;
   int asked = 0;
   for (int i = 0; i < 1000; i++) {
-    asked += input_wants_raw_button(INPUT_TIMED_OUT, 0, 1);
+    asked += input_wants_raw_button(&notes, INPUT_TIMED_OUT, 0, 1);
     logged += input_result_is_new(&notes, INPUT_TIMED_OUT, 0);
   }
   expect(!asked && !logged, "a second without a button writes nothing");
@@ -30,21 +46,40 @@ static void test_no_answer(void) {
 static void test_unknown_buttons(void) {
   struct input_notes notes = {0};
   int logged = 0;
-  for (int i = 0; i < 50; i++) logged += input_result_is_new(&notes, INPUT_NOT_TRANSLATED, 0);
+  int asked = 0;
+  for (int i = 0; i < 50; i++) {
+    asked += input_wants_raw_button(&notes, INPUT_NOT_TRANSLATED, 0, 0);
+    logged += input_result_is_new(&notes, INPUT_NOT_TRANSLATED, 0);
+  }
   expect(logged == INPUT_NOTES, "the notes on unknown buttons stop");
-  expect(!input_wants_raw_button(INPUT_NOT_TRANSLATED, 0, 0),
-    "the raw button is not read when no other remote is in use");
-  expect(input_wants_raw_button(INPUT_NOT_TRANSLATED, 0, 1), "another remote still works");
-  expect(!input_wants_raw_button(INPUT_NOT_TRANSLATED, 1, 1) &&
+  expect(asked == INPUT_NOTES, "each note has its remote, and the reads stop with the notes");
+  expect(input_wants_raw_button(&notes, INPUT_NOT_TRANSLATED, 0, 1), "another remote still works");
+  expect(!input_wants_raw_button(&(struct input_notes){0}, INPUT_NOT_TRANSLATED, 1, 1) &&
     !input_result_is_new(&(struct input_notes){0}, INPUT_NOT_TRANSLATED, 1),
     "an interrupted wait is no button");
   expect(input_result_is_new(&notes, -7, 0) && !input_result_is_new(&notes, -7, 0),
     "another result is noted once");
 }
 
+static void test_remote_without_its_button(void) {
+  expect_remote(0x10ef4664, "4664");
+  expect_remote(0x01fe4040, "4040");
+  expect_remote(0x00080433, "unknown");
+  expect_remote(0, "none");
+}
+
+static void test_read_without_print(void) {
+  expect(input_read_unprinted(fake_button, &maker_prints) == 0x10ef4664, "the button is read");
+  expect(!printed_while_read && maker_prints == -1, "the maker's line with the button is off");
+  expect(input_read_unprinted(fake_button, NULL) == 0x10ef4664 && button_reads == 2,
+    "a library without the switch is read too");
+}
+
 int main(void) {
   test_no_answer();
   test_unknown_buttons();
+  test_remote_without_its_button();
+  test_read_without_print();
   expect(input_shape_known(0, 0xc400) && input_shape_known(1, 0xc400) &&
     input_shape_known(2, 0x2f), "a press, a release and a repeat are known");
   expect(!input_shape_known(0xc400, 0x10c44664), "words in other places are odd");
@@ -52,7 +87,6 @@ int main(void) {
   expect_text((uint32_t[INPUT_SHAPE_WORDS]){7, 9, 1, 0, 0x0433}, "digit");
   expect_text((uint32_t[INPUT_SHAPE_WORDS]){7, 9, 0x04330000}, "digit");
   expect_text((uint32_t[INPUT_SHAPE_WORDS]){7, 9, 0x3304}, "digit");
-  expect(input_shape_remote(0x10c44664) == 0x4664, "only the remote is kept, not the button");
   printf("input shape: %s\n", failures ? "FAILED" : "all passed");
   return failures != 0;
 }

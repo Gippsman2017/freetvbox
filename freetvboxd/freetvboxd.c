@@ -57,6 +57,7 @@
 #include "http_accept.h"
 #include "live_takeback.h"
 #include "live_watch.h"
+#include "fixed_address.h"
 #include "network.h"
 #include "next_airing.h"
 #include "outside_stream.h"
@@ -197,7 +198,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.9"
+#define FREETVBOXD_VERSION "1.0.10"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -653,6 +654,7 @@ static int initialise_platform(void) {
     say("DISPLAY_START", "RC=%d", display_start(FREETVBOXD_VERSION, read_tuners_for_display));
     wifi_start();
     network_start();
+    fixed_address_start();
     return 0;
   }
   int (*const start)(void) = (int (*)(void))(uintptr_t)maker_function("ys_board_init");
@@ -998,7 +1000,7 @@ static void reply_update_state(int client) {
 }
 
 static void reply_network(int client) {
-  char body[400];
+  char body[800];
   network_describe_json(body, sizeof body);
   reply(client, 200, "application/json", body);
 }

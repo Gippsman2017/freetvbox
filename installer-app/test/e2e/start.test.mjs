@@ -36,8 +36,14 @@ const openUntil = async ({userData, env, text, args = []}) => {
   }
 }
 
-const readLog = (userData) =>
-  fs.readFile(path.join(userData, 'logs', 'main.log'), 'utf8').catch(() => '')
+const logsOf = (userData) => path.join(path.dirname(userData), 'state', 'logs')
+
+const readLog = async (userData) => {
+  const names = await fs.readdir(logsOf(userData)).catch(() => [])
+  const texts = await Promise.all(names.sort().map((name) =>
+    fs.readFile(path.join(logsOf(userData), name), 'utf8')))
+  return texts.join('')
+}
 
 const waitForLog = async ({userData, text}) => {
   const end = Date.now() + WAIT_MS
@@ -49,7 +55,7 @@ const waitForLog = async ({userData, text}) => {
   return readLog(userData)
 }
 
-const pidsOf = (log) => new Set([...log.matchAll(/^\S+Z \[(\d+)\]/gm)].map(([, pid]) => Number(pid)))
+const pidsOf = (log) => new Set([...log.matchAll(/^Started: .*, process (\d+)$/gm)].map(([, pid]) => Number(pid)))
 
 const stop = (pid) => {
   try {
@@ -108,7 +114,7 @@ test('a good start stays at normal graphics, and Help opens the log folder', asy
         .find(({label}) => label === 'Open the log folder').click()
       return folders
     })
-    assert.deepEqual(opened, [path.join(userData, 'logs')])
+    assert.deepEqual(opened, [logsOf(userData)])
   } finally {
     await app.close()
   }

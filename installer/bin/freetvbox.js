@@ -1,8 +1,9 @@
 #!/usr/bin/env node
+import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {createUi} from '../src/ui.js'
 import {findEveryBox, isSavedBox, SILENT_WORDS} from '../src/silent-box.js'
-import {knownBoxes} from '../src/state.js'
+import {knownBoxes, STATE_ROOT} from '../src/state.js'
 import {describeInstalledBox} from '../src/check-command.js'
 import {install, READING_DRIVE} from '../src/install.js'
 import {status, doctor, check, bringInOnBox, importFromFetch, collectFingerprint, laterSourcesOnBox,
@@ -15,7 +16,9 @@ import {forgetKept} from '../src/kept.js'
 import {readBackupFile} from '../src/backup-file.js'
 import {SCAN_AGAIN, cameBackOf, hasMissingChannels, readyTitle} from '../src/came-back.js'
 import {connectToBox} from '../src/install.js'
-import {loadPayload} from '../src/payload.js'
+import {loadPayload, payloadVersion} from '../src/payload.js'
+import {createRunLog, finishAtExit, withRunLog} from '../src/run-log.js'
+import {tellLogFile} from '../src/reach-terminal.js'
 import {askSources} from '../src/ask-sources.js'
 import {RESTART_NOTE, hasSourceToOffer} from '../src/source-choice.js'
 import {bringInStopped, stoppedLineOf} from '../src/stopped-lines.js'
@@ -122,12 +125,15 @@ const main = async () => {
   const {values, positionals} = readArguments()
   if (!values) return
   const [command, address, setId] = positionals
-  const ui = createUi({assumeYes: values.yes})
   if (!command || values.help) return console.log(USAGE)
+  const runLog = createRunLog({folder: path.join(STATE_ROOT, 'logs'),
+    version: await payloadVersion().catch(() => 'unknown')})
+  const plainUi = {...createUi({assumeYes: values.yes}), runLog}
+  const ui = withRunLog({ui: plainUi, runLog})
   const commands = {
     find: () => runFind({ui}),
     check: () => runCheck({ui, address: required(address), values}),
-    install: () => runInstall({ui, address, values}),
+    install: () => runInstall({ui, plainUi, address, values}),
     status: async () => console.log(JSON.stringify(await status({host: required(address)}), null, 2)),
     uninstall: async () => runUninstall({ui, values,
       address: await reachFromTerminal({host: address, ui})}),
@@ -147,15 +153,26 @@ const main = async () => {
     'import-recordings': () => runFetchImport({ui, address: required(address), values}),
   }
   if (!commands[command]) return console.log(USAGE)
+  if (!UNLOGGED.includes(command)) startRunLog({runLog, command, values})
   try {
-    await commands[command]()
+    await runLog.run({name: command, work: commands[command]})
   } catch (error) {
     ui.fail(error)
     const line = stoppedLineOf(error)
     if (line) ui.info(line)
     if (command === 'install' && !values.details) ui.info(DETAILS_HINT)
+    if (!['cancelled', 'stopped'].includes(error.code)) tellLogFile(ui)
     process.exitCode = 1
   }
+}
+
+const UNLOGGED = ['status']
+
+const startRunLog = ({runLog, command, values}) => {
+  runLog.start(command)
+  finishAtExit({runLog})
+  runLog.write(`command line, Node ${process.versions.node}, options: ` +
+    `${Object.keys(values).join(', ') || 'none'}`)
 }
 
 const runFind = async ({ui}) => {
@@ -258,17 +275,19 @@ const runFingerprint = async ({ui, address}) => {
   console.log(JSON.stringify(saved.map(({fingerprint}) => fingerprint), null, 2))
 }
 
-const runInstall = async ({ui, address, values}) => {
+const runInstall = async ({ui, plainUi, address, values}) => {
   const backup = values.backup ? await readBackupFile(values.backup) : null
   const host = await reachFromTerminal({ui,
     host: address || await chooseBox({ui, find: findEveryBox, hasUnreachedBox,
       findHidden: () => findHiddenFromTerminal({ui})})})
-  const steps = values.details ? ui : withStepNames({ui})
-  const result = await install({host, ui: steps, options: {region: values.region, timezone: values.timezone,
-    skipRecordingTest: values['skip-recording-test'], skipRebootTest: values['skip-reboot-test'],
-    skipImport: values['skip-import'], updateSource: values['update-source'],
-    strict: values.strict, backup, ignorePhoenixStick: values['ignore-phoenix-stick'],
-    skipInternetCheck: values['skip-internet-check']}})
+  const steps = values.details ? ui
+    : withRunLog({ui: withStepNames({ui: plainUi}), runLog: ui.runLog})
+  const result = await install({host, ui: steps,
+    options: {region: values.region, timezone: values.timezone,
+      skipRecordingTest: values['skip-recording-test'], skipRebootTest: values['skip-reboot-test'],
+      skipImport: values['skip-import'], updateSource: values['update-source'],
+      strict: values.strict, backup, ignorePhoenixStick: values['ignore-phoenix-stick'],
+      skipInternetCheck: values['skip-internet-check']}})
   if (result.cancelled) return ui.info('Nothing was changed.')
   steps.finish?.()
   ui.title(readyTitle(cameBackOf({across: result.across, channels: result.summary.channels})))

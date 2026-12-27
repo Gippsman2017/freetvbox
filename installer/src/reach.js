@@ -3,14 +3,18 @@ import {FACTORY_SERVER} from './reach-helper.js'
 import {ipv4Of, networkCards, sharesNetwork, sharesSmallNetwork} from './reach-network.js'
 import {answerFrom, isOnCardNetwork, lookForBox, moveToHome, nearCard, NO_CARDS, PROBE_MS,
   realSystem, settled, withPresentAddress, withSecondAddress} from './reach-steps.js'
-import {askInTerminal, inPlainWords, stopOnCtrlC, tellLeftover, warnStayed}
+import {askInTerminal, inPlainWords, runLogged, stopOnCtrlC, tellLeftover, warnStayed}
   from './reach-terminal.js'
+import {withTrace} from './reach-trace.js'
 import {CONNECTING, MOVING, NEARBY_BOX, reachFailure, secondAddressQuestion, USING_LAST_ADDRESS}
   from './reach-words.js'
 
-export const reachBox = async ({host, ask, tell = () => {}, inWindow = false, isSilent = false,
-  ...pretend}) => {
-  const system = {...realSystem, ...pretend}
+export const reachBox = ({host, ask, tell = () => {}, inWindow = false, isSilent = false, trace,
+  ...pretend}) => withTrace({trace, readsTable: true,
+  system: {...realSystem, ...pretend},
+  work: (system) => reachWith({system, host, ask, tell, inWindow, isSilent})})
+
+const reachWith = async ({system, host, ask, tell, inWindow, isSilent}) => {
   const isServiceMode = SERVICE_MODE_ADDRESS.test(host)
   const looking = isServiceMode ? settled(lookForBox(system)) : null
   const old = isServiceMode ? await system.note.current() : null
@@ -53,8 +57,10 @@ export const reachFromTerminal = async ({host, ui, ...pretend}) => {
   await tellLeftover({ui, note: pretend.note ?? realSystem.note})
   const ask = () => askInTerminal({ui, question: secondAddressQuestion(process.platform)})
   try {
-    const reached = await reachBox({host, ask, tell: (text) => ui.info(text),
-      listenForStop: stopOnCtrlC, ...pretend})
+    const reached = await runLogged({ui, name: 'connect',
+      isTraced: SERVICE_MODE_ADDRESS.test(host), work: (trace) =>
+      reachBox({host, ask, tell: (text) => ui.info(text), listenForStop: stopOnCtrlC, trace,
+        ...pretend})})
     if (reached.isLeftover) warnStayed(ui)
     if (reached.host !== host) ui.info(`The box is now at ${reached.host} on your home network.`)
     return reached.host

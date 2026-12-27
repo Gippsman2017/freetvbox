@@ -6,6 +6,7 @@
 #include "ui_guide_internal.h"
 #include "ui_internal.h"
 #include "ui_disk_space.h"
+#include "ui_ip_address.h"
 #include "ui_playback.h"
 #include "ui_pin_times.h"
 #include "ui_remote_buttons.h"
@@ -144,7 +145,7 @@ enum level {
   LEVEL_KIDS_INTRO,
   LEVEL_PLAYBACK, LEVEL_SKIP_LENGTH, LEVEL_LIVE_PAUSE, LEVEL_ADD_CHANNELS, LEVEL_OWN_STREAMS,
   LEVEL_DEVELOPER, LEVEL_MCP_SERVER, LEVEL_MCP_KEYS, LEVEL_MCP_REMOVE, LEVEL_MCP_DELETE,
-  LEVEL_HTTP_API,
+  LEVEL_HTTP_API, LEVEL_IP_ADDRESS, LEVEL_IP_ADDRESS_EDIT,
   LEVEL_COUNT
 };
 enum pad_view {
@@ -797,6 +798,7 @@ static const struct setting_group groups[GROUP_COUNT] = {
   }},
   {"Network", LEVEL_NETWORK, network_summary, network_note, {
     {"Wi-Fi", LEVEL_WIFI, wifi_summary},
+    {"IP address", LEVEL_IP_ADDRESS, ui_ip_address_summary},
     {"Web app", LEVEL_WEB_APP, web_app_summary},
     {"Away from home", LEVEL_AWAY, away_summary},
     {"Paired computers", LEVEL_COMPUTERS, computers_summary},
@@ -907,6 +909,8 @@ static void build_lock(lv_obj_t *row);
 static void build_bars(lv_obj_t *row);
 static void build_dot(lv_obj_t *row);
 static void build_wifi_page(lv_obj_t *panel);
+static void build_ip_address_pages(lv_obj_t *panel);
+static int handle_ip_address_edit_key(enum ui_key key);
 static void build_password_page(lv_obj_t *panel);
 static void build_join_page(lv_obj_t *panel);
 static void build_clock_page(lv_obj_t *panel);
@@ -1230,6 +1234,7 @@ lv_obj_t *ui_settings_create(lv_obj_t *screen) {
   for (int i = 0; i < GROUP_COUNT; i++) build_group_page(panel, i);
   ui_disk_space_create(pages[LEVEL_DISK_SPACE], group_notes[group_of_level(LEVEL_DISK_SPACE)]);
   build_wifi_page(panel);
+  build_ip_address_pages(panel);
   build_password_page(panel);
   build_join_page(panel);
   build_channels_page(panel);
@@ -1320,6 +1325,8 @@ int ui_settings_handle_key(enum ui_key key) {
   else if (level == LEVEL_DISK_SPACE) handled = handle_disk_space_key(key);
   else if (group >= 0) handled = handle_list_key(key, group_row_count(group));
   else if (level == LEVEL_WIFI) handled = handle_wifi_key(key);
+  else if (level == LEVEL_IP_ADDRESS) handled = handle_list_key(key, UI_IP_ADDRESS_ROWS);
+  else if (level == LEVEL_IP_ADDRESS_EDIT) handled = handle_ip_address_edit_key(key);
   else if (level == LEVEL_CHANNELS) handled = handle_list_key(key, UI_CHANNEL_FILTER_COUNT);
   else if (level == LEVEL_SHOWN_CHANNELS) handled = handle_list_key(key, 2);
   else if (level == LEVEL_SHOWN_STATIONS) handled = handle_list_key(key, 2);
@@ -1476,6 +1483,10 @@ int ui_settings_row(void) {
 
 int ui_settings_on_menu_title(void) {
   return focused && level == LEVEL_MENU_TITLE;
+}
+
+int ui_settings_on_address_edit(void) {
+  return focused && level == LEVEL_IP_ADDRESS_EDIT;
 }
 
 int ui_settings_on_pin_hours(void) {
@@ -2457,6 +2468,16 @@ static void build_wifi_page(lv_obj_t *panel) {
   wifi_list = build_rows(page, HEADED_ROWS_Y);
   lv_obj_add_flag(wifi_list, LV_OBJ_FLAG_SCROLLABLE);
   rebuild_wifi_list();
+}
+
+static void build_ip_address_pages(lv_obj_t *panel) {
+  ui_ip_address_create(build_page(panel, LEVEL_IP_ADDRESS, "IP address"));
+  lv_obj_t *page = build_page(panel, LEVEL_IP_ADDRESS_EDIT, "");
+  ui_ip_address_edit_create(page, headings[LEVEL_IP_ADDRESS_EDIT]);
+}
+
+static int handle_ip_address_edit_key(enum ui_key key) {
+  return ui_ip_address_handle_edit_key(key) || go_back();
 }
 
 static void build_password_page(lv_obj_t *panel) {
@@ -5066,6 +5087,7 @@ static int row_opens_page(void) {
     return group_row(group_of_level(level), row)->opens != LEVEL_KEEP_DELETED;
   }
   if (level == LEVEL_TOP || group_of_level(level) >= 0) return 1;
+  if (level == LEVEL_IP_ADDRESS) return row % 2;
   if (level == LEVEL_SUBTITLES) return row == SUBTITLES_ROW_STYLE;
   if (level == LEVEL_MENU_TITLE) return row == MENU_TITLE_FADE_ROW;
   if (level == LEVEL_SCROLL_BARS) return row == SCROLL_BARS_ENDS_ROW;
@@ -5114,7 +5136,9 @@ static void enter(enum level next) {
 
 static void open_level(enum level next) {
   stop_game_pad_search_on_leave(next);
+  if (next != LEVEL_IP_ADDRESS_EDIT) ui_ip_address_leave_edit();
   stop_pairing_on_leave(next);
+  const int left_address_edit = level == LEVEL_IP_ADDRESS_EDIT;
   level = next;
   ui_status_focus(level == LEVEL_STATUS);
   host_games(level);
@@ -5122,6 +5146,10 @@ static void open_level(enum level next) {
     if (!pages[i]) continue;
     if (i == (int)level) lv_obj_remove_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+  }
+  if (level == LEVEL_IP_ADDRESS) {
+    rows[LEVEL_IP_ADDRESS] = left_address_edit ? ui_ip_address_edited_row()
+      : ui_ip_address_first_row();
   }
   if (level == LEVEL_CHANNELS) rows[LEVEL_CHANNELS] = channel_filter;
   if (level == LEVEL_RATING_LIMIT) rows[LEVEL_RATING_LIMIT] = ui_parental_current()->limit;
@@ -5193,6 +5221,7 @@ static void open_level(enum level next) {
 
 static enum level parent_of(enum level shown) {
   if (shown == LEVEL_PASSWORD || shown == LEVEL_JOIN) return LEVEL_WIFI;
+  if (shown == LEVEL_IP_ADDRESS_EDIT) return LEVEL_IP_ADDRESS;
   if (shown == LEVEL_WEAK_CHANNELS) return LEVEL_CHANNEL_SCAN;
   if (shown == LEVEL_BUTTON_PLACE || shown == LEVEL_BUTTON_REMOVE) return LEVEL_REMOTE_BUTTONS;
   if (shown == LEVEL_PIN_HOURS) return LEVEL_PIN_WHEN;
@@ -5305,6 +5334,7 @@ static enum level level_of_place(enum ui_place place) {
     [UI_PLACE_MCP_SERVER] = LEVEL_MCP_SERVER, [UI_PLACE_HTTP_API] = LEVEL_HTTP_API,
     [UI_PLACE_KIDS_SETTINGS] = LEVEL_KIDS_MENU,
     [UI_PLACE_NETWORK_SYMBOL] = LEVEL_NETWORK_SYMBOL,
+    [UI_PLACE_IP_ADDRESS] = LEVEL_IP_ADDRESS,
   };
   return place > UI_PLACE_NONE && place < UI_PLACE_COUNT ? levels[place] : LEVEL_TOP;
 }
@@ -5448,6 +5478,9 @@ static void activate(void) {
     if (row == 1 && handlers.sign_out_of_tailscale) handlers.sign_out_of_tailscale();
   }
   else if (level == LEVEL_WIFI) choose_network(row);
+  else if (level == LEVEL_IP_ADDRESS) {
+    if (ui_ip_address_choose(row)) open_level(LEVEL_IP_ADDRESS_EDIT);
+  }
   else if (on_favourite_page()) toggle_kind_favourite(row);
   else if (level == LEVEL_SHOWN_CHANNELS || level == LEVEL_SHOWN_STATIONS) {
     ui_choose_favourites_only(level == LEVEL_SHOWN_STATIONS, row);
@@ -5787,6 +5820,8 @@ static void refresh(void) {
   refresh_start_over();
   refresh_voice();
   style_wifi_rows();
+  ui_ip_address_refresh(focused && level == LEVEL_IP_ADDRESS ? rows[LEVEL_IP_ADDRESS] : -1,
+    level == LEVEL_IP_ADDRESS_EDIT);
   if (level == LEVEL_WIFI && rows[LEVEL_WIFI] < wifi_choice_count()) {
     ui_scroll_row_into_view(wifi_list, wifi_row(rows[LEVEL_WIFI]));
   }
@@ -6403,9 +6438,11 @@ static void refresh_wayfinding(void) {
     return;
   }
   const int typing = level == LEVEL_PASSWORD || level == LEVEL_MENU_TITLE_NAME;
-  const int exit_leaves_menu = ui_exit_leaves_menu() && !typing;
+  const int editing_address = level == LEVEL_IP_ADDRESS_EDIT;
+  const int exit_leaves_menu = ui_exit_leaves_menu() && !typing && !editing_address;
   ui_wayfinding_hints(wayfinding_bar, back_title(), exit_leaves_menu);
   if (typing) ui_voice_input_hint(wayfinding_bar);
+  if (editing_address) ui_ip_address_edit_hints(wayfinding_bar);
   add_favourite_hints();
   add_wifi_hints();
   add_channel_scan_hints();

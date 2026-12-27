@@ -1,6 +1,7 @@
 import net from 'node:net'
 import {tvStep} from './finish-words.js'
 import {DARK_TV, macEnd, NEARBY_BOX} from './reach-words.js'
+import {tellLogFile} from './reach-terminal.js'
 import {DANGER, REMOTE_QUESTION, REMOTES, SERVICE_SCREEN, STAYS_BLACK, TRY_AGAIN_LINE}
   from './service-mode-words.js'
 
@@ -120,6 +121,7 @@ const tryHidden = ({ui, findHidden}) => findHidden().catch((error) => {
   if (error.code === 'stopped' || !error.advice) throw error
   ui.warn(error.message)
   ui.info(error.advice)
+  tellLogFile(ui)
   return []
 })
 

@@ -521,7 +521,12 @@ const freetvboxdGet = (path, params) => {
     hiddenChannelUuids = (params.get('uuids') || '').split(',').filter(Boolean)
     return {channels: hiddenChannelUuids}
   }
-  if (path === '/network') return {kind: 'ethernet', address: '127.0.0.1'}
+  if (path === '/network') {
+    const links = process.env.MOCK_ADDRESSES === 'on' ? {
+      ethernet: {address: '192.168.1.60', fixed: '192.168.1.60', uses_fixed: true},
+      wifi: {address: '192.168.1.51', fixed: '', uses_fixed: false}} : {}
+    return {kind: 'ethernet', address: '127.0.0.1', ...links}
+  }
   if (path === '/text') return textField
   if (path === '/developer') return {enabled: false, ready: true, keys: []}
   if (path === '/pair/show') shownPin = params.get('pin') || ''
@@ -767,7 +772,7 @@ const patchSettings = async (request, response) => {
   const body = await readBody(request)
   control.calls.push({path: '/settings', method: 'PATCH', body})
   const changes = JSON.parse(body || '{}')
-  const tvOnly = [...mockSettings.read_only, 'wifi', 'bluetooth', 'remote_learning']
+  const tvOnly = [...mockSettings.read_only, 'wifi', 'ip_address', 'bluetooth', 'remote_learning']
   const locked = Object.keys(changes).find((name) => tvOnly.includes(name))
   if (locked) return sendStatus(response, 403, {error: `${locked} can only be changed on the TV`})
   const unknown = Object.keys(changes).find((name) => !(name in mockSettings))

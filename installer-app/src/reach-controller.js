@@ -2,8 +2,10 @@ import {findQuestion, reachFailure, secondAddressQuestion}
   from '../../installer/src/reach-words.js'
 import {describeFailure} from './advice.js'
 
-export const createReach = ({core, connect, viewBoxes, prompt, dropPrompts, emit, platform}) => {
+export const createReach = ({core, connect, viewBoxes, prompt, dropPrompts, emit, platform,
+  runLog}) => {
   const state = {isReaching: false, stop: null}
+  const {run, write: trace} = runLog
 
   const hasNearbyBox = async () => ({isNearby: await core.hasUnreachedBox({boxes: []})
     .catch(() => false)})
@@ -13,10 +15,10 @@ export const createReach = ({core, connect, viewBoxes, prompt, dropPrompts, emit
   const reach = async ({address, isReachable}) => {
     const host = String(address ?? '').trim()
     const reply = await onceAtATime(secondAddressQuestion(platform), async (session) => {
-      const {host: home, found, isLeftover} = await core.reachBox({host, isSilent: !isReachable,
-        ...session.options})
+      const {host: home, found, isLeftover} = await run({name: 'connect', isLast: false,
+        work: () => core.reachBox({host, isSilent: !isReachable, ...session.options})})
       session.requireGoing()
-      if (!found) return {error: 'no-answer'}
+      if (!found) return {error: 'no-answer', hasLog: true}
       return {...await connect({address: home}), isLeftover}
     })
     return reply.error ? {...reply, host} : reply
@@ -24,7 +26,8 @@ export const createReach = ({core, connect, viewBoxes, prompt, dropPrompts, emit
 
   const findHidden = async () => {
     const reply = await onceAtATime(findQuestion(platform), async (session) => {
-      const {boxes, isLeftover} = await core.findHiddenBoxes(session.options)
+      const {boxes, isLeftover} = await run({name: 'search', isLast: false,
+        work: () => core.findHiddenBoxes(session.options)})
       session.requireGoing()
       return {boxes: await viewBoxes(boxes), isLeftover}
     })
@@ -38,14 +41,15 @@ export const createReach = ({core, connect, viewBoxes, prompt, dropPrompts, emit
     state.isReaching = true
     const stop = createStop()
     state.stop = stop
-    const options = {listenForStop: () => stop,
+    const options = {listenForStop: () => stop, trace,
       ask: async () => !stop.isStopped() && prompt({kind: 'confirm', ...question}),
       tell: (text) => emit({type: 'connecting', text})}
     const requireGoing = () => { if (stop.isStopped()) throw cancelled() }
     try {
       return await work({options, requireGoing})
     } catch (error) {
-      return {error: 'not-reached', reason: error.code, failure: describeFailure(error)}
+      return {error: 'not-reached', reason: error.code, failure: describeFailure(error),
+        hasLog: !['cancelled', 'stopped'].includes(error.code)}
     } finally {
       state.isReaching = false
       state.stop = null

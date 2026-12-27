@@ -117,12 +117,12 @@ const questionOn = (platform) => ({...findScreen, checking: true, reaching: 'con
 
 const reachFailed = (reason, kind = 'error') => {
   const {message, advice} = describeFailure(reachFailure({reason, host: serviceModeAddress}))
-  return {...findScreen, addressNotice: {kind, title: message, text: advice}}
+  return {...findScreen, addressNotice: {kind, title: message, text: advice, hasLog: kind === 'error'}}
 }
 
 const hiddenFailed = (reason, kind = 'error') => {
   const {message, advice} = describeFailure(reachFailure({reason, isHidden: true}))
-  return {...findScreen, address: '', isNearby: true, hiddenNotice: {kind, title: message,
+  return {...findScreen, address: '', isNearby: true, hiddenNotice: {kind, title: message, hasLog: kind === 'error',
     text: advice.replace('Click Connect', 'Click Find it for me')}}
 }
 

@@ -5,8 +5,8 @@ import {arpTable, probeHost} from './discover.js'
 import {giveHomeAddress} from './home-address.js'
 import {addSecondAddress} from './reach-helper.js'
 import {createNote} from './reach-note.js'
-import {boxMacsNear, ipv4Of, isUsedByAnother, networkCards, sharesNetwork, sourceAddressFor}
-  from './reach-network.js'
+import {boxMacsNear, cardKinds, ipv4Of, isUsedByAnother, networkCards, programRunner, sharesNetwork,
+  sourceAddressFor} from './reach-network.js'
 import {callPortmap} from './portmap-call.js'
 import {reachFailure, stayedAddress} from './reach-words.js'
 import {openShell} from './telnet.js'
@@ -19,11 +19,16 @@ const SETTLE_MS = 5000
 
 const neverStops = () => ({stopped: new Promise(() => {}), isStopped: () => false, close: () => {}})
 
-export const nearCard = (card) => boxMacsNear({card}).catch(() => [])
+export const nearCard = (card, {onError} = {}) => boxMacsNear({card, run: programRunner(onError)})
+  .catch((error) => {
+    onError?.(error)
+    return []
+  })
 
 export const realSystem = {
   probe: probeHost,
-  cards: networkCards,
+  cards: ({onError} = {}) => networkCards({run: programRunner(onError)}),
+  cardKinds: (cards) => cardKinds({cards}),
   interfaces: () => os.networkInterfaces(),
   macsNear: nearCard,
   addAddress: addSecondAddress,

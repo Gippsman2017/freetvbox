@@ -33,6 +33,7 @@ If a channel isn't in the list at all, scan again in Settings › Channels › A
 
 - Point the remote at the box, not the TV, and try new batteries.
 - If you use the Fetch Bluetooth remote (the one with a mic button), [pair it again](/remotes#fetch-bluetooth-remote).
+- If the TV stays on "Set up your remote", wait about 20 seconds for the address of the web app to appear. Open it on your phone and press an arrow on the Remote page to finish the set-up.
 - In the meantime, your phone works as a remote in the [web app](/using-web-app).
 
 If the box is fine but the TV doesn't turn on or off with it, see [TV power](/tv-power#troubleshooting).
@@ -62,7 +63,7 @@ Slow Wi-Fi only affects logos, pictures, updates, streams and [Away from home](/
 ## The web app won't open
 
 - Put your phone on your home Wi-Fi, not mobile data. If you're out, use the [Away from home](/away-from-home) address.
-- Look up the address again in Settings › Network › Web app. It can change when the router restarts, and most routers let you give the box a fixed one.
+- Look up the address again in Settings › Network › Web app. It can change when the router restarts, unless you set a [fixed one](/settings#fixed-ip-address).
 
 ## The disk is full
 
@@ -137,7 +138,9 @@ If **Find it for me** doesn't find the box, switch the box off and on at the wal
 2. Switch the box off and on at the wall.
 3. Wait a minute, then click **Find it for me** again.
 
-I haven't confirmed that this helps, but the cable is quick to unplug. Plug it back in once the installer has found the box. If that doesn't work either, do the remote keys again.
+I haven't confirmed that this helps, but the cable is quick to unplug. Plug it back in once the installer has found the box.
+
+If that doesn't work either, plug the box into another TV or a computer monitor and switch it off and on. If you then see the IP address, type it in the installer. You don't need the remote keys again, because the box is still in Service Mode.
 
 If Windows asks whether the installer may use your network, click **Allow**.
 
@@ -145,16 +148,28 @@ If the installer says that another device uses `10.0.0.88`, switch that device o
 
 If the installer says there's still a spare address on your computer, restart the computer to clear it. On Windows, choose **Restart**, not **Shut down**. Your usual address hasn't changed.
 
+### The log
+
+The installer writes one log file for each run, from the time you open it until it finishes, stops or closes. The file has each screen you opened, each button you clicked, each step with its time, and the result. It's a text file, so you can read it before you share it. The installer leaves out what you type, passwords, MAC addresses, the addresses of your home network, your user name and the name of your computer.
+
+1. Under the message, click **Copy the details for a bug report**. That copies the log of this run.
+2. Click **Post it on GitHub**. Your browser opens a new thread in [Discussions](https://github.com/furey/freetvbox/discussions) with a short summary filled in.
+3. Paste the details below the summary, read it through and post it.
+
+You can also send the newest file from the log folder. In the installer, choose Help › Open the log folder. On the command line, a run that fails prints the path of its file. The folder is:
+
+- Mac and Linux: `~/.config/freetvbox/logs`. On a Mac, choose Go › Go to Folder in Finder and paste the path.
+- Windows: `%USERPROFILE%\.config\freetvbox\logs`. Paste the path into the address bar of File Explorer.
+
+Each file name starts with the date and time, such as `2026-12-28-091533-app.log`. The installer keeps the newest 20 files.
+
 ## The installer window is blank or closes
 
 If the window can't be drawn, the installer closes and opens again by itself, up to twice, with simpler graphics. If that doesn't help, it shows a message. If it closes with no message, open it again, up to three times.
 
 An old graphics driver can cause this. Install the newest one for your graphics card, restart the computer and open the installer again. You can also install [via the command line](/install#via-the-command-line), which has no window.
 
-If you ask for help, add the file `main.log`. In the installer, choose Help › Open the log folder (on Windows, press Alt to see the menu). If there's no window, open the folder yourself:
-
-- Windows: `%APPDATA%\Freetvbox Installer\logs`
-- Mac: `~/Library/Application Support/Freetvbox Installer/logs`
+If you ask for help, add the newest file from the [log folder](#the-log). In the installer, choose Help › Open the log folder (on Windows, press Alt to see the menu).
 
 On Linux there's no installer window, only the command line.
 

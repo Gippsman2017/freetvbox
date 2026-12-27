@@ -281,6 +281,8 @@ const pretendNetwork = ({env, pause}) => {
     cards: async () => [{id: 'en0', name: 'en0', isMain: true}],
     interfaces: () => ({en0: [{family: 'IPv4', address: '192.0.2.10', netmask: '255.255.255.0'}]}),
     macsNear: async () => ['0c:56:5c:00:00:40'],
+    cardKinds: async () => ['Wi-Fi'],
+    telnetOverIpv6: async () => 'refused',
     addAddress: async (details) => {
       await pause()
       failAt(['cancelled', 'refused', 'unavailable'], details)

@@ -356,3 +356,22 @@ test('the question stays calm, and only a real leftover names a restart', () => 
     /choose Restart in Windows, not Shut down/)
   assert.doesNotMatch(addressFromLastTime({address: BOX, platform: 'darwin'}).advice, /Windows/)
 })
+
+test('only a Mac gets the Local Network step when the box is not seen', () => {
+  const adviceOn = (reason, platform) => reachFailure({reason, platform}).advice
+  for (const reason of ['not-here', 'hidden-not-here']) {
+    assert.match(adviceOn(reason, 'darwin'), /Local Network, turn on Freetvbox Installer/)
+    assert.doesNotMatch(adviceOn(reason, 'win32'), /Local Network|undefined/)
+    assert.doesNotMatch(adviceOn(reason, 'linux'), /Local Network|undefined/)
+  }
+})
+
+test('the words also work in the app window, which has no process', () => {
+  const {process: own} = globalThis
+  try {
+    globalThis.process = undefined
+    for (const reason of ['not-here', 'hidden-not-here']) assert.ok(reachFailure({reason}).advice)
+  } finally {
+    globalThis.process = own
+  }
+})

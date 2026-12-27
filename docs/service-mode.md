@@ -28,7 +28,7 @@ Before you can [install Freetvbox](/install), you have to put your Fetch Mighty 
 4. Wait a second or two for the box to restart.
 
 > [!NOTE]<br>
-> The sequence doesn't work on the "Setting up" or "Checking internet connection" screens.
+> The sequence doesn't work on the "Setting up" or "Checking internet connection" screens. If yours says "Welcome. System is ready" instead of "Welcome to Fetch", try the keys there.
 
 ## Remotes with a 123 button
 
@@ -50,13 +50,18 @@ After the last key, the box restarts by itself within a few seconds. If you're s
 
 ## Black screen
 
-On some boxes the TV shows "Preparing system" after the keys, then goes black and stays black. That usually means the box is in Service Mode and not dead. You just can't see its screen, or the IP address on it.
+With some TVs and monitors, the screen shows "Preparing system" after the keys, then goes black or says that there's no signal. That usually means the box is in Service Mode and not dead. You just can't see its screen, or the IP address on it. The box won't be in your router's list of devices either, because it picks its own address in Service Mode.
 
 1. Leave the box on, with its network cable in your router, and put the remote down.
 2. Wait a minute.
 3. In the installer, click **Find the box**, then **Find it for me**. On the command line, run `freetvbox find`.
 
-If it finds nothing, unplug the HDMI cable from the box, switch the box off and on at the wall, wait a minute and search again. It might not help, but it's worth a go.
+If it finds nothing:
+
+- On a Mac, open System Settings › Privacy & Security › Local Network and turn on **Freetvbox Installer** if it's listed. Then quit the installer and open it again.
+- Turn off any VPN, and use your main Wi-Fi, not a guest network. If you can, plug the computer into the router too.
+- Plug the box straight into another TV or a computer monitor, then switch it off and on at the wall. An ordinary 1080p screen can work when a newer TV doesn't.
+- If that doesn't help, unplug the HDMI cable from the box, switch the box off and on again, wait a minute and search again.
 
 The installer looks for the address itself, so you don't have to type one. There's more on what it does in [Find the box](#find-the-box).
 

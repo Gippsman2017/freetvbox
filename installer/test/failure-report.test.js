@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import {makeFailureReport, saveFailureReport} from '../src/failure-report.js'
+import {makeFailureReport, readBoxDetails, saveFailureReport} from '../src/failure-report.js'
+import {doctor} from '../src/manage.js'
 
 const LIBRARY = '/home/hybroad/lib/libzebra.so'
 const MD5 = '0123456789abcdef0123456789abcdef'
@@ -37,6 +38,49 @@ test('a report holds the versions, the places, the failed part and the last line
     '!!! Assert at nexus/modules/transport/src/nexus_parser_band.c:186'])
   assert.deepEqual(report.box.bootLog, ['STAGE network uptime=3', 'TELNET limited to ********'])
   assert.deepEqual(report.box.libraries, ['Not read: Timed out'])
+})
+
+const REMOTE = 'Button presses: 0\nFREETVBOXD INPUT NOT_TRANSLATED REMOTE=4664'
+const logOf = (name) => Array.from({length: 600}, (_, line) => `FREETVBOXD STALL RUN=${name} LINE=${line}`)
+  .concat('FREETVBOXD VOICE HEARD="play harbour"', '[/input.c:684]Message:+++10ef4664',
+    'TELNET limited to 203.0.113.9').join('\n')
+const crashedBox = {run: async (command) => ({code: 0, output: answerOf(command)}), close: () => {}}
+const answerOf = (command) => {
+  if (command.includes('Button presses')) return REMOTE
+  if (command.includes('share/keymap')) return 'keymap_one\nkeymap_two'
+  if (command.startsWith('md5sum')) return `${MD5}  ${LIBRARY}`
+  if (command.includes('watchdog.log')) return '2026-12-27 18:00:00 WATCHDOG restarted 203.0.113.9'
+  const log = /^tail .*freetvboxd\.(?:(previous|older)\.)?log/.exec(command)
+  if (log) return logOf(log[1] ?? 'last')
+  return command.includes('@@') ? '@@'.repeat(9) : ''
+}
+
+test('a report holds the log of two starts ago, with the same filter and size', async () => {
+  const {earlierLines, olderLines} = await readBoxDetails(crashedBox)
+  assert.match(olderLines.join('\n'), /RUN=older LINE=599/)
+  assert.equal(olderLines.length, 60)
+  assert.deepEqual(olderLines, earlierLines.map((line) => line.replace('previous', 'older')))
+  assert.doesNotMatch(olderLines.join('\n'), /harbour|10ef4664/)
+})
+
+test('a report holds the button presses, the unknown remotes and the keymap names', async () => {
+  const {remote, keymaps} = await readBoxDetails(crashedBox)
+  assert.deepEqual(remote, REMOTE.split('\n'))
+  assert.deepEqual(keymaps, ['keymap_one', 'keymap_two'])
+})
+
+test('doctor holds the same box details as a report, with no secrets', async () => {
+  const report = await doctor({host: '192.168.1.51', connect: async () => crashedBox})
+  const text = JSON.stringify(report)
+  assert.deepEqual(report.details.remote, REMOTE.split('\n'))
+  assert.deepEqual(report.details.keymaps, ['keymap_one', 'keymap_two'])
+  assert.match(report.details.olderLines.join('\n'), /RUN=older/)
+  assert.match(report.details.earlierLines.join('\n'), /RUN=previous/)
+  assert.deepEqual(report.details.watchdogLog, ['2026-12-27 18:00:00 WATCHDOG restarted ********'])
+  assert.deepEqual(report.details.libraries, [`${MD5}  ${LIBRARY}`])
+  assert.equal(text.split('RUN=last LINE=599').length, 2)
+  assert.doesNotMatch(text, /harbour|10ef4664|203\.0\.113\.9/)
+  assert.ok(text.length < 40000)
 })
 
 test('a report holds no password, serial number, MAC or public address', async () => {

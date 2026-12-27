@@ -219,7 +219,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Network'
-              example: {kind: ethernet, ssid: '', rssi_dbm: 0, bars: 0, address: 192.168.0.10}
+              example: {kind: ethernet, ssid: '', rssi_dbm: 0, bars: 0, address: 192.168.0.10, ethernet: {address: 192.168.0.10, fixed: 192.168.0.10, uses_fixed: true}}
   /wifi/scan:
     get:
       tags: [Status]
@@ -1284,7 +1284,7 @@ paths:
       description: |
         Changes one or more settings. The body holds any of the writable names in `GET` (every name not in `read_only`). The box checks every value against the choices the TV offers and changes nothing when one is wrong. It then makes each change on the TV screen thread, the same way as the Settings screen, so the TV shows the new value at once. The reply is the full settings object.
 
-        `developer_access`, `agent_access`, `agent_delete`, `away_from_home`, `dlna_sharing`, `app_login`, `resolution`, `picture_rate`, `wifi`, `bluetooth` and `remote_learning` answer `403`: change them on the TV.
+        `developer_access`, `agent_access`, `agent_delete`, `away_from_home`, `dlna_sharing`, `app_login`, `resolution`, `picture_rate`, `wifi`, `ip_address`, `bluetooth` and `remote_learning` answer `403`: change them on the TV.
 
         Box-only route. The body is at most 8192 bytes. The web app relays it at `PATCH /api/v1/settings`.
       requestBody:
@@ -4098,7 +4098,7 @@ components:
         read_only:
           type: array
           items: {type: string}
-          description: The names that only the TV changes. A `PATCH` with one of them, or with `wifi`, `bluetooth` or `remote_learning`, gets `403`.
+          description: The names that only the TV changes. A `PATCH` with one of them, or with `wifi`, `ip_address`, `bluetooth` or `remote_learning`, gets `403`.
       example:
         clock: 12
         menu_title: freetvbox
@@ -4523,6 +4523,16 @@ components:
         rssi_dbm: {type: integer}
         bars: {type: integer, minimum: 0, maximum: 4}
         address: {type: string}
+        ethernet: {$ref: '#/components/schemas/LinkAddress'}
+        wifi: {$ref: '#/components/schemas/LinkAddress'}
+    LinkAddress:
+      type: object
+      description: Address of one connection. Left out when the connection has no address and no fixed address.
+      required: [address, fixed, uses_fixed]
+      properties:
+        address: {type: string, description: Empty when the connection is off.}
+        fixed: {type: string, description: The fixed address that a person set on the TV, or empty.}
+        uses_fixed: {type: boolean}
     WifiScan:
       type: object
       required: [scanning, generation, networks]

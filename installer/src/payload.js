@@ -42,6 +42,9 @@ export const loadPayload = async ({
   return payload
 }
 
+export const payloadVersion = async ({root = payloadRoot()} = {}) =>
+  JSON.parse(await fs.readFile(path.join(root, 'manifest.json'), 'utf8')).version
+
 export const decodeEmbeddedPayload = ({manifest, files}) => {
   requireCompletePayload(manifest)
   const payload = emptyPayload(manifest)

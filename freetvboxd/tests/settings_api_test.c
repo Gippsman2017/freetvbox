@@ -240,7 +240,7 @@ static void test_tv_only(void) {
   const char *locked[] = {
     "{\"away_from_home\":true}", "{\"dlna_sharing\":true}", "{\"app_login\":true}",
     "{\"resolution\":\"720p\"}", "{\"picture_rate\":60}", "{\"wifi\":\"Home\"}", "{\"bluetooth\":true}",
-    "{\"remote_learning\":true}",
+    "{\"remote_learning\":true}", "{\"ip_address\":\"192.168.1.60\"}",
   };
   for (size_t i = 0; i < sizeof locked / sizeof locked[0]; i++) {
     expect(parse(locked[i], &patch, problem) == SETTINGS_PATCH_TV_ONLY, test, locked[i]);

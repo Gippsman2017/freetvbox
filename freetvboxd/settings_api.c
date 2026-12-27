@@ -43,7 +43,7 @@ static const char *const radio_blacks[] = {
 static const char *const button_places[] = {
   "nothing", "live_tv", "guide", "recordings", "radio", "games", "search",
 };
-static const char *const tv_only_names[] = {"wifi", "bluetooth", "remote_learning"};
+static const char *const tv_only_names[] = {"wifi", "ip_address", "bluetooth", "remote_learning"};
 static const int clock_values[] = {12, 24};
 static const int screensaver_values[] = UI_SCREENSAVER_MINUTE_CHOICES;
 static const int standby_values[] = NO_USE_CHOICES;

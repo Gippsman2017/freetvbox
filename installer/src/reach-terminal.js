@@ -1,3 +1,4 @@
+import {NO_RUN_LOG} from './run-log.js'
 import {addressFromLastTime, plainWords, reachFailure, stayedAddress} from './reach-words.js'
 
 export const askInTerminal = ({ui, question}) => {
@@ -18,6 +19,16 @@ export const inPlainWords = (error) => {
   if (error.advice) error.advice = plainWords(error.advice)
   error.message = plainWords(error.message)
   return error
+}
+
+export const runLogged = ({ui, name, work, isTraced = true}) => {
+  const {run, write} = isTraced && ui.runLog ? ui.runLog : NO_RUN_LOG
+  return run({name, isLast: false, work: () => work(write)})
+}
+
+export const tellLogFile = (ui) => {
+  const file = ui.runLog?.file()
+  if (file) ui.info(`To ask for help, send this file: ${file}`)
 }
 
 export const linesOf = (text, width = 74) => text.split(' ').reduce((lines, word) => {

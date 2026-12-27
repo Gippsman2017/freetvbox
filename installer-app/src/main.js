@@ -8,7 +8,8 @@ import {realCore, reachCore} from './core.js'
 import {createFakeCore} from './fake-core.js'
 import {finishNotice} from './finish-notice.js'
 import {closeWords} from './renderer/stopped-words.js'
-import {createAppLog, describeError} from './app-log.js'
+import {describeError} from '../../installer/src/safe-text.js'
+import {createRunLog, NEW_DISCUSSION, ownName} from '../../installer/src/run-log.js'
 import {createLaunchGuard} from './launch-guard.js'
 import {createStartWatch, isOneColour, relaunchArgs, relaunchedRung} from './start-watch.js'
 import {createInstallAccessRecord, grantSandboxReadAccess} from './install-access.js'
@@ -48,7 +49,8 @@ const state = {window: null, controller: null, log: null, startWatch: null, rung
 const main = () => {
   if (process.env.FREETVBOX_USER_DATA) app.setPath('userData', process.env.FREETVBOX_USER_DATA)
   if (!app.requestSingleInstanceLock()) return app.quit()
-  state.log = createAppLog({folder: path.join(app.getPath('userData'), 'logs')})
+  state.log = createRunLog({folder: path.join(STATE_ROOT, 'logs'), version: APP_VERSION})
+  state.log.start('app')
   logErrors()
   beginLaunch()
   repairInstallFolderAccess()
@@ -68,6 +70,7 @@ const main = () => {
     state.isQuitting = true
     state.startWatch.quit()
   })
+  app.on('quit', () => state.log.finish())
   app.on('child-process-gone', (_event, details) => onChildProcessGone(details))
   app.on('web-contents-created', (_event, contents) => lockDownContents(contents))
   app.whenReady().then(start)
@@ -81,7 +84,8 @@ const start = () => {
     core: usesFakeBox() ? createFakeCore() : {...realCore, ...reachCore},
     appVersion: APP_VERSION,
     emit: (event) => send('run:event', event),
-    writeClipboard: (text) => clipboard.writeText(text)
+    writeClipboard: (text) => clipboard.writeText(text),
+    runLog: state.log
   })
   state.controller = controller
   registerIpc(controller)
@@ -157,6 +161,7 @@ const beginLaunch = () => {
 }
 
 const relaunchWith = (rung) => {
+  state.log.finish('the app opens again with simpler graphics')
   app.relaunch({args: relaunchArgs({argv: process.argv, rung})})
   app.exit(0)
 }
@@ -241,7 +246,7 @@ const offerCommandLine = async () => {
   const answer = await ask({message: 'The installer window can’t be drawn on this computer.',
     detail: 'Nothing has changed on the box. An old graphics driver can cause this. Install the newest ' +
       'driver for your graphics card, then open the installer again. You can also install via the ' +
-      'command line, with no window.\n\nIf you ask for help, add the file main.log from the log folder.',
+      'command line, with no window.\n\nIf you ask for help, add the newest file from the log folder.',
     buttons: ['Install via the command line', 'Open the log folder', 'Close']})
   if (!answer || state.startWatch.isGood()) return
   if (answer === 'Close') return app.quit()
@@ -357,8 +362,19 @@ const registerIpc = (controller) => {
   })
   handle('run:stop-waiting', async () => controller.stopWaiting())
   handle('prompt:answer', ({id, answer}) => controller.answerPrompt({id: Number(id), answer}))
-  handle('details:copy', async () => {
+  handle('details:copy', async ({hasResult}) => {
+    controller.details({hasResult: hasResult === true})
+    return {}
+  })
+  handle('log:post', async () => {
+    const address = state.log.postAddress()
+    if (!address.startsWith(NEW_DISCUSSION)) return {error: 'unknown-link'}
     controller.details()
+    await shell.openExternal(address)
+    return {}
+  })
+  handle('log:note', async (seen) => {
+    noteInLog(seen)
     return {}
   })
   handle('link:open', async ({name}) => {
@@ -371,6 +387,14 @@ const registerIpc = (controller) => {
     app.quit()
     return {}
   })
+}
+
+const WORKFLOWS = {begin: 'install', manage: 'manage'}
+
+const noteInLog = ({screen, action, choice}) => {
+  if (Object.hasOwn(WORKFLOWS, action)) state.log.chooseWorkflow(WORKFLOWS[action])
+  if (ownName(screen)) state.log.note(`screen ${screen}`)
+  if (ownName(action)) state.log.note(`chose ${[action, ownName(choice)].filter(Boolean).join(' ')}`)
 }
 
 const callBack = (notice) => {

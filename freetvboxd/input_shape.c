@@ -27,12 +27,24 @@ void input_shape_text(const uint32_t *event, char *out, size_t size) {
   }
 }
 
-uint32_t input_shape_remote(uint32_t raw) {
-  return raw & REMOTE_FAMILY_MASK;
+void input_remote_text(uint32_t raw, char *out, size_t size) {
+  if (remote_frame_whole(raw)) snprintf(out, size, "%x", (unsigned)(raw & REMOTE_FAMILY_MASK));
+  else snprintf(out, size, "%s", raw ? "unknown" : "none");
 }
 
-int input_wants_raw_button(int result, int interrupted, int other_remote_in_use) {
-  return result == INPUT_NOT_TRANSLATED && !interrupted && other_remote_in_use;
+int input_wants_raw_button(const struct input_notes *notes, int result, int interrupted,
+  int other_remote_in_use) {
+  if (result != INPUT_NOT_TRANSLATED || interrupted) return 0;
+  return other_remote_in_use || notes->not_translated < INPUT_NOTES;
+}
+
+uint32_t input_read_unprinted(int (*read_button)(void), int *maker_prints) {
+  if (!maker_prints) return (uint32_t)read_button();
+  const int before = *maker_prints;
+  *maker_prints = 0;
+  const uint32_t raw = (uint32_t)read_button();
+  *maker_prints = before;
+  return raw;
 }
 
 int input_result_is_new(struct input_notes *notes, int result, int interrupted) {

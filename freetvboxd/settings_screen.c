@@ -12,6 +12,7 @@
 #include "developer_access.h"
 #include "display.h"
 #include "display_output.h"
+#include "fixed_address.h"
 #include "game_art_pack.h"
 #include "game_files.h"
 #include "imagery.h"
@@ -208,6 +209,8 @@ void settings_screen_start(void) {
   ui_set_playback_handlers(&playback_handlers);
   show_skip_lengths();
   ui_set_live_pause_hours(settings_live_pause_hours());
+  ui_set_address_handlers(&(struct ui_address_handlers){fixed_address_try,
+    fixed_address_use_automatic, fixed_address_answer});
   ui_set_picture_rate_handler(display_output_try_rate);
   ui_set_four_three_handler(set_four_three);
   ui_set_tuner_sharing_handler(settings_set_share_tuners);

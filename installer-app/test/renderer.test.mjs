@@ -514,6 +514,13 @@ test('the way to find a box with a black TV is beside each address field, and no
   assert.doesNotMatch(renderParts(fixtures['reach-nearby']).view, /put the box in Service Mode first/)
 })
 
+test('a failed search or connect has two actions for a bug report, and a cancel has none', () => {
+  const buttons = (name) => renderParts(fixtures[name]).view
+    .match(/data-action="copy-details">Copy the details for a bug report<|data-action="post-on-github">Post it on\s+GitHub</g)?.length ?? 0
+  for (const name of ['hidden-no-reply', 'hidden-vpn', 'reach-no-reply']) assert.equal(buttons(name), 2, name)
+  for (const name of ['hidden-cancelled', 'reach-cancelled', 'find-nothing']) assert.equal(buttons(name), 0, name)
+})
+
 test('a box near by is never called No box found', () => {
   assert.doesNotMatch(renderParts(fixtures['reach-nearby']).view, /No box/)
   for (const name of ['find-searching', 'find-nothing']) {

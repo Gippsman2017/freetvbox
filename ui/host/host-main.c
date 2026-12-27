@@ -1102,7 +1102,9 @@ enum power_and_remote_row {
   ROW_SET_UP_REMOTE,
 };
 enum power_row { ROW_TV_POWER, ROW_STANDBY_WITH_TV, ROW_STANDBY_AFTER_NO_USE, ROW_SLEEP_TIMER };
-enum network_row { ROW_WIFI, ROW_WEB_APP, ROW_AWAY, ROW_COMPUTERS, ROW_NETWORK_SYMBOL };
+enum network_row {
+  ROW_WIFI, ROW_IP_ADDRESS, ROW_WEB_APP, ROW_AWAY, ROW_COMPUTERS, ROW_NETWORK_SYMBOL
+};
 enum screensaver_row {
   ROW_SCREENSAVER_ON, ROW_SCREENSAVER_START, ROW_SCREENSAVER_GOALS, ROW_SCREENSAVER_PREVIEW
 };
@@ -4775,7 +4777,13 @@ static void capture_settings(lv_display_t *display, const char *directory) {
   expect(ui_settings_row() == last_network_row, "wifi: Fast-forward stops at the last row");
   capture(display, directory, "08fb-wifi-list-paged");
   press(UI_KEY_BACK, 1);
-  expect(!expect_page_hint(0, "Settings Network group"), "settings: paging hint hidden when rows fit");
+  expect(!expect_page_hint(1, "Settings Network group"),
+    "settings: paging hint shown when the note is below the rows");
+  open_settings_group(SETTINGS_POWER_AND_REMOTE);
+  expect(!expect_page_hint(0, "Settings Power and remote group"),
+    "settings: paging hint hidden when rows fit");
+  open_settings_group(SETTINGS_NETWORK);
+  focus_settings_row(ROW_WIFI);
   press(UI_KEY_OK, 1);
   press(UI_KEY_GREEN, 1);
   capture(display, directory, "08fa-wifi-rescanning");
@@ -8234,6 +8242,7 @@ static int check_every_place_by_hand(lv_display_t *display) {
     {{SETTINGS_NETWORK, HAND_PATH_END}, UI_PLACE_NETWORK},
     {{SETTINGS_NETWORK, ROW_WEB_APP, HAND_PATH_END}, UI_PLACE_WEB_APP},
     {{SETTINGS_NETWORK, ROW_NETWORK_SYMBOL, HAND_PATH_END}, UI_PLACE_NETWORK_SYMBOL},
+    {{SETTINGS_NETWORK, ROW_IP_ADDRESS, HAND_PATH_END}, UI_PLACE_IP_ADDRESS},
     {{SETTINGS_GAMES, HAND_PATH_END}, UI_PLACE_GAMES_SETTINGS},
     {{SETTINGS_KIDS, HAND_PATH_END}, UI_PLACE_KIDS_SETTINGS},
     {{SETTINGS_SYSTEM, ROW_STATUS, 0}, UI_PLACE_SIGNAL},
@@ -14382,6 +14391,7 @@ static int check_menu_title(lv_display_t *display) {
 }
 
 #include "network-symbol-checks.h"
+#include "ip-address-checks.h"
 
 static void protect_sample(const char *title) {
   for (int i = 0; i < sample_recording_count; i++) {
@@ -21032,6 +21042,7 @@ static void check_reset_page(lv_display_t *display) {
 #include "settings-checks.h"
 #include "media-checks.h"
 static void check_welcome_page(lv_display_t *display, const char *directory);
+static void check_remote_setup(lv_display_t *display, const char *directory);
 static void check_recording_marks(lv_display_t *display, const char *directory);
 #include "panel-open-checks.h"
 #include "panel-motion-checks.h"
@@ -21081,6 +21092,7 @@ int main(int argc, char **argv) {
     return 0;
   }
   if (getenv("FREETVBOX_LIVE_RECORD_MOCKUP")) return capture_live_record_mockup(display, directory);
+  if (getenv("FREETVBOX_IP_ADDRESS")) return check_ip_address(display, directory) != 0;
   if (getenv("FREETVBOX_PIP_V2")) return capture_pip_v2(display, directory);
   if (getenv("FREETVBOX_PAUSE_HIDE")) return capture_pause_and_hide(display, directory);
   if (getenv("FREETVBOX_LIVE_INFO_ONLY")) return check_live_info(display, directory);
@@ -21153,6 +21165,10 @@ int main(int argc, char **argv) {
   }
   if (getenv("FREETVBOX_WELCOME_PAGE")) {
     check_welcome_page(display, directory);
+    return failures ? 1 : 0;
+  }
+  if (getenv("FREETVBOX_REMOTE_SETUP")) {
+    check_remote_setup(display, directory);
     return failures ? 1 : 0;
   }
   if (getenv("FREETVBOX_PIN_CLIP")) {
@@ -21299,6 +21315,7 @@ int main(int argc, char **argv) {
   ui_show_learning(UI_KEY_TEXT, 9, 10, 1);
   expect(text_shown(lv_screen_active(), "Press Text"), "remote set-up: the last step asks for Text");
   capture(display, directory, "01f-relearning-text");
+  check_remote_setup(display, directory);
   check_install_hold(display, directory);
   check_welcome_page(display, directory);
   ui_show_home();
@@ -21428,7 +21445,7 @@ int main(int argc, char **argv) {
   capture_damaged(display, directory);
   check_play_all();
   const int menu_title_failures = check_menu_title(display) +
-    check_network_symbol(display, directory);
+    check_network_symbol(display, directory) + check_ip_address(display, directory);
   const int live_info_failures = check_live_info(display, directory);
   capture_your_media(display, directory);
   load_samples();
@@ -22573,3 +22590,4 @@ static void check_rail_hint_gap(lv_display_t *display, const char *directory) {
 #include "record-checks.h"
 #include "interrupted-checks.h"
 #include "library-size-checks.h"
+#include "remote-setup-checks.h"

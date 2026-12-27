@@ -49,6 +49,18 @@ export const neighboursIn = (text) => String(text).split(/\r?\n/).flatMap((line)
   return host && mac && mac !== NO_MAC ? [{host, mac}] : []
 })
 
+export const cardKinds = async ({cards, platform = process.platform, run = runProgram,
+  exists = fileExists}) => {
+  if (platform === 'win32') return cards.map(({isWifi}) => kindWords(isWifi))
+  if (platform === 'linux') {
+    return Promise.all(cards.map(async ({name}) =>
+      kindWords(await exists(`/sys/class/net/${name}/wireless`))))
+  }
+  const ports = await run('/usr/sbin/networksetup', ['-listallhardwareports'])
+  const wifi = [...ports.matchAll(/Hardware Port: Wi-Fi\s+Device: (\S+)/g)].map(([, name]) => name)
+  return cards.map(({name}) => ports ? kindWords(wifi.includes(name)) : 'of an unknown kind')
+}
+
 export const isBoxMac = (mac) => mac.startsWith(BOX_MAC_PREFIX)
 
 export const isUsedByAnother = async ({host, readNeighbours = arpTable, knock = portState}) => {
@@ -78,6 +90,10 @@ export const ipv4Of = (entries) => (entries ?? [])
 
 export const coversAllOfTen = (entry) => entry.address.startsWith('10.') &&
   toNumber(entry.netmask) <= CLASS_A_MASK
+
+const kindWords = (isWifi) => isWifi ? 'Wi-Fi' : 'not Wi-Fi'
+
+const fileExists = (file) => fs.access(file).then(() => true, () => false)
 
 const macsIn = (text) => [...String(text).matchAll(/\b[0-9a-f]{1,2}([:-][0-9a-f]{1,2}){5}\b/gi)]
   .map(([mac]) => mac.toLowerCase().split(/[:-]/).map((part) => part.padStart(2, '0')).join(':'))
@@ -114,7 +130,7 @@ const windowsCards = (text) => String(text).split(/\r?\n/)
   .filter(({type, name, description}) => WINDOWS_CARD_TYPES.has(type) &&
     !VPN_WINDOWS_CARD.test(`${name} ${description}`))
   .filter(({isMain, description}) => isMain || !VIRTUAL_WINDOWS_CARD.test(description))
-  .map(({id, name, isMain}) => ({id, name, isMain}))
+  .map(({id, type, name, isMain}) => ({id, name, isMain, isWifi: type === 'Wireless80211'}))
   .sort(mainFirst)
 
 const mainFirst = (a, b) => Number(b.isMain) - Number(a.isMain)
@@ -144,7 +160,13 @@ const toNumber = (address) => address.split('.')
 const sameFirstThree = (left, right) =>
   left.slice(0, left.lastIndexOf('.')) === right.slice(0, right.lastIndexOf('.'))
 
-const runProgram = (file, args, timeout = 3000) => new Promise((resolve) => {
-  execFile(file, args, {timeout, windowsHide: true, env: withoutModulePath(process.env)},
-    (_error, stdout) => resolve(String(stdout ?? '')))
-})
+export const programRunner = (onError = () => {}) => (file, args, timeout = 3000) =>
+  new Promise((resolve) => {
+    execFile(file, args, {timeout, windowsHide: true, env: withoutModulePath(process.env)},
+      (error, stdout) => {
+        if (error) onError(error)
+        resolve(String(stdout ?? ''))
+      })
+  })
+
+const runProgram = programRunner()

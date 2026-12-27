@@ -6,6 +6,7 @@ import {MAC_PASSWORD_LINE, passwordPrompt, reachFailure} from './reach-words.js'
 
 export const LONGEST_SECONDS = 120
 export const FACTORY_SERVER = '10.0.0.88'
+export const FIXED_ADDRESS = '10.0.0.77'
 
 export const addSecondAddress = async ({card, address, host, old = null,
   seconds = LONGEST_SECONDS, inWindow = false, platform = process.platform,
@@ -76,7 +77,7 @@ export const helperFailure = ({platform, code, stderr = '', ...details}) => {
   const inMessage = platform === 'darwin' && /\((-?\d+)\)\s*$/.exec(stderr)?.[1]
   const helperCode = inMessage ? Number(inMessage) : code
   const unknown = platform === 'win32' ? 'unavailable' : 'refused'
-  return reachFailure({...details, reason: REASONS[helperCode] ?? unknown})
+  return Object.assign(reachFailure({...details, reason: REASONS[helperCode] ?? unknown}), {helperCode})
 }
 
 export const macPrompt = ({asAdmin = true} = {}) => `on run argv

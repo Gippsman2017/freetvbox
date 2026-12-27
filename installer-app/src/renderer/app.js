@@ -101,6 +101,7 @@ const focusOverlay = (mark) => {
 }
 
 const closeOverlay = () => {
+  if (state.ownershipOpen || state.prompt) bridge.note({action: 'escape'})
   if (state.ownershipOpen) return update({ownershipOpen: false})
   if (!state.prompt || state.prompt.kind === 'choose') return
   answerPrompt(state.prompt.kind === 'confirm' ? false : null)
@@ -178,6 +179,7 @@ const update = (changes) => {
 const go = (screen, changes = {}) => {
   if (screen === 'start') nextVisit()
   if (state.prompt) dismiss(state.prompt)
+  if (screen !== state.screen) bridge.note({screen})
   update({prompt: null, ownershipOpen: false, stopping: false, goingBack: false, ...changes, screen})
   document.querySelector('#view').scrollTop = 0
   flashScrollBar()
@@ -265,7 +267,7 @@ const NO_FREETVBOX_NOTICE = {kind: 'plain', title: 'No box with Freetvbox on thi
     'into the box, then click Search again. If the TV shows the Fetch software, Freetvbox is ' +
     'already gone.'}
 
-const noticeOf = ({kind, words}) => ({kind, title: words.message, text: words.advice})
+const noticeOf = ({kind, words, hasLog}) => ({kind, title: words.message, text: words.advice, hasLog})
 
 const sameMac = (left, right) => Boolean(left && right) &&
   left.toLowerCase() === right.toLowerCase()
@@ -294,10 +296,10 @@ const connect = async (address) => {
   if (reply.error === 'not-reached') {
     const isPlain = ['cancelled', 'stopped'].includes(reply.reason)
     return failConnect(noticeOf({kind: isPlain ? 'plain' : 'error',
-      words: {message: reply.failure.message, advice: reply.failure.advice}}))
+      words: {message: reply.failure.message, advice: reply.failure.advice}, hasLog: reply.hasLog}))
   }
   if (reply.error) {
-    return failConnect(isCancelled ? CANCELLED_NOTICE : {kind: 'error',
+    return failConnect(isCancelled ? CANCELLED_NOTICE : {kind: 'error', hasLog: reply.hasLog,
       title: `No reply from \`${address}\`.`, text: 'Check the address on the TV and that the ' +
         'box has its network cable in. Then click Connect again.'})
   }
@@ -334,7 +336,7 @@ const hiddenNoticeOf = ({reply, isCancelled}) => {
   if (reply.error === 'already-reaching') return forFinding(BUSY_NOTICE)
   if (reply.error) {
     return noticeOf({kind: ['cancelled', 'stopped'].includes(reply.reason) ? 'plain' : 'error',
-      words: reply.failure})
+      words: reply.failure, hasLog: reply.hasLog})
   }
   return isCancelled ? forFinding(CANCELLED_NOTICE) : null
 }
@@ -788,9 +790,10 @@ const ACTIONS = {
     search()
   },
   'copy-details': async (button) => {
-    await bridge.copyDetails()
+    await bridge.copyDetails({hasResult: ['done', 'bring-in-done'].includes(state.screen)})
     button.textContent = 'Copied'
   },
+  'post-on-github': () => bridge.postOnGithub(),
   'open-newest': () => bridge.openLink({name: 'newest'}),
   help: () => bridge.openLink({name: 'help'}),
   command: () => bridge.openLink({name: 'command'}),
@@ -864,6 +867,7 @@ const listen = () => {
     const button = event.target.closest('[data-action], [data-answer]')
     if (!button || button.disabled || state.settling) return
     if (event.detail > 1 && !button.matches('.choice, .music-toggle')) return
+    noteButton(button)
     if (button.dataset.answer === 'cancel') return answerPrompt(null)
     if (button.dataset.answer) return answerPrompt(button.dataset.answer === 'yes')
     ACTIONS[button.dataset.action]?.(button)
@@ -882,11 +886,15 @@ const listen = () => {
     event.preventDefault()
     if (state.settling) return
     const form = event.target
+    bridge.note({action: form.dataset.form === 'connect' ? 'connect' : 'answer'})
     if (form.dataset.form === 'connect') return connect(form.elements.address.value.trim())
     if (form.dataset.form === 'prompt') answerPrompt(promptAnswer(form))
   })
   bridge.onRunEvent(onRunEvent)
 }
+
+const noteButton = ({dataset: {action, answer, choice, option}}) =>
+  bridge.note({action: action ?? `answer-${answer}`, choice: choice ?? option})
 
 const startApp = async () => {
   const info = await bridge.appInfo()

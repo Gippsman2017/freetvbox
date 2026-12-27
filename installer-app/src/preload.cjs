@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('freetvbox', {
   stopWaiting: invoke('run:stop-waiting'),
   answerPrompt: invoke('prompt:answer'),
   copyDetails: invoke('details:copy'),
+  postOnGithub: invoke('log:post'),
+  note: invoke('log:note'),
   openLink: invoke('link:open'),
   quit: invoke('app:quit'),
   onRunEvent: subscribe('run:event')

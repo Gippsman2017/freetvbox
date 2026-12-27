@@ -100,6 +100,11 @@ const RESTART_AND_WAIT = 'Switch the box off and on at the wall, wait a minute, 
 const WITHOUT_HDMI = 'If that doesn\'t help, unplug the HDMI cable from the box, switch the box ' +
   'off and on at the wall, wait a minute, then try once more.'
 
+const macPermission = (platform) => platform === 'darwin'
+  ? ' In System Settings › Privacy & Security › Local Network, turn on Freetvbox Installer if ' +
+    'it\'s listed.'
+  : ''
+
 const HIDDEN_ADVICE = {
   unavailable: 'Turn off any VPN and try again, or install from another computer.',
   'not-moved': RESTART_AND_WAIT,
@@ -110,11 +115,14 @@ const HIDDEN_ADVICE = {
 const FAILURES = {
   'hidden-no-reply': () => ({
     message: 'The box is on your network, but its address didn\'t show up.',
-    advice: `${RESTART_AND_WAIT} ${WITHOUT_HDMI} After that, do the remote keys again.`}),
-  'hidden-not-here': () => ({message: 'There\'s no sign of the box on this network.',
+    advice: `${RESTART_AND_WAIT} ${WITHOUT_HDMI} You can also plug this computer into the ` +
+      'router with a cable, or plug the box into another TV or a computer monitor. If you then see the IP address, type it. You don\'t need the remote ' +
+      'keys again.'}),
+  'hidden-not-here': ({platform = globalThis.process?.platform}) => ({
+    message: 'There\'s no sign of the box on this network.',
     advice: 'Check that the box is on, and that its cable goes to your router. Use your main ' +
-      `Wi-Fi, not a guest network, and turn off any VPN. Then try again. ${WITHOUT_HDMI} You can ` +
-      'also plug this computer into the router.'}),
+      `Wi-Fi, not a guest network, and turn off any VPN.${macPermission(platform)} Then try ` +
+      `again. ${WITHOUT_HDMI} You can also plug this computer into the router.`}),
   'address-in-use': () => ({message: `Another device on your network uses ${exact('10.0.0.88')}.`,
     advice: 'The installer needs that address to find the box. The page of your router shows ' +
       'which device has it. Switch that device off for now, then try again.'}),
@@ -140,10 +148,11 @@ const FAILURES = {
   'no-reply': ({host}) => ({message: `No reply from ${exact(host)}.`,
     advice: 'The box is on your network, so check the address on the TV. It changes each time ' +
       'the box restarts.'}),
-  'not-here': () => ({message: 'The box isn\'t on this network.',
+  'not-here': ({platform = globalThis.process?.platform}) => ({
+    message: 'The box isn\'t on this network.',
     advice: 'Check the cable from the box to your router. Use your main Wi-Fi, not a guest ' +
-      'network, and turn off any VPN. If that doesn\'t help, plug this computer into the ' +
-      'router too.'}),
+      `network, and turn off any VPN.${macPermission(platform)} If that doesn't help, plug this ` +
+      'computer into the router too.'}),
   busy: () => ({message: 'Another installer may be using this box.',
     advice: 'Close it, wait a moment, then try again.'}),
   overlaps: ({host}) => ({message: `This computer can't use ${exact(host)}.`,

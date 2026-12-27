@@ -2413,7 +2413,7 @@ paths:
       description: |
         Changes one or more settings. The body holds any of the writable names in `GET` (every name not in `read_only`). The box checks every value against the choices the TV offers and changes nothing when one is wrong. It then makes each change on the TV screen thread, the same way as the Settings screen, so the TV shows the new value at once. The reply is the full settings object.
 
-        `developer_access`, `agent_access`, `agent_delete`, `away_from_home`, `dlna_sharing`, `app_login`, `resolution`, `picture_rate`, `wifi`, `bluetooth` and `remote_learning` answer `403`: change them on the TV.
+        `developer_access`, `agent_access`, `agent_delete`, `away_from_home`, `dlna_sharing`, `app_login`, `resolution`, `picture_rate`, `wifi`, `ip_address`, `bluetooth` and `remote_learning` answer `403`: change them on the TV.
 
         The call relays the body to freetvboxd `PATCH /settings` and passes the JSON and the status code through.
       requestBody:
@@ -4398,7 +4398,7 @@ components:
         read_only:
           type: array
           items: {type: string}
-          description: The names that only the TV changes. A `PATCH` with one of them, or with `wifi`, `bluetooth` or `remote_learning`, gets `403`.
+          description: The names that only the TV changes. A `PATCH` with one of them, or with `wifi`, `ip_address`, `bluetooth` or `remote_learning`, gets `403`.
       example:
         clock: 12
         menu_title: freetvbox
