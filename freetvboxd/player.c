@@ -32,6 +32,7 @@
 #include "timeshift.h"
 #include "timeshift_readers.h"
 #include "timeshift_rules.h"
+#include "tuner_layout.h"
 #include "tvh.h"
 #include "vendor_call_log.h"
 #include "vendor_player.h"
@@ -64,7 +65,6 @@ int NEXUS_AudioOutput_SetSettings(void *output, const void *settings);
 int NEXUS_AudioDecoder_GetStatus(void *decoder, void *status);
 extern char gSettopParams[];
 
-#define MODULE_PARSER_BAND 11
 #define MPEG_INFO_SIZE 0x5c8
 #define MPEG_VIDEO_COUNT 4
 #define MPEG_VIDEO_PID 8
@@ -2724,7 +2724,7 @@ static int start_live(unsigned request_id, const char *service_uuid, char *messa
     say("PLAYER CLAIM_FAILED FREQUENCY=%u RC=%d", next.service.frequency_hz, next.tag);
     return 1;
   }
-  next.parser_band = module[MODULE_PARSER_BAND];
+  next.parser_band = tuner_layout_parser_band(module);
   if (start_decoder(&next, module)) {
     freetvboxd_live_release(next.tag);
     snprintf(message, size, "The decoder did not start");
@@ -3093,7 +3093,7 @@ static int take_tuner(const struct pip_tuner_plan *plan, uint32_t frequency_hz,
     return 1;
   }
   picture->tag = tag;
-  picture->band = module[MODULE_PARSER_BAND];
+  picture->band = tuner_layout_parser_band(module);
   const int connect = DTV_frontend_ConnectParserBand(module, picture->band);
   say("PIP CLAIM TAG=%d FREQUENCY=%u BAND=%u CONNECT=%d", tag, frequency_hz, picture->band,
     connect);

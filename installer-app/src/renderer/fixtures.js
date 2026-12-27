@@ -231,8 +231,9 @@ export const fixtures = {
     drive: {...driveScreen.drive, isUnfinished: true}},
   'drive-not-empty': driveRefused({title: 'The hard drive in this box isn\'t empty.',
     text: 'Freetvbox never erases a drive with something on it. If it\'s an ' +
-      'old drive, keep what you want from it, then erase it on a computer. If it\'s the drive ' +
-      'that came with the box, don\'t erase it.'}),
+      'old drive, keep what you want from it, then wipe all of it on a computer. A quick format ' +
+      'or deleted partitions leave old data behind, so they aren\'t enough. If it\'s the drive ' +
+      'that came with the box, don\'t wipe it.'}),
   'drive-progress': {...driveProgress, running: true, phases: drivePhases.map((title, index) =>
     ({title, status: ['done', 'running', 'waiting'][index]}))},
   'drive-failed': {...driveProgress, failed: true, phases: drivePhases.map((title, index) =>

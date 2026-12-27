@@ -85,7 +85,6 @@
 #include "timeshift.h"
 #include "timeshift_readers.h"
 #include "settings.h"
-#include "timeshift_experiment.h"
 #include "still_there_experiment.h"
 #include "nexus_experiment.h"
 #include "library.h"
@@ -112,6 +111,7 @@
 #include "kids_menu_api.h"
 #include "ui_kids_intro_motion.h"
 #include "ui_kids.h"
+#include "tuner_layout.h"
 #include "tv_cec.h"
 #include "tailnet.h"
 #include "update_window.h"
@@ -168,13 +168,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define RECPUMP_DATA_READY_CONTEXT 2
 #define RECPUMP_DATA_READY_PARAM 3
 #define STALL_LOG_MS 200
-#define MODULE_PARSER_BAND 11
-#define MODULE_FREQUENCY_KHZ 14
-#define MODULE_BANDWIDTH 16
-#define MODULE_BUS 4
-#define MODULE_DEMODULATOR_ADDRESS 12
-#define MODULE_TUNER_ADDRESS 13
-#define MODULE_LOCK_STATUS 26
+#define TUNER_CONFIG_FILE "/home/hybroad/share/.DTV_frontend_config.cfg"
 #define DEMOD_STREAM_LOCK 28
 #define DEMOD_LOCKED_WORD 1
 
@@ -203,7 +197,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.3"
+#define FREETVBOXD_VERSION "1.0.4"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -663,12 +657,16 @@ static int initialise_hardware(void) {
   const int frontend = DTV_frontend_init();
   say("FRONTEND_INIT", "RC=%d", frontend);
   if (frontend) return 11;
+  word *modules[TUNERS];
   for (int i = 0; i < TUNERS; i++) {
     slots[i].tag = i + 1;
     slots[i].client = -1;
-    slots[i].module = DTV_frontend_GetTunerModule(i + 1);
+    modules[i] = slots[i].module = DTV_frontend_GetTunerModule(i + 1);
     if (!slots[i].module) return 12;
-    say("TUNER", "TAG=%d PARSER_BAND=%u", i + 1, slots[i].module[MODULE_PARSER_BAND]);
+  }
+  tuner_layout_use(modules, TUNER_CONFIG_FILE);
+  for (int i = 0; i < TUNERS; i++) {
+    say("TUNER", "TAG=%d PARSER_BAND=%u", i + 1, tuner_layout_parser_band(slots[i].module));
   }
   tuners_ready = 1;
   const struct signal_check_hooks signal_hooks = {tuner_free_for_signal_check,
@@ -1930,18 +1928,11 @@ static void reply_experiment(int client, const char *path) {
     reply_still_there_experiment(client, path);
     return;
   }
-  if (!display_wanted() || strncmp(path, "/experiment/timeshift", 21)) {
-    reply(client, 404, "text/plain", "Use /experiment/timeshift?step=probe|start|stop|files, "
-      "/experiment/pcm-tone, /experiment/blit, /experiment/cec-off?variant=direct, "
-      "/experiment/led?call=NAME&arg=N, /experiment/recording-light[?light=NAME] or "
-      "/experiment/bt-audio?step=NAME, /experiment/bt-pad?step=NAME or "
-      "/experiment/kids-intro?play=NAME, /experiment/still-there?quiet=N&wait=N or "
-      "/experiment/player-calls\n");
-    return;
-  }
-  char body[4096];
-  timeshift_experiment_run(path, body, sizeof body);
-  reply(client, 200, "text/plain", body);
+  reply(client, 404, "text/plain", "Use /experiment/pcm-tone, /experiment/blit, /experiment/cec-off?variant=direct, "
+    "/experiment/led?call=NAME&arg=N, /experiment/recording-light[?light=NAME] or "
+    "/experiment/bt-audio?step=NAME, /experiment/bt-pad?step=NAME or "
+    "/experiment/kids-intro?play=NAME, /experiment/still-there?quiet=N&wait=N or "
+    "/experiment/player-calls\n");
 }
 
 static void reply_developer(int client, const char *method, const char *path,
@@ -3296,12 +3287,11 @@ static void *stream_worker(void *argument) {
 }
 
 static int start_tune(struct slot *slot) {
-  slot->module[MODULE_FREQUENCY_KHZ] = slot->frequency_hz / 1000;
-  slot->module[MODULE_BANDWIDTH] = slot->bandwidth_mhz;
+  tuner_layout_set_frequency(slot->module, slot->frequency_hz / 1000, slot->bandwidth_mhz);
   const int rc = DTV_frontend_Tune(slot->module);
   if (rc) {
     say("TUNE_FAILED", "TUNER=%d FREQUENCY=%u RC=%d BUS=%u ADDRESS=%x", slot->tag, slot->frequency_hz,
-      rc, slot->module[MODULE_BUS], slot->module[MODULE_DEMODULATOR_ADDRESS]);
+      rc, tuner_layout_bus(slot->module), tuner_layout_demodulator(slot->module));
   }
   return rc;
 }
@@ -3327,7 +3317,7 @@ static int tune_and_lock(struct slot *slot) {
 }
 
 static int polls_without_waiting(const struct slot *slot) {
-  return slot->module[MODULE_LOCK_STATUS] == (word)(uintptr_t)MXL101SF_HY_LockStatus;
+  return tuner_layout_uses_lock_call(slot->module, (word)(uintptr_t)MXL101SF_HY_LockStatus);
 }
 
 static void note_lock(struct slot *slot, int locked) {
@@ -3349,8 +3339,8 @@ static int locked_now(void *argument) {
   const word *module = slot->module;
   word answer[4] = {0};
   pthread_mutex_lock(&frontend_lock);
-  HY_MXL101SF_HY_setAddInfo(module[MODULE_BUS], module[MODULE_DEMODULATOR_ADDRESS],
-    module[MODULE_TUNER_ADDRESS]);
+  HY_MXL101SF_HY_setAddInfo(tuner_layout_bus(module), tuner_layout_demodulator(module),
+    tuner_layout_tuner_address(module));
   const int failed = MxLWare_API_GetDemodStatus(DEMOD_STREAM_LOCK, answer);
   pthread_mutex_unlock(&frontend_lock);
   return !failed && answer[DEMOD_LOCKED_WORD] == 1;
@@ -3440,7 +3430,7 @@ static void watch_callbacks(struct mux *mux) {
 
 static int open_mux(struct mux *mux, word *module) {
   memset(mux, 0, sizeof *mux);
-  mux->parser_band = module[MODULE_PARSER_BAND];
+  mux->parser_band = tuner_layout_parser_band(module);
   if (!mux->parser_band) return 19;
   if (DTV_frontend_ConnectParserBand(module, mux->parser_band)) return 20;
   watch_parser_band(mux);
@@ -3792,7 +3782,7 @@ struct freetvboxd_tap *freetvboxd_tap_open(int tag, const uint16_t *pids, unsign
   if (!tap) return NULL;
   tap->tag = tag;
   struct mux *mux = &tap->mux;
-  mux->parser_band = slots[tag - 1].module[MODULE_PARSER_BAND];
+  mux->parser_band = tuner_layout_parser_band(slots[tag - 1].module);
   int rc = mux->parser_band ? open_pump(mux) : 19;
   for (unsigned i = 0; i < count && !rc; i++) want_pid(mux, pids[i]);
   if (!rc) rc = open_new_channels(mux);

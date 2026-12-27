@@ -6,7 +6,7 @@ import {installedMemconfig, stripOurTokens, validateOriginal, fallbackAddressOf,
   from './memconfig.js'
 import {randomPassword, sha512Crypt} from './passwords.js'
 import {loadBoxState, saveBoxState, boxDirectory, knownBoxes} from './state.js'
-import {openSshShell, knownHostsFileFor} from './ssh.js'
+import {knowsHost, openSshShell, knownHostsFileFor} from './ssh.js'
 import {findBoxes, freetvboxdStatus, localSubnets} from './discover.js'
 import {loadPayload, receiverOf, updatesPossible, cleanRebootCommand, goodBootCopyCommand} from './payload.js'
 import {withAdvice} from './ui.js'
@@ -20,7 +20,7 @@ import {installWelcomeVideo} from './welcome-video.js'
 import {snapshotFetchData} from './fetch-import.js'
 import {readFetchTimezone} from './fetch-settings.js'
 import {boxAdminPassword} from './admin-login.js'
-import {passwordForBox} from './box-login.js'
+import {neighbourMac, passwordForBox} from './box-login.js'
 import {pairComputer} from './computer-pairing.js'
 import {findSignals, readSignal, readTogether} from './weak-channels.js'
 import {showProgress} from './search-progress.js'
@@ -389,8 +389,13 @@ export const connectToBox = async ({host, password, ui, tidy = tidyComputerCopie
 }
 
 const openBoxShell = async ({host, password, ui, pair = pairComputer,
-  status = freetvboxdStatus, openSsh = openSshShell, openTelnet = openShell}) => {
+  status = freetvboxdStatus, openSsh = openSshShell, openTelnet = openShell,
+  readMac = neighbourMac}) => {
   const installed = await status({host})
+  if (!installed) {
+    const silent = await openSilentBox({host, openSsh, readMac}).catch(() => null)
+    if (silent) return silent
+  }
   let changedKey = null
   let keyRefused = false
   if (installed) {
@@ -435,6 +440,18 @@ const openBoxShell = async ({host, password, ui, pair = pairComputer,
       'Freetvbox on the box.')
   }
   throw lastError
+}
+
+const openSilentBox = async ({host, openSsh, readMac}) => {
+  const seen = await readMac({host}).catch(() => null)
+  for (const {mac, wifiMac} of await knownBoxes().catch(() => [])) {
+    const keyFile = path.join(boxDirectory(mac), 'id_ed25519')
+    const isThisBox = seen ? [mac, wifiMac].includes(seen) : knowsHost({host, keyFile})
+    if (!isThisBox || !await exists(keyFile)) continue
+    const shell = await openSsh({host, keyFile}).catch(() => null)
+    if (shell) return shell
+  }
+  return null
 }
 
 const noLoginAccepted = ({installed, keyRefused, cause, ui}) => {

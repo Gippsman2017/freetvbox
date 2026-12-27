@@ -125,8 +125,9 @@ const LOST_ADVICE = 'The set-up can still be running on the box. Leave the box o
 const STOPPED_PART_WAY = `The drive isn't ready yet. ${RESTART}`
 
 const NOT_EMPTY = ['The hard drive in this box isn\'t empty.', `${NEVER_ERASES} If it's an old ` +
-  'drive, keep what you want from it, then erase it on a computer. If it\'s the drive that ' +
-  `came with the box, don't erase it. Guide: ${DRIVE_GUIDE}`]
+  'drive, keep what you want from it, then wipe all of it on a computer. A quick format or ' +
+  'deleted partitions leave old data behind, so they aren\'t enough. If it\'s the drive that ' +
+  `came with the box, don't wipe it. Guide: ${DRIVE_GUIDE}`]
 
 export const PROBLEMS = {
   'no-drive': ['The box has no internal hard drive; Freetvbox needs one for TV recordings.',

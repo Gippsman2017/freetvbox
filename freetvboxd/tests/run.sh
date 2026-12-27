@@ -9,7 +9,7 @@ settings_sources="freetvboxd/settings.c freetvboxd/durable_file.c freetvboxd/dur
   freetvboxd/no_use.c freetvboxd/recording_rules.c freetvboxd/timeshift_rules.c \
   ui/ui_playback_rules.c"
 player_parts="freetvboxd/vendor_call_log.c freetvboxd/player_wishes.c freetvboxd/monotonic.c \
-  freetvboxd/growing_recording.c freetvboxd/sha256.c"
+  freetvboxd/growing_recording.c freetvboxd/sha256.c freetvboxd/tuner_layout.c"
 
 main() {
   mkdir -p $out build/tests
@@ -70,6 +70,8 @@ compile_tests() {
     freetvboxd/channel_scan_rules.c ui/ui_health.c freetvboxd/cjson/cJSON.c -lpthread -lm
   compile lock_gate_test -Ifreetvboxd freetvboxd/tests/lock_gate_test.c freetvboxd/lock_gate.c \
     freetvboxd/pace.c
+  compile tuner_layout_test -Ifreetvboxd freetvboxd/tests/tuner_layout_test.c \
+    freetvboxd/tuner_layout.c
   compile lock_search_test -Ifreetvboxd freetvboxd/tests/lock_search_test.c \
     freetvboxd/lock_search.c -lpthread
   compile child_output_test -Ifreetvboxd freetvboxd/tests/child_output_test.c \
