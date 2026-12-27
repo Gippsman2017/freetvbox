@@ -131,7 +131,15 @@ Check the address on the TV first, because it changes each time the box restarts
 - If you use a program that asks before others go online, such as Little Snitch, allow the Freetvbox installer in it.
 - If none of that helps, plug the computer into the router with a cable as well.
 
-If **Find it for me** doesn't find the box, switch the box off and on at the wall, wait a minute and try once more. The box stays in Service Mode when you do that. If there's still nothing, do the remote keys again.
+If **Find it for me** doesn't find the box, switch the box off and on at the wall, wait a minute and try once more. The box stays in Service Mode when you do that. If there's still nothing:
+
+1. Unplug the HDMI cable from the box.
+2. Switch the box off and on at the wall.
+3. Wait a minute, then click **Find it for me** again.
+
+I haven't confirmed that this helps, but the cable is quick to unplug. Plug it back in once the installer has found the box. If that doesn't work either, do the remote keys again.
+
+If Windows asks whether the installer may use your network, click **Allow**.
 
 If the installer says that another device uses `10.0.0.88`, switch that device off for now. The page of your router shows which one it is.
 

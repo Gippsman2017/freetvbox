@@ -93,7 +93,8 @@ export const describeBox = (found) => {
       found.mac ? ` (MAC ends in ${macEnd(found.mac)})` : ''}`
   }
   const name = found.version ? `Freetvbox ${found.version}` : 'Freetvbox'
-  return `${found.host}: ${name} already installed (install again to repair or update)`
+  const state = found.isSilent ? 'installed, but nothing shows on the TV' : 'already installed'
+  return `${found.host}: ${name} ${state} (install again to repair or update)`
 }
 
 export const uniqueBoxes = (boxes) => boxes.filter((found, index) =>

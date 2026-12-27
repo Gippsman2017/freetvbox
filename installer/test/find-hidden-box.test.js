@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {EventEmitter} from 'node:events'
 import {findHiddenBoxes, findHiddenFromTerminal} from '../src/find-hidden-box.js'
+import {callPortmap, isReplyTo, portmapCall} from '../src/portmap-call.js'
 import {chooseBox} from '../src/guide.js'
 import {neighboursIn} from '../src/reach-network.js'
 import {reachFailure} from '../src/reach-words.js'
@@ -29,6 +31,7 @@ const pretend = ({interfaces = {en0: [ipv4('192.168.1.20')]}, table = () => macL
       ? '10.0.0.88' : '192.168.1.20'),
     isUsed: more.isUsed ?? (async () => false),
     readNeighbours: async () => table(state.reads++),
+    callPortmap: more.callPortmap ?? (() => ({close: () => { calls.push('quiet') }})),
     probe: async ({host}) => {
       calls.push(`probe ${host}`)
       return answering.includes(host) || !host.startsWith('10.') ? {host, kind: 'service-mode'} : null
@@ -42,7 +45,7 @@ const pretend = ({interfaces = {en0: [ipv4('192.168.1.20')]}, table = () => macL
     }}
 }
 
-const without = (calls) => calls.filter((call) => !call.startsWith('probe'))
+const without = (calls) => calls.filter((call) => !/^(probe|quiet)/.test(call))
 
 test('each system prints a neighbour on one line, and only a full MAC counts', () => {
   assert.deepEqual(neighboursIn([macLine('10.245.252.66'),
@@ -66,6 +69,54 @@ test('a box with a black TV is found, moved home, and the address goes', async (
   assert.equal(isLeftover, false)
   assert.deepEqual(without(network.calls),
     ['ask', 'note 10.0.0.88', 'add en0 10.0.0.88', 'remove', 'forget'])
+})
+
+test('a portmap reply fills the table, and the MAC still decides', async () => {
+  const replying = (...hosts) => ({from, onReply}) => {
+    assert.equal(from, '10.0.0.88')
+    hosts.forEach(onReply)
+    return {close: () => {}}
+  }
+  const table = (mac) => () => network.calls.includes('probe 10.4.5.6') ? macLine('10.4.5.6', mac) : ''
+  let network = pretend({answering: ['10.4.5.6'], callPortmap: replying('10.4.5.6'), table: table()})
+  assert.equal((await findHiddenBoxes(network)).boxes[0].host, HOME)
+  const given = []
+  network = pretend({answering: ['10.4.5.6'], callPortmap: replying('10.4.5.6', '192.168.1.9'),
+    table: table('b0:e4:d5:84:62:95'), giveAddress: async ({host}) => { given.push(host) }})
+  await assert.rejects(findHiddenBoxes(network), (error) => /unplug the HDMI cable/.test(error.advice))
+  assert.deepEqual(given, [])
+  assert.ok(!network.calls.includes('probe 192.168.1.9'))
+})
+
+test('the portmap call has its ten words, and only a reply with the same number counts', () => {
+  const call = portmapCall(7)
+  assert.deepEqual(Array.from({length: 10}, (_, index) => call.readUInt32BE(index * 4)),
+    [7, 0, 2, 100000, 2, 0, 0, 0, 0, 0])
+  const reply = Buffer.alloc(24)
+  reply.writeUInt32BE(7, 0)
+  assert.equal(isReplyTo({id: 7, reply}), false)
+  reply.writeUInt32BE(1, 4)
+  assert.equal(isReplyTo({id: 7, reply}), true)
+  assert.equal(isReplyTo({id: 8, reply}), false)
+  assert.equal(isReplyTo({id: 7, reply: Buffer.alloc(3)}), false)
+})
+
+test('an address that is not ready yet, as in Windows, is tried again each turn', async () => {
+  const sent = []
+  const state = {opened: 0}
+  const createSocket = () => {
+    const isReady = ++state.opened > 2
+    return Object.assign(new EventEmitter(), {close: () => {}, setBroadcast: () => {},
+      send: (_call, port, address) => sent.push(`${address}:${port}`),
+      bind(_options, onBound) {
+        setImmediate(() => isReady ? onBound() : this.emit('error', new Error('EADDRNOTAVAIL')))
+      }})
+  }
+  const portmap = callPortmap({from: '10.0.0.88', onReply: () => {}, everyMs: 5, createSocket})
+  while (!sent.length) await new Promise((resolve) => setTimeout(resolve, 2))
+  portmap.close()
+  assert.equal(state.opened, 3)
+  assert.deepEqual(sent.slice(0, 2), ['10.255.255.255:111', '255.255.255.255:111'])
 })
 
 const STOPS = [

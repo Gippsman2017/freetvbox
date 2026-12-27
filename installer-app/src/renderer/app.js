@@ -260,7 +260,8 @@ const showOwnBoxes = async ({merged, known, visit}) => {
 }
 
 const NO_FREETVBOX_NOTICE = {kind: 'plain', title: 'No box with Freetvbox on this network.',
-  text: 'Check that the box is on. If the TV shows “Uninstall stopped”, plug a network cable ' +
+  text: 'Check that the box is on. If the TV is black, wait 2 minutes, then click Search again. ' +
+    'If the TV shows “Uninstall stopped”, plug a network cable ' +
     'into the box, then click Search again. If the TV shows the Fetch software, Freetvbox is ' +
     'already gone.'}
 

@@ -447,6 +447,7 @@ export const boxView = ({found, appVersion}) => ({
   network: found.addresses?.find((entry) => entry.host === found.host)?.network ?? 'Ethernet',
   action: actionFor({found, appVersion}),
   uninstall: found.uninstall ?? null,
+  ...(found.isSilent && {isSilent: true}),
   level: found.level ?? null,
   ...(found.locked && {installedFrom: found.installedFrom ?? null,
     isUninstallKnown: Boolean(found.isUninstallKnown)})

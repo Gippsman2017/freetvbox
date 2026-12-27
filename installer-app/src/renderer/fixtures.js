@@ -366,6 +366,10 @@ export const fixtures = {
     screen: 'installed', steps: installedSteps, step: 2, version,
     box: installedBox, chosen: 'keep', boxFacts
   },
+  'installed-silent': {
+    screen: 'installed', steps: installedSteps, step: 2, version,
+    box: {...installedBox, isSilent: true}, chosen: 'keep', boxFacts
+  },
   'installed-reading': {
     screen: 'installed', steps: installedSteps, step: 2, version, checking: true,
     box: installedBox, chosen: 'bring-in', boxFacts

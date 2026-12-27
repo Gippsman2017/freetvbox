@@ -501,6 +501,7 @@ const installed = ({box, version, chosen, boxFacts: facts, notice, checking: dis
     <h1>Freetvbox ${escapeHtml(box.version ?? '')} is on this box</h1>
     ${boxCard(box)}
     ${notice ? noticeHtml(notice) : ''}
+    ${box.isSilent && !notice ? noticeHtml(silentNotice({box, version})) : ''}
     ${box.action === 'newer' ? warningHtml(`This box has a newer Freetvbox. Download the newest
       installer to ${chosen === 'uninstall' ? 'uninstall' : 'repair'} it.`) : ''}
     <ul class="options" role="radiogroup" aria-label="What to do">
@@ -512,6 +513,11 @@ const installed = ({box, version, chosen, boxFacts: facts, notice, checking: dis
     detail: 'Go back to the Fetch software. Your Fetch recordings stay on the box.'})}
     </ul>
   </section>`
+
+const silentNotice = ({box, version}) => ({kind: 'plain', title: SILENT_TITLE,
+  text: box.action === 'newer' ? '' : `Choose ${keepTitle({box, version})} to fix it.`})
+
+const SILENT_TITLE = 'Freetvbox is on this box, but nothing shows on the TV.'
 
 const BRING_IN_UNKNOWN = 'Look for recordings and settings that are still on the hard drive.'
 

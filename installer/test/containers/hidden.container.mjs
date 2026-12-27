@@ -37,6 +37,11 @@ const start = (space, ...command) => {
 const callFactory = (space) => start(space, '/box/bin/busybox', 'sh', '-c',
   'while :; do /box/bin/busybox ping -c 3 -W 1 10.0.0.88 >/dev/null 2>&1; done')
 
+const answerPortmap = async (space) => {
+  start(space, process.execPath, '/installer/test/containers/portmap.mjs')
+  await sleep(700)
+}
+
 const startRouter = (file = '/run/udhcpd.conf') => {
   fs.writeFileSync('/var/lib/misc/udhcpd.leases', '')
   return start('router', '/box/bin/busybox', 'udhcpd', '-f', file)
@@ -95,6 +100,7 @@ afterEach(async () => {
   running.clear()
   run('pkill', '-f', '10.0.0.88')
   run('nft', 'flush', 'ruleset')
+  inSpace('computer', 'nft', 'flush', 'ruleset')
   ip('router', 'addr', 'del', '10.0.0.88/8', 'dev', 'eth0')
   ip('router', 'addr', 'del', '10.0.0.88/24', 'dev', 'eth0')
   setAddress('box2')
@@ -228,6 +234,64 @@ test('a computer that has 10.0.0.88 already is not asked, and keeps it', async (
     assert.equal(hasSecond(), true)
   } finally {
     ip('computer', 'addr', 'del', '10.0.0.88/8', 'dev', 'eth0')
+  }
+})
+
+const dropPortmapReplies = () => {
+  const nft = (...words) => assert.equal(inSpace('computer', 'nft', ...words).status, 0)
+  nft('add', 'table', 'ip', 'wall')
+  nft('add', 'chain', 'ip', 'wall', 'input', '{ type filter hook input priority 0 ; }')
+  nft('add', 'rule', 'ip', 'wall', 'input', 'udp', 'sport', '111', 'counter', 'drop')
+}
+
+const droppedReplies = () => Number(/packets (\d+)/
+  .exec(inSpace('computer', 'nft', 'list', 'ruleset').stdout)[1])
+
+test('silent: a box that calls nobody, with portmap open, is found', async () => {
+  startRouter()
+  await answerPortmap('box')
+  assert.deepEqual(await find({env: {LISTEN_MS: '10000'}}), one)
+})
+
+test('silent: a firewall that drops each reply leaves the neighbour table as the way', async () => {
+  startRouter()
+  await answerPortmap('box')
+  dropPortmapReplies()
+  assert.deepEqual(await find({env: {LISTEN_MS: '10000'}}), one)
+  assert.ok(droppedReplies() > 0)
+})
+
+test('silent: a computer that has 10.0.0.88 already finds the box and keeps the address', async () => {
+  startRouter()
+  await answerPortmap('box')
+  ip('computer', 'addr', 'add', '10.0.0.88/8', 'dev', 'eth0')
+  try {
+    const output = await startFind({env: {LISTEN_MS: '10000'}}).ended
+    assert.deepEqual(resultIn(output), one)
+    assert.doesNotMatch(output, /ASKED/)
+    assert.equal(hasSecond(), true)
+  } finally {
+    ip('computer', 'addr', 'del', '10.0.0.88/8', 'dev', 'eth0')
+  }
+})
+
+test('silent: a box at 10.0.0.77 with a small mask answers before the last try', async () => {
+  startRouter()
+  setAddress('box', '10.0.0.77/24')
+  await answerPortmap('box')
+  const started = Date.now()
+  assert.deepEqual(await find({env: {LISTEN_MS: '30000'}}), one)
+  assert.ok(Date.now() - started < 25000)
+})
+
+test('silent: another maker that answers portmap is not taken for a box', async () => {
+  startRouter()
+  ip('router', 'addr', 'add', '10.5.5.5/8', 'dev', 'eth0')
+  try {
+    await answerPortmap('router')
+    assert.deepEqual(await find({env: {LISTEN_MS: '3000'}}), {failure: 'hidden-no-reply'})
+  } finally {
+    ip('router', 'addr', 'del', '10.5.5.5/8', 'dev', 'eth0')
   }
 })
 

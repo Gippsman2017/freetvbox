@@ -141,7 +141,7 @@ The box only lets the installer in while it's in Service Mode, a test mode that 
 
 You'll know within a few seconds of the last key, because the box restarts by itself. If it doesn't, the keys didn't work, so switch the box off and on and have another go. It often takes a few tries.
 
-If the TV goes black after the keys and stays that way, carry on to the next step. It usually means the box is in Service Mode and not dead. There's more help on the [Service Mode](/service-mode) page.
+If the TV goes black after the keys and stays that way, carry on to the next step. It usually means the box is in Service Mode and not dead. If the installer then can't find it, unplug the HDMI cable from the box, switch the box off and on at the wall, wait a minute and search again. There's more help on the [Service Mode](/service-mode) page.
 
 ### 3. Install Freetvbox
 

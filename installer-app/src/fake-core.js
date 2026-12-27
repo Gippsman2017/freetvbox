@@ -308,6 +308,7 @@ const pretendHidden = ({env}) => {
     readNeighbours: async () => env.FREETVBOX_FAKE_HIDDEN === '0' ? ''
       : hidden.map(({host, mac}) => `? (${host}) at ${mac} on en0 ifscope [ethernet]`).join('\n'),
     sourceFor: async () => null,
+    callPortmap: () => ({close: () => {}}),
     isUsed: async () => false,
     ...(env.FREETVBOX_FAKE_HIDDEN === '2' && {
       giveAddress: async ({host}) => hidden.find((box) => box.host === host).home})

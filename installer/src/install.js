@@ -6,7 +6,11 @@ import {installedMemconfig, stripOurTokens, validateOriginal, fallbackAddressOf,
   from './memconfig.js'
 import {randomPassword, sha512Crypt} from './passwords.js'
 import {loadBoxState, saveBoxState, boxDirectory, knownBoxes} from './state.js'
-import {knowsHost, openSshShell, knownHostsFileFor} from './ssh.js'
+import {openSshShell, knownHostsFileFor} from './ssh.js'
+import {isSavedBox, openSilentBox, waitForSilentBox} from './silent-box.js'
+import {allowRestarts, forgetOldVersionCommand, forgetTrialCommand, holdRestarts}
+  from './restart-hold.js'
+import {clearStageCommand, placeStageCommand, stagedPath} from './staged-files.js'
 import {findBoxes, freetvboxdStatus, localSubnets} from './discover.js'
 import {loadPayload, receiverOf, updatesPossible, cleanRebootCommand, goodBootCopyCommand} from './payload.js'
 import {withAdvice} from './ui.js'
@@ -15,7 +19,7 @@ import {bootstrapAlpine, requireInternet} from './alpine.js'
 import {frequencyPlan} from './regions.js'
 import {installVoiceKit} from './voice-kit.js'
 import {installGameArt} from './game-art.js'
-import {createCopy} from './fast-copy.js'
+import {copyFiles, createCopy} from './fast-copy.js'
 import {installWelcomeVideo} from './welcome-video.js'
 import {snapshotFetchData} from './fetch-import.js'
 import {readFetchTimezone} from './fetch-settings.js'
@@ -51,7 +55,33 @@ import {DRIVE_GUIDE, agreeInTerminal, inspectDrive, setUpDrive} from './drive-se
 export const install = async ({host, mac: expected = null, ui, options = {}, connect = connectToBox,
   look = checkBox, readPayload = loadPayload, fetchImpl = fetch}) => {
   const payload = await readPayload()
-  const shell = await ui.step(`Connect to the box at ${host}`, () => connect({host, ui}))
+  const shell = await ui.step(`Connect to the box at ${host}`, async () => {
+    const opened = await connect({host, ui, waitSeconds: RESTART_SECONDS})
+    if (opened.isSilent) await holdRestarts({shell: opened, onWait: () => ui.info(RESTARTING)})
+    return opened
+  })
+  return keepBoxGoing({shell, work: (restarts) => installOver({host, expected, ui, options, look,
+    payload, fetchImpl, shell, restarts})})
+}
+
+export const RESTARTING = 'The box is restarting. This can take a few minutes.'
+const RESTART_SECONDS = 240
+
+const keepBoxGoing = async ({shell, work}) => {
+  const restarts = {areHeld: Boolean(shell.isSilent)}
+  const letGo = () => restarts.areHeld && allowRestarts({shell})
+  try {
+    const result = await work(restarts)
+    await letGo()
+    return result
+  } catch (error) {
+    await letGo()
+    throw error
+  }
+}
+
+const installOver = async ({host, expected, ui, options, look, payload, fetchImpl, shell,
+  restarts}) => {
   const facts = await ui.step('Check the box', async () => {
     const seen = await look({shell, onReadingDrive: () => ui.info(READING_DRIVE)})
     requireSameBox({expected, mac: seen.mac})
@@ -95,7 +125,7 @@ export const install = async ({host, mac: expected = null, ui, options = {}, con
     return {cancelled: true}
   }
   return holdTvDuring({shell, work: (tvHold) => installConfirmed({host, ui, options, payload,
-    shell, facts, assessment, trial, tvHold, chosen})})
+    shell, facts, assessment, trial, tvHold, chosen, restarts})})
 }
 
 export const chosenSources = async ({shell, ui, facts, options}) => {
@@ -125,7 +155,7 @@ export const prepareDrive = async ({shell, ui, facts, agree = agreeInTerminal,
 }
 
 const installConfirmed = async ({host, ui, options, payload, shell, facts, assessment, trial,
-  tvHold, chosen}) => {
+  tvHold, chosen, restarts}) => {
   const secrets = await ui.step('Save the box details and logins on this computer',
     () => prepareSecrets({facts}))
   if (facts.legacyHome) {
@@ -141,6 +171,7 @@ const installConfirmed = async ({host, ui, options, payload, shell, facts, asses
   await ui.step('Set the Freetvbox start-up picture', () => setStartUpPicture({shell, facts, ui}))
   const needsCommit = await ui.step('Set the boot settings (undone at next boot until confirmed)',
     () => writePendingBootSettings({shell, facts}))
+  restarts.areHeld = false
   await ui.step('Restart the box', () => restartBox({shell}))
   const trialRun = {}
   const {address, session, summary} = await runFirstBoot({ui, facts, secrets, payload, options,
@@ -194,7 +225,8 @@ export const finishOnBox = async ({ui, session, restart}) => {
 const runFirstBoot = async ({ui, facts, secrets, payload, options, host, needsCommit, trial,
   trialRun, tvHold}) => {
   const address = await ui.step('Wait for the box to come back on the network',
-    () => waitForBox({mac: facts.mac, previousHost: host, phoenix: facts.phoenix}))
+    () => waitForBox({mac: facts.mac, previousHost: host, phoenix: facts.phoenix,
+      isKept: !needsCommit}))
   tvHold.beatAt(address)
   const session = await ui.step(`Reconnect at ${address}`, () => connectToBox({host: address,
     password: secrets.rootPassword}))
@@ -397,12 +429,11 @@ export const connectToBox = async ({host, password, ui, tidy = tidyComputerCopie
 
 const openBoxShell = async ({host, password, ui, pair = pairComputer,
   status = freetvboxdStatus, openSsh = openSshShell, openTelnet = openShell,
-  readMac = neighbourMac}) => {
-  const installed = await status({host})
-  if (!installed) {
-    const silent = await openSilentBox({host, openSsh, readMac}).catch(() => null)
-    if (silent) return silent
-  }
+  readMac = neighbourMac, waitSeconds = 0}) => {
+  const answer = await status({host})
+  const silent = answer ? {} : await findSilent({host, ui, status, openSsh, readMac, waitSeconds})
+  if (silent.shell) return silent.shell
+  const installed = answer ?? silent.installed ?? null
   let changedKey = null
   let keyRefused = false
   if (installed) {
@@ -436,6 +467,9 @@ const openBoxShell = async ({host, password, ui, pair = pairComputer,
   if (installed && ['connect', 'auth'].includes(lastError?.code)) {
     throw noLoginAccepted({installed, keyRefused, cause: lastError, ui})
   }
+  if (lastError?.code === 'connect' && silent.isSaved) {
+    throw savedBoxSilent({host, cause: lastError})
+  }
   if (lastError?.code === 'connect') {
     throw withAdvice(lastError, 'Check the box shows the Service Mode screen (Up, Down, Left, ' +
       'Right, 6, 9, 1, 5, Red on the "Welcome to Fetch" screen) and that the address is right. ' +
@@ -449,17 +483,16 @@ const openBoxShell = async ({host, password, ui, pair = pairComputer,
   throw lastError
 }
 
-const openSilentBox = async ({host, openSsh, readMac}) => {
-  const seen = await readMac({host}).catch(() => null)
-  for (const {mac, wifiMac} of await knownBoxes().catch(() => [])) {
-    const keyFile = path.join(boxDirectory(mac), 'id_ed25519')
-    const isThisBox = seen ? [mac, wifiMac].includes(seen) : knowsHost({host, keyFile})
-    if (!isThisBox || !await exists(keyFile)) continue
-    const shell = await openSsh({host, keyFile}).catch(() => null)
-    if (shell) return shell
-  }
-  return null
+const findSilent = async ({host, ui, status, waitSeconds, ...access}) => {
+  if (!await isSavedBox({host, ...access})) return {}
+  const found = await waitForSilentBox({host, status, seconds: waitSeconds,
+    onWait: () => ui?.info?.(RESTARTING), ...access})
+  return {...found, isSaved: true}
 }
+
+const savedBoxSilent = ({host, cause}) => withAdvice(Object.assign(new Error(`The box at ${host} ` +
+  'isn\'t answering.'), {code: 'connect', cause}), 'Check that the box is on and connected to ' +
+  'your network. If it\'s restarting, wait 5 minutes, then try again.')
 
 const noLoginAccepted = ({installed, keyRefused, cause, ui}) => {
   const pairable = keyRefused || cause.code === 'auth' || !canPair({installed, ui})
@@ -632,23 +665,46 @@ const adoptLegacyHome = async ({shell}) => {
 
 const uploadPayload = async ({shell, payload, facts, secrets, ui}) => {
   const dataDir = dataDirOf(facts)
+  const {isSilent = false} = shell
   const cleared = await shell.run(clearUninstallCommand({installDir: box.INSTALL_DIR}))
   if (cleared.code !== 0) throw new Error('Could not clear an earlier uninstall request on the box.')
   await shell.run(`mkdir -p ${box.INSTALL_DIR} ${dataDir}`)
   const {home, data} = filesForBox({payload, dataDir, rootPassword: secrets.rootPassword})
+  if (isSilent) await sendTogether({shell, ui, payload, dataDir, files: [...home, ...data]})
+  else await sendInPlace({shell, ui, payload, dataDir, home, data})
+  await shell.run(forgetTrialCommand())
+  await shell.run(`echo run > ${box.INSTALL_DIR}/mode`)
+  await shell.run(markSetupPendingCommand())
+  await shell.run(enableFeatureMarkers({dataDir}))
+}
+
+const sendInPlace = async ({shell, ui, payload, dataDir, home, data}) => {
   const copy = createCopy({shell, ui, receiver: receiverOf(payload), files: [...home, ...data],
     path: `${dataDir}/copy-receiver`})
   try {
     await copy.send(home)
-    const goodCopy = await shell.run(goodBootCopyCommand({installDir: box.INSTALL_DIR}))
-    if (goodCopy.code !== 0) throw new Error('The new boot.sh does not parse on the box.')
+    await keepGoodBoot({shell})
     await copy.send(data)
   } finally {
     copy.close()
   }
-  await shell.run(`echo run > ${box.INSTALL_DIR}/mode`)
-  await shell.run(markSetupPendingCommand())
-  await shell.run(enableFeatureMarkers({dataDir}))
+}
+
+const sendTogether = async ({shell, ui, payload, dataDir, files}) => {
+  const folders = [box.INSTALL_DIR, dataDir]
+  const {code} = await shell.run(clearStageCommand({folders}))
+  if (code !== 0) throw new Error('Could not make a folder for the new files on the box.')
+  await copyFiles({shell, ui, receiver: receiverOf(payload), path: `${dataDir}/copy-receiver`,
+    files: files.map((file) => ({...file, path: stagedPath(file.path)}))})
+  const placed = await shell.run(placeStageCommand({folders, installDir: box.INSTALL_DIR}))
+  if (placed.code !== 0) throw new Error('Could not put the new files in place on the box.')
+  await keepGoodBoot({shell})
+  await shell.run(forgetOldVersionCommand())
+}
+
+const keepGoodBoot = async ({shell}) => {
+  const {code} = await shell.run(goodBootCopyCommand({installDir: box.INSTALL_DIR}))
+  if (code !== 0) throw new Error('The new boot.sh does not parse on the box.')
 }
 
 const filesForBox = ({payload, dataDir, rootPassword}) => ({
@@ -711,9 +767,20 @@ const waitForBox = async ({mac, previousHost, phoenix, isKept = false, seconds =
     if (match) return match.host
     await sleep(5000)
   }
+  if (await isStillSilent({host: previousHost})) throw stillSilent()
   throw withAdvice(new Error(`The box did not come back within ${seconds / 60} minutes.`),
     notBackAdvice({phoenix, isKept}))
 }
+
+const isStillSilent = async ({host}) => {
+  const shell = await openSilentBox({host}).catch(() => null)
+  shell?.close()
+  return Boolean(shell)
+}
+
+const stillSilent = () => withAdvice(new Error('The new version is on the box, but it isn\'t ' +
+  'running yet.'), 'Switch the box off and on at the wall. If the TV still shows nothing after 5 ' +
+  'minutes, run "freetvbox doctor <address>" and add its output to a bug report.')
 
 export const notBackAdvice = ({phoenix, isKept = false} = {}) => (phoenix
   ? 'If PhoenixDVR starts, take its USB stick out of the box. '

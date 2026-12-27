@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import {parseArgs} from 'node:util'
 import {createUi} from '../src/ui.js'
-import {findBoxes} from '../src/discover.js'
+import {findEveryBox, isSavedBox, SILENT_WORDS} from '../src/silent-box.js'
+import {knownBoxes} from '../src/state.js'
 import {describeInstalledBox} from '../src/check-command.js'
 import {install, READING_DRIVE} from '../src/install.js'
 import {status, doctor, check, bringInOnBox, importFromFetch, collectFingerprint, laterSourcesOnBox,
@@ -158,13 +159,14 @@ const main = async () => {
 }
 
 const runFind = async ({ui}) => {
-  const boxes = await ui.step('Search this network for Fetch boxes', () => findBoxes())
+  const boxes = await ui.step('Search this network for Fetch boxes', () => findEveryBox())
   if (!boxes.length) return runFindHidden({ui})
   showBoxes({ui, boxes})
 }
 
 const runFindHidden = async ({ui}) => {
   ui.warn('No boxes found.')
+  if ((await knownBoxes().catch(() => [])).length) ui.info(SAVED_BOX_LINE)
   if (await hasUnreachedBox({boxes: []}).catch(() => false)) ui.info(nearbyBoxLine)
   ui.title(DARK_TV.title)
   ui.info(DARK_TV.text)
@@ -177,11 +179,18 @@ const runFindHidden = async ({ui}) => {
     : boxes[0].host}".`)
 }
 
+const SAVED_BOX_LINE = 'If Freetvbox is already on your box, check that the box is on. If it\'s ' +
+  'restarting, wait 2 minutes, then run this command again.'
+
 const showBoxes = ({ui, boxes}) => {
   ui.table(boxes.map((found) => [addressList(found), found.kind === 'installed'
-    ? `Freetvbox ${found.version || '(old version)'} installed, ${found.tuners} tuners, MAC ${found.mac || 'unknown'}`
+    ? `Freetvbox ${found.version || '(old version)'} installed, ${found.isSilent
+      ? 'nothing shows on the TV' : `${found.tuners} tuners`}, MAC ${found.mac || 'unknown'}`
     : `Service Mode (ready to install)${found.mac ? `, MAC ends in ${macEnd(found.mac)}` : ''}`]))
+  boxes.filter(({isSilent}) => isSilent).forEach(({host}) => ui.info(repairLine(host)))
 }
+
+const repairLine = (host) => `${SILENT_WORDS} To fix it, run "freetvbox install ${host}".`
 
 const addressList = (found) => found.addresses.length > 1
   ? found.addresses.map(({host, network}) => `${host} (${network})`).join(', ')
@@ -213,6 +222,7 @@ const runCheck = async ({ui, address: typedAddress, values}) => {
   if (facts.phoenix?.stick) ui.warn(`${STICK_MESSAGE} Take it out before you install.`)
   const notice = phoenixNotice(facts.phoenix)
   if (notice) ui.info(notice)
+  if (facts.installed && await isSavedBox({host: address})) ui.info(repairLine(address))
 }
 
 const storageRows = ({drive, freeGb, oldRecordings}) => drive
@@ -251,7 +261,7 @@ const runFingerprint = async ({ui, address}) => {
 const runInstall = async ({ui, address, values}) => {
   const backup = values.backup ? await readBackupFile(values.backup) : null
   const host = await reachFromTerminal({ui,
-    host: address || await chooseBox({ui, find: findBoxes, hasUnreachedBox,
+    host: address || await chooseBox({ui, find: findEveryBox, hasUnreachedBox,
       findHidden: () => findHiddenFromTerminal({ui})})})
   const steps = values.details ? ui : withStepNames({ui})
   const result = await install({host, ui: steps, options: {region: values.region, timezone: values.timezone,

@@ -97,6 +97,9 @@ const computerOn = (platform) => COMPUTERS[platform] ?? COMPUTERS.linux
 
 const RESTART_AND_WAIT = 'Switch the box off and on at the wall, wait a minute, then try again.'
 
+const WITHOUT_HDMI = 'If that doesn\'t help, unplug the HDMI cable from the box, switch the box ' +
+  'off and on at the wall, wait a minute, then try once more.'
+
 const HIDDEN_ADVICE = {
   unavailable: 'Turn off any VPN and try again, or install from another computer.',
   'not-moved': RESTART_AND_WAIT,
@@ -107,12 +110,11 @@ const HIDDEN_ADVICE = {
 const FAILURES = {
   'hidden-no-reply': () => ({
     message: 'The box is on your network, but its address didn\'t show up.',
-    advice: `It may not be in Service Mode yet. ${RESTART_AND_WAIT} If that doesn't help, do the ` +
-      'remote keys again.'}),
+    advice: `${RESTART_AND_WAIT} ${WITHOUT_HDMI} After that, do the remote keys again.`}),
   'hidden-not-here': () => ({message: 'There\'s no sign of the box on this network.',
     advice: 'Check that the box is on, and that its cable goes to your router. Use your main ' +
-      'Wi-Fi, not a guest network, and turn off any VPN. Then try again. If that doesn\'t help, ' +
-      'plug this computer into the router too.'}),
+      `Wi-Fi, not a guest network, and turn off any VPN. Then try again. ${WITHOUT_HDMI} You can ` +
+      'also plug this computer into the router.'}),
   'address-in-use': () => ({message: `Another device on your network uses ${exact('10.0.0.88')}.`,
     advice: 'The installer needs that address to find the box. The page of your router shows ' +
       'which device has it. Switch that device off for now, then try again.'}),

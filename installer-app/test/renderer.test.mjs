@@ -48,6 +48,7 @@ const HEADINGS = {
   'done-setup': 'Freetvbox is ready',
   'done-weak': 'Freetvbox is ready',
   installed: 'Update to 1.0.0',
+  'installed-silent': 'Choose Update to 1.0.0 to fix it.',
   'installed-same': 'Repair',
   'installed-nothing-left': 'Repair',
   'installed-new-computer': 'Look for recordings and settings that are still on the hard drive.',

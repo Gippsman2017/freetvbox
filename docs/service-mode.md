@@ -56,6 +56,8 @@ On some boxes the TV shows "Preparing system" after the keys, then goes black an
 2. Wait a minute.
 3. In the installer, click **Find the box**, then **Find it for me**. On the command line, run `freetvbox find`.
 
+If it finds nothing, unplug the HDMI cable from the box, switch the box off and on at the wall, wait a minute and search again. It might not help, but it's worth a go.
+
 The installer looks for the address itself, so you don't have to type one. There's more on what it does in [Find the box](#find-the-box).
 
 ## No welcome screen

@@ -7,6 +7,7 @@ import {addSecondAddress} from './reach-helper.js'
 import {createNote} from './reach-note.js'
 import {boxMacsNear, ipv4Of, isUsedByAnother, networkCards, sharesNetwork, sourceAddressFor}
   from './reach-network.js'
+import {callPortmap} from './portmap-call.js'
 import {reachFailure, stayedAddress} from './reach-words.js'
 import {openShell} from './telnet.js'
 
@@ -32,6 +33,7 @@ export const realSystem = {
   note: createNote(),
   answerMs: ANSWER_MS,
   readNeighbours: arpTable,
+  callPortmap,
   sourceFor: sourceAddressFor,
   isUsed: isUsedByAnother,
   listenMs: LISTEN_MS,

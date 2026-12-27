@@ -89,12 +89,25 @@ const requireOwnWay = async ({system, cards, interfaces, signal}) => {
   }
 }
 
-const meetBoxes = async ({system, isHome, isSeen, macs, tell, signal}) => {
+const meetBoxes = async (search) => {
+  const heard = new Set()
+  const portmap = search.system.callPortmap({from: FACTORY_SERVER, onReply: (host) => {
+    if (host.startsWith('10.') && !search.isHome(host)) heard.add(host)
+  }})
+  try {
+    return await listenForBoxes({...search, heard})
+  } finally {
+    portmap.close()
+  }
+}
+
+const listenForBoxes = async ({system, isHome, isSeen, macs, tell, signal, heard}) => {
   tell(LOOKING)
   const deadline = Date.now() + system.listenMs
   const state = {found: new Map(), failed: new Map(), settleAt: Infinity, isLastTry: false}
   const meet = (neighbour) => meetBox({...neighbour, state, system, isHome, tell, signal})
   while (!signal.aborted) {
+    await fillTable({system, heard})
     const neighbours = await hiddenNeighbours({system, isHome, state})
     await Promise.all(neighbours.map(meet))
     const settledCount = state.found.size + state.failed.size
@@ -111,6 +124,15 @@ const meetBoxes = async ({system, isHome, isSeen, macs, tell, signal}) => {
   if (state.found.size) return {boxes: [...state.found.values()]}
   throw [...state.failed.values()][0] ??
     hiddenFailure(isSeen ? 'hidden-no-reply' : 'hidden-not-here')
+}
+
+const fillTable = async ({system, heard}) => {
+  if (!heard.size) return
+  const hosts = [...heard]
+  heard.clear()
+  const listed = neighboursIn(await system.readNeighbours().catch(() => ''))
+  await Promise.all(hosts.filter((host) => !listed.some((entry) => entry.host === host))
+    .map((host) => system.probe({host, timeoutMs: PROBE_MS})))
 }
 
 const hiddenNeighbours = async ({system, isHome, state}) =>

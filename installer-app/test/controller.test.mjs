@@ -41,6 +41,27 @@ test('a typed address must be an IPv4 address that answers', async () => {
   assert.equal((await controller.connect({address: ' 192.0.2.44 '})).box.kind, 'service-mode')
 })
 
+test('a box whose TV program is down can be listed, typed and updated', async () => {
+  const silent = {host: '192.0.2.60', kind: 'installed', isSilent: true, mac: '02:00:00:00:00:60',
+    version: '0.101.0', addresses: [{host: '192.0.2.60', network: 'Wi-Fi'}]}
+  const fake = createFakeCore({env: {FREETVBOX_FAKE_STEP_MS: '0'}})
+  const {controller} = makeController({core: {...fake, findBoxes: async () => [silent],
+    probeHost: async ({host}) => host === silent.host ? silent : null}})
+  const {boxes: [listed]} = await controller.findBoxes()
+  assert.deepEqual([listed.kind, listed.action, listed.isSilent, listed.network],
+    ['installed', 'update', true, 'Wi-Fi'])
+  assert.equal((await controller.connect({address: silent.host})).box.action, 'update')
+  const {result} = await controller.run({host: silent.host, mac: silent.mac, action: 'update'})
+  assert.equal(result.address, silent.host)
+})
+
+test('the app finds boxes whose TV program is down in the search and at a typed address', async () => {
+  const {realCore} = await import('../src/core.js')
+  const {findEveryBox, probeEveryBox} = await import('../../installer/src/silent-box.js')
+  assert.equal(realCore.findBoxes, findEveryBox)
+  assert.equal(realCore.probeHost, probeEveryBox)
+})
+
 const connectToServiceMode = async ({env, answer = true}) => {
   const {controller, events} = makeController({env})
   const reaching = controller.reach({address: '10.204.236.90'})
