@@ -1,3 +1,4 @@
+import './only-in-container.mjs'
 import {findHiddenBoxes} from '../../src/find-hidden-box.js'
 
 

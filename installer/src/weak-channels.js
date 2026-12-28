@@ -1,4 +1,5 @@
 import {DATA_DIR} from './box.js'
+import {withoutBody} from './http-reply.js'
 
 const STRONG_PERCENT = 50
 const BUSY_RETRIES = 15
@@ -184,7 +185,10 @@ const askBox = async ({shell, path}) => {
 const askOverNetwork = async ({address, path, fetchReply}) => {
   const response = await fetchReply(`http://${address}:9990${path}`,
     {signal: AbortSignal.timeout(60000)}).catch(() => null)
-  if (response?.status === 503) return BUSY
+  if (response?.status === 503) {
+    await withoutBody(response)
+    return BUSY
+  }
   const reply = parseReply(await response?.text().catch(() => ''))
   return reply && {...reply, sampled: false}
 }

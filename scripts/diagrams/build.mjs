@@ -138,7 +138,7 @@ const serviceMode = (t) => {
       detourPanel({
         x: 40, y: panelY, w: 600, h: 100, t,
         title: 'Remote with a 123 button?',
-        lines: ['At the numbers, cover the remote, press 123, then uncover it.', 'Number mode lasts about 4 seconds, so press 6, 9, 1, 5 straight away.']
+        lines: ['Cup your hand over the top end of the remote, press 123, then lift it off.', 'Number mode lasts about 4 seconds, so press 6, 9, 1, 5 straight away.']
       }),
       link({ d: `M${mid[0]} ${panelY + 100} V${rowFour - 4}`, t, dashed: true, arrow: true }),
       ...keys.slice(4, 8).map((key, i) => keyTile({ x: mid[i], y: rowFour, key, t })),
@@ -148,7 +148,7 @@ const serviceMode = (t) => {
       detourPanel({
         x: 40, y: panelTwoY, w: 600, h: 92, t,
         title: 'Remote with a 123 button?',
-        lines: ['After 5, cover the remote again and press 123 to leave number mode.', 'Then uncover it and press Red.']
+        lines: ['After 5, cup the top end again and press 123 to leave number mode.', 'Then lift your hand off and press Red.']
       }),
       link({ d: `M${redX} ${panelTwoY + 92} V${rowFive - 6}`, t, dashed: true, arrow: true }),
       keyTile({ x: redX, y: rowFive, key: keys[8], t }),
@@ -186,7 +186,7 @@ const serviceModePhone = (t) => {
       detourPanel({
         x: 20, y: panelY, w: 320, h: 132, t, size: 12.5, titleSize: 14,
         title: 'Remote with a 123 button?',
-        lines: ['At the numbers, cover the remote,', 'press 123, then uncover it. Number', 'mode lasts about 4 seconds, so', 'press 6, 9, 1, 5 straight away.']
+        lines: ['Cup your hand over the top end,', 'press 123, then lift it off. Number', 'mode lasts about 4 seconds, so', 'press 6, 9, 1, 5 straight away.']
       }),
       link({ d: `M${xs[0]} ${panelY + 132} V${rowFour - 4}`, t, dashed: true, arrow: true }),
       ...keys.slice(4, 8).map((key, i) => keyTile({ x: xs[i], y: rowFour, key, t, size })),
@@ -196,7 +196,7 @@ const serviceModePhone = (t) => {
       detourPanel({
         x: 20, y: panelTwoY, w: 320, h: 110, t, size: 12.5, titleSize: 14,
         title: 'Remote with a 123 button?',
-        lines: ['After 5, cover the remote again and', 'press 123 to leave number mode.', 'Then uncover it and press Red.']
+        lines: ['After 5, cup the top end again and', 'press 123 to leave number mode.', 'Then lift your hand off, press Red.']
       }),
       link({ d: `M${redX} ${panelTwoY + 110} V${rowFive - 6}`, t, dashed: true, arrow: true }),
       keyTile({ x: redX, y: rowFive, key: keys[8], t, size }),

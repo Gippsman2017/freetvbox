@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {closeWords, isBoxAway, stoppedNote} from '../src/renderer/stopped-words.js'
-import {BRING_IN_PHASES, DRIVE_PHASES, FINISH_PHASES, INSTALL_PHASES, UNINSTALL_PHASES}
+import {BRING_IN_PHASES, DRIVE_PHASES, ERASE_PHASES, FINISH_PHASES, INSTALL_PHASES, UNINSTALL_PHASES}
   from '../../installer/src/phases.js'
 
 const note = (title, action = 'install', more = {}) => {
   const phases = {uninstall: UNINSTALL_PHASES, finish: FINISH_PHASES, 'bring-in': BRING_IN_PHASES,
-    drive: DRIVE_PHASES}[action] ?? INSTALL_PHASES
+    drive: DRIVE_PHASES, 'erase-drive': ERASE_PHASES}[action] ?? INSTALL_PHASES
   return stoppedNote({action, title, index: phases.indexOf(title), ...more})
 }
 const NOTHING_LOST = /^Nothing was changed on the box, and your recordings are safe\./
@@ -28,6 +28,9 @@ test('at the first step of any run nothing was changed', () => {
     assert.match(note('Check the box', action), NOTHING_LOST)
   }
   assert.match(note('Check again that the hard drive is empty', 'drive'), NOTHING_LOST)
+  const nothingThisTime = `Nothing on the drive was changed this time. ${LATER}`
+  assert.equal(note('Check the hard drive again', 'erase-drive'), nothingThisTime)
+  assert.equal(note('Check again that the hard drive is empty', 'drive', {isUnfinished: true}), nothingThisTime)
 })
 
 test('a stopped finish never calls deleted recordings safe', () => {
@@ -44,6 +47,10 @@ test('a stopped bring in and a stopped drive have their own line', () => {
   assert.equal(note('Finish', 'bring-in'), 'Your recordings are still on the hard drive. Some may ' +
     `not show on the TV yet. Click Try again to carry on with the rest. ${LATER}`)
   assert.equal(note('Set up the hard drive', 'drive'), `The drive was empty, so nothing is lost. ${LATER}`)
+  for (const title of ERASE_PHASES.slice(1)) {
+    assert.match(note(title, 'erase-drive'), /^Some or all of the old files on the drive may be gone\./)
+  }
+  assert.equal(note('Set up the hard drive', 'drive', {isUnfinished: true}), `You can start again. ${LATER}`)
 })
 
 test('a stopped trial says where the box is, only when it is back there', () => {

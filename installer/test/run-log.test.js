@@ -181,6 +181,7 @@ test('each system has its name and its version', () => {
   assert.equal(words('darwin', '23.6.0'), 'macOS 14 (Darwin 23.6.0) x64')
   assert.equal(words('darwin', '24.1.0'), 'macOS 15 (Darwin 24.1.0) x64')
   assert.equal(words('darwin', '25.0.0'), 'macOS 26 (Darwin 25.0.0) x64')
-  assert.equal(words('win32', '10.0.26100', 'Windows 11 Home'), 'Windows 11 Home (10.0.26100) x64')
+  assert.equal(words('darwin', '27.3.0'), 'macOS 27 (Darwin 27.3.0) x64')
+  assert.equal(words('win32', '10.0.26100','Windows 11 Home'), 'Windows 11 Home (10.0.26100) x64')
   assert.equal(words('linux', '6.8.0'), 'Linux 6.8.0 x64')
 })

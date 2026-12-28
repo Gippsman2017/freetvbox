@@ -1,7 +1,10 @@
+import '../only-in-container.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {WORK_DIR} from '../../../src/drive-script.js'
+import assert from 'node:assert/strict'
+import {inspectDrive, markCommand, setUpDrive} from '../../../src/drive-setup.js'
+import {driveScript, GO_SECONDS, WORK_DIR} from '../../../src/drive-script.js'
 
 export const TOOLS = '/usr/sbin:/sbin:/usr/bin:/bin'
 export const BOX_PATH = '/box:/new:/usr/bin:/bin'
@@ -38,7 +41,8 @@ export const attach = ({image, bus = SATA, name = 'sda', cmdline = SERVICE_MODE,
   sectorBytes = 512, isMounted = false, ports = ['ata1', 'ata2']}) => {
   const root = fs.mkdtempSync('/var/tmp/box-')
   const loop = tool(`losetup --show -f -P -b ${sectorBytes} ${image}`)
-  const device = over ? over({loop, id: folder++}) : {node: loop, close: () => {}}
+  const device = over ? orDetach({loop, make: () => over({loop, id: folder++})})
+    : {node: loop, close: () => {}}
   const number = tool(`lsblk -dno MAJ:MIN ${device.node}`)
   const add = ({name: diskName, bus: diskBus}) => {
     const place = path.join(root, 'sys', diskBus, diskName)
@@ -54,8 +58,10 @@ export const attach = ({image, bus = SATA, name = 'sda', cmdline = SERVICE_MODE,
     fs.writeFileSync(path.join(place, 'device/model'), `${MODEL}\n`)
     fs.mkdirSync(path.join(root, 'sys/block'), {recursive: true})
     fs.symlinkSync(`../${diskBus}/${diskName}`, path.join(root, 'sys/block', diskName))
-    fs.symlinkSync(`/sys/block/${path.basename(loop)}/${path.basename(loop)}p1`,
-      path.join(place, `${diskName}1`))
+    for (const part of [1, 2, 3, 4]) {
+      fs.symlinkSync(`/sys/block/${path.basename(loop)}/${path.basename(loop)}p${part}`,
+        path.join(place, `${diskName}${part}`))
+    }
   }
   for (const disk of [{name, bus}, ...others]) add(disk)
   fs.mkdirSync(path.join(root, 'proc/sys/vm'), {recursive: true})
@@ -79,5 +85,98 @@ export const attach = ({image, bus = SATA, name = 'sda', cmdline = SERVICE_MODE,
   return {root, loop, close}
 }
 
+const orDetach = ({loop, make}) => {
+  try {
+    return make()
+  } catch (error) {
+    tool(`losetup -d ${loop}`)
+    throw error
+  }
+}
+
 export const KEEP_LOOP = 'exec /box/umount -D "$@"'
 export const DD_OF_THE_BOX = 'case " $* " in *" conv="*) echo "Usage: dd" >&2; exit 1 ;; esac; exec /box/dd "$@"'
+
+export const shellFor = ({root, shims = {}, goSeconds = GO_SECONDS, tools = BOX_PATH}) => {
+  const shimFolder = path.join(root, 'shims')
+  fs.mkdirSync(shimFolder, {recursive: true})
+  for (const [name, script] of Object.entries({umount: KEEP_LOOP, dd: DD_OF_THE_BOX, ...shims})) {
+    fs.writeFileSync(path.join(shimFolder, name), `#!/bin/sh\n${script}\n`, {mode: 0o755})
+  }
+  const script = driveScript({root, path: `${shimFolder}:${tools}`})
+    .replace(`-lt ${GO_SECONDS} ]`, `-lt ${goSeconds} ]`)
+  return {
+    run: async (command) => {
+      const {status, stdout} = spawnSync('/bin/sh', ['-c', command],
+        {encoding: 'utf8', env: {PATH: BOX_PATH}})
+      return {code: status, output: stdout.trim()}
+    },
+    upload: async ({path: target}) => fs.writeFileSync(target, script),
+  }
+}
+
+export const ui = {step: async (label, action) => action()}
+export const POLL = {pollMs: 50}
+
+export const codeOf = (promise) => promise.then(() => 'done', (error) => {
+  if (!error.code?.startsWith?.('drive-')) throw error
+  if (error.detail) console.log(`${error.code}: ${error.detail}`)
+  return error.code.slice('drive-'.length)
+})
+
+export const wantedFrom = (box) => ({model: MODEL,
+  sectors: fs.readFileSync(path.join(box.root, 'sys/block/sda/size'), 'utf8').trim()})
+
+export const partitionOf = ({loop}) => {
+  const partition = `${loop}p1`
+  tool(`rm -f ${partition}; mknod ${partition} b ` +
+    `$(cat /sys/block/${path.basename(loop)}/${path.basename(loop)}p1/dev | tr ':' ' ')`)
+  return partition
+}
+
+export const isReady = ({image, files = []}) => {
+  const box = attach({image})
+  try {
+    const partition = partitionOf(box)
+    assert.match(tool(`sfdisk -d ${box.loop}`), /label: dos[\s\S]*start= +2048, size= +\d+, type=83/)
+    tool(`xfs_repair -n ${partition}`)
+    tool(`mkdir -p /mnt/ready && mount -t xfs ${partition} /mnt/ready`)
+    assert.deepEqual(fs.readdirSync('/mnt/ready').sort(), files)
+    const kilobytes = Number(tool('df -k --output=size /mnt/ready | tail -1'))
+    tool('umount /mnt/ready')
+    const mark = spawnSync('/bin/sh', ['-c', markCommand({root: box.root})],
+      {encoding: 'utf8', env: {PATH: BOX_PATH}}).stdout
+    assert.equal(mark, '')
+    return kilobytes
+  } finally {
+    box.close()
+  }
+}
+
+export const setUp = async ({image, shims, layout}) => {
+  const box = attach({image, ...layout})
+  try {
+    const shell = shellFor({root: box.root, shims})
+    const inspected = await inspectDrive({shell, ...POLL}).catch((error) => error)
+    if (inspected instanceof Error) return {inspected}
+    return {inspected, code: await codeOf(setUpDrive({shell, ui, drive: inspected, ...POLL}))}
+  } finally {
+    box.close()
+  }
+}
+
+export const withBadPart = ({from, length}) => ({loop, id}) => {
+  const name = `drive-${process.pid}-${id}`
+  const sectors = Number(tool(`blockdev --getsz ${loop}`))
+  const after = from + length
+  const table = [from && `0 ${from} ${linearFor32Bit({loop, start: 0})}`, `${from} ${length} error 0000000`,
+    after < sectors && `${after} ${sectors - after} ${linearFor32Bit({loop, start: after})}`].filter(Boolean)
+  tool(`printf '%s\\n' ${table.map((line) => `'${line}'`).join(' ')} | dmsetup --noudevsync create ${name}`)
+  tool('dmsetup mknodes')
+  return {node: `/dev/mapper/${name}`, close: () => tool(`dmsetup --noudevsync remove ${name}`)}
+}
+
+const linearFor32Bit = ({loop, start}) => {
+  const missing = 7 - (`${loop} ${start}`.length % 8)
+  return `linear ${loop} ${'0'.repeat(missing)}${start}`
+}

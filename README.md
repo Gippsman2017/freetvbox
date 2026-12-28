@@ -133,9 +133,9 @@ This is the easy way on a Mac or a Windows PC:
 
 | Computer                             | Download                                                                                                                                                          |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.12-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Mac-Apple-silicon.dmg) |
-| Mac with an Intel processor          | [Freetvbox-Installer-1.0.12-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Mac-Intel.dmg)                 |
-| Windows 10 or 11                     | [Freetvbox-Installer-1.0.12-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Windows.exe)                     |
+| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.13-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Mac-Apple-silicon.dmg) |
+| Mac with an Intel processor          | [Freetvbox-Installer-1.0.13-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Mac-Intel.dmg)                 |
+| Windows 10 or 11                     | [Freetvbox-Installer-1.0.13-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Windows.exe)                     |
 
 The first time you open it, your computer warns you that it has no paid signing certificate. [First open](https://furey.github.io/freetvbox/install#first-open) shows how to get past that.
 
@@ -165,12 +165,12 @@ This downloads the installer, checks its signature and starts it. It also leaves
 
 1. Plug the box into your router with a network cable.
 2. Switch the box off and on at the wall, and wait for "Welcome to Fetch" on the TV.
-3. Enter the Service Mode sequence on the Fetch remote. You have 14 seconds from "Welcome to Fetch", so read these steps first. If your remote has its own number keys, skip the two steps with <kbd>123</kbd>.
+3. Enter the [Service Mode](https://furey.github.io/freetvbox/service-mode) sequence on the Fetch remote. You have 14 seconds from "Welcome to Fetch", so read these steps first. If your remote has its own number keys, skip the two steps with <kbd>123</kbd>.
    1. Press <kbd>Up</kbd> <kbd>Down</kbd> <kbd>Left</kbd> <kbd>Right</kbd> on the ring around <kbd>OK</kbd>, not on the number keys.
-   2. Cover the IR transmitter at the front of the remote with your hand, and press <kbd>123</kbd> while it is covered.
-   3. Uncover it, and press <kbd>6</kbd> <kbd>9</kbd> <kbd>1</kbd> <kbd>5</kbd> straight away.
-   4. Cover it again, and press <kbd>123</kbd> to turn the numbers off.
-   5. Uncover it, and press <kbd>Red</kbd>.
+   2. Cup your hand over the top end of the remote, where its signal comes out, and press <kbd>123</kbd>.
+   3. Lift your hand off, and press <kbd>6</kbd> <kbd>9</kbd> <kbd>1</kbd> <kbd>5</kbd> straight away.
+   4. Cup your hand over the top end again, and press <kbd>123</kbd> to turn the numbers off.
+   5. Lift your hand off, and press <kbd>Red</kbd>.
 
    The box restarts within a second or two. It opens Service Mode, a factory test mode that accepts a network login.
 4. Follow the steps in the installer. If the box isn't in the list, type the IP address shown at the top right of the TV. The installer may then ask for your computer's password, to make a [temporary network change](https://furey.github.io/freetvbox/service-mode#find-the-box).
@@ -179,7 +179,7 @@ This downloads the installer, checks its signature and starts it. It also leaves
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/public/diagrams/service-mode-dark.svg"/>
-    <img src="docs/public/diagrams/service-mode-light.svg" alt="Timeline. Switch the box on, wait for the Welcome to Fetch screen, then press Up, Down, Left, Right, 6, 9, 1, 5, and Red within 14 seconds. The box restarts into Service Mode. Remotes with a 123 button cover the remote and press 123 before 6 and again before Red." width="560"/>
+    <img src="docs/public/diagrams/service-mode-light.svg" alt="Timeline. Switch the box on, wait for the Welcome to Fetch screen, then press Up, Down, Left, Right, 6, 9, 1, 5, and Red within 14 seconds. The box restarts into Service Mode. With a 123 button, cup your hand over the top end of the remote and press 123 before 6 and again before Red." width="560"/>
   </picture>
 </p>
 

@@ -5,10 +5,12 @@ import {guiAdvice, describeFailure, markExact, nameButton} from '../src/advice.j
 import {StepError, withAdvice} from '../../installer/src/ui.js'
 import {fullDriveAdvice, notBackAdvice} from '../../installer/src/install.js'
 import {bootstrapAlpine, requireInternet} from '../../installer/src/alpine.js'
-import {PROBLEMS} from '../../installer/src/drive-setup.js'
+import {PROBLEMS} from '../../installer/src/drive-words.js'
+import {STOPPED_PART_WAY} from '../../installer/src/back-to-fetch.js'
+import {unusualStart} from '../../installer/src/fetch-return.js'
 import {coreSourcesInApp} from './core-sources.mjs'
 
-const COMMAND = /freetvbox (install|find|doctor|fingerprint|uninstall|reset-pin)\b/
+const COMMAND = /freetvbox (install|find|doctor|fingerprint|uninstall|reset-pin|start-fetch)\b/
 const CLI_WORDING = /run install|run the installer|run (the|this) command|run again|--[a-z]|terminal|press enter/i
 const SHELL = /2>&1|&&|; /
 
@@ -46,6 +48,17 @@ test('advice names a button that is on its page', () => {
   assert.equal(nameButton({text: 'Click Try again for a new code.', buttons: ['Next']}),
     'Click Next for a new code.')
   assert.equal(nameButton({text: null, buttons: ['Next']}), '')
+})
+
+test('a way back that stopped part way leads to a new search, because the address changes', () => {
+  assert.equal(guiAdvice(STOPPED_PART_WAY), 'Switch the box off and on at the wall. If the TV then ' +
+    'shows the Service Mode screen, click Back and search again.')
+})
+
+test('unusual start-up settings lead to the wall switch, then to a bug report from the app', () => {
+  assert.equal(guiAdvice(unusualStart().advice), 'Nothing was changed. Switch the box off and on at ' +
+    'the wall, then try again. If you see this again, click “Copy the details for a bug report” and ' +
+    'add them to a bug report.')
 })
 
 test('the installer files in the app leave out the terminal-only commands', () => {

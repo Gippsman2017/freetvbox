@@ -2,6 +2,8 @@ import {StepError} from '../../installer/src/ui.js'
 import {OFFLINE_QUESTION} from '../../installer/src/alpine.js'
 import {phaseOfLabel, stepLine} from '../../installer/src/phases.js'
 import {finishQuestion, PUT_BACK_QUESTION} from '../../installer/src/uninstall.js'
+import {eraseQuestion} from '../../installer/src/drive-setup.js'
+import {ERASE_ANYWAY_WORD, ERASE_WORD} from '../../installer/src/drive-words.js'
 import {CODE_AGAIN_QUESTION, CODE_QUESTION} from '../../installer/src/computer-pairing.js'
 
 const codePrompt = (title) => ({kind: 'code', title,
@@ -16,6 +18,8 @@ const PROMPTS = {
   'Install Freetvbox on this box?': {preanswered: true},
   'Type "uninstall" to go on: ': {preanswered: null},
   'Uninstall?': {preanswered: true},
+  [eraseQuestion(ERASE_WORD)]: {preanswered: null},
+  [eraseQuestion(ERASE_ANYWAY_WORD)]: {preanswered: null},
   [CODE_QUESTION]: codePrompt('Type the code from the TV'),
   [CODE_AGAIN_QUESTION]: codePrompt('That code isn’t right. Try again.'),
   [finishQuestion('a')]: finishPrompt('It keeps your Freetvbox recordings.'),

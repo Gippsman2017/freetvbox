@@ -7,7 +7,7 @@ FROM ${BOX_SHELL}
 RUN rm /bin/sh && ln -s dash /bin/sh \
   && PATH=/usr/sbin:/usr/bin:/sbin:/bin apt-get update \
   && PATH=/usr/sbin:/usr/bin:/sbin:/bin apt-get install -y --no-install-recommends \
-    xfsprogs fdisk gdisk dmsetup ntfs-3g e2fsprogs tar \
+    xfsprogs fdisk gdisk dmsetup ntfs-3g e2fsprogs exfatprogs btrfs-progs dosfstools tar \
   && ln -sf /box/busybox /bin/sh
 COPY --from=tools /old/mkfs.xfs /old/mkfs.xfs
 RUN mkdir /new && ln -s /usr/sbin/mkfs.xfs /new/mkfs.xfs

@@ -28,6 +28,7 @@ void display_request_wake(void);
 void display_request_tv_off_standby(void);
 void display_request_tv_wake(void);
 int display_idle_seconds(void);
+int display_plays(void);
 void display_note_use(void);
 void display_set_standby_after(int minutes);
 void display_parental_changed(void);

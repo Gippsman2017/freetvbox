@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {bootFactLines, bootFactsCommand} from './boot-facts.js'
 import {DATA_DIR, INSTALL_DIR} from './box.js'
 import {boxLogLines, scriptLines} from './log-lines.js'
 import {redactSecrets} from './redact.js'
@@ -50,6 +51,7 @@ const DETAILS = {
   libraries: {command: 'md5sum /home/hybroad/lib/*.so* /home/hybroad/lib/*.ko 2>/dev/null'},
   versions: {command: 'cat /etc/version; uname -r; strings -n 6 /home/hybroad/lib/libzebra.so | ' +
     "grep -m3 -E '^[0-9]+[.][0-9]+[.][0-9]{3,5}$'"},
+  bootSettings: {command: bootFactsCommand(), lines: bootFactLines},
   drive: {command: "grep ' sd' /proc/partitions; readlink /sys/block/sda; grep '^/dev/sd' /proc/mounts"},
   tunerSettings: {command: `readlink ${TUNER_CONFIG}; grep -E ` +
     `'^(tunerName|tunerTag|I2Cport|inputBand|parserBand|DemodulatorAdd|TunerAdd)=' ${TUNER_CONFIG}`},

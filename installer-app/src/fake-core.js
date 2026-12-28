@@ -1,15 +1,19 @@
 import {withAdvice} from '../../installer/src/ui.js'
 import {NO_SOURCES, laterSources, laterSummary} from '../../installer/src/install-choices.js'
-import {requireInstallable} from '../../installer/src/install.js'
+import {olderBoxAdvice, requireInstallable} from '../../installer/src/install.js'
+import {NO_MEMORY_SETTING} from '../../installer/src/memconfig.js'
 import {findHiddenBoxes} from '../../installer/src/find-hidden-box.js'
 import {reachBox} from '../../installer/src/reach.js'
+import {settingsChanged} from '../../installer/src/fetch-return.js'
 import {reachFailure} from '../../installer/src/reach-words.js'
+import {NOT_CONFIRMED, STOPPED_PART_WAY, notConfirmed} from '../../installer/src/back-to-fetch.js'
 import {finishQuestion} from '../../installer/src/uninstall.js'
 import {CODE_AGAIN_QUESTION, CODE_QUESTION, NO_CODE}
   from '../../installer/src/computer-pairing.js'
 import {deleteQuestion} from '../../installer/src/kept.js'
 import {hasSourceToOffer, isInstallKey} from '../../installer/src/source-choice.js'
 import {problemOf} from '../../installer/src/drive-setup.js'
+import {driveName, isEraseAgreed} from '../../installer/src/drive-words.js'
 import {showProgress} from '../../installer/src/search-progress.js'
 import {requireStickOut} from '../../installer/src/phoenix-dvr.js'
 
@@ -101,6 +105,20 @@ const DRIVE_SET_UP_STEPS = ['Connect to the box at {host}', 'Check the box',
 const FAKE_DRIVE = {state: 'empty', model: 'WDC WD10EURX-63U', sectors: '1953525168',
   name: 'WDC WD10EURX-63U, 1 TB', isBig: false}
 
+const usedDrive = ({model, sectors, ...rest}) => ({state: 'used', model, sectors,
+  name: driveName({model, sectors}), isBig: Number(sectors) > 1953525168, kinds: [],
+  hasFetchTrace: false, isCut: false, print: 'a'.repeat(32), ...rest})
+
+const FAKE_DRIVES = {
+  empty: FAKE_DRIVE,
+  used: usedDrive({model: 'ST1000DM010-2EP102', sectors: '1953525168', kinds: ['windows']}),
+  'used-fetch': usedDrive({model: FAKE_DRIVE.model, sectors: FAKE_DRIVE.sectors, kinds: ['windows'],
+    hasFetchTrace: true}),
+}
+
+const ERASE_STEPS = ['Connect to the box at {host}', 'Check the box', 'Check the hard drive again',
+  'Erase the hard drive', 'Set up the hard drive', 'Write and read a test file on the hard drive']
+
 export const createFakeCore = ({env = process.env} = {}) => {
   const stepMs = Number(env.FREETVBOX_FAKE_STEP_MS ?? 250)
   const failures = new Set((env.FREETVBOX_FAKE_FAIL ?? '').split(',').filter(Boolean))
@@ -114,6 +132,7 @@ export const createFakeCore = ({env = process.env} = {}) => {
     notes.set(FAKE_MAC, {action: 'install', answers: {source: 'fresh'}, backupFile: null})
   }
   const searches = {count: 0}
+  const fetchFailures = Array(Number(env.FREETVBOX_FAKE_FETCH_FAIL ?? 0)).fill('RUNLEVEL')
   const pause = () => new Promise((resolve) => setTimeout(resolve, stepMs))
 
   const runSteps = async ({ui, host, steps}) => {
@@ -147,6 +166,9 @@ export const createFakeCore = ({env = process.env} = {}) => {
     forgetUnfinishedInstall: async (mac) => { notes.delete(mac) },
     goBackToFetch: async () => {
       await new Promise((resolve) => setTimeout(resolve, Number(env.FREETVBOX_FAKE_FETCH_MS ?? stepMs)))
+      if (env.FREETVBOX_FAKE_FETCH_CHANGED === '1') throw notConfirmed(settingsChanged())
+      const name = fetchFailures.pop()
+      if (name) throw withAdvice(Object.assign(new Error(NOT_CONFIRMED), {boxDetails: [`${name} is wrong`]}), STOPPED_PART_WAY)
     },
     probeHost: async ({host}) => {
       if (host === INSTALLED_BOX.host) return INSTALLED_BOX
@@ -167,20 +189,26 @@ export const createFakeCore = ({env = process.env} = {}) => {
         throw withAdvice(new Error('This is not a Fetch Mighty (model M616T).'),
           'Freetvbox supports the Fetch Mighty (M616T) only. Nothing was changed.')
       }
+      if (env.FREETVBOX_FAKE_OLDER === '1') {
+        throw withAdvice(Object.assign(new Error(NO_MEMORY_SETTING), {code: 'memory-setting',
+          olderBox: {mac: FAKE_MAC}, boxDetails: []}), olderBoxAdvice({host}))
+      }
       const drive = drives.at(0)
       if (drive) onReadingDrive?.()
-      if (drive === 'data') throw problemOf({code: 'not-empty', detail: ''})
+      if (drive === 'keep') throw problemOf({code: 'keep-drive', detail: ''})
       const isInstalled = host === INSTALLED_BOX.host
       return {mac: isInstalled ? INSTALLED_BOX.mac : OTHER_MACS[host] ?? FAKE_MAC, installed: isInstalled, tuners: 4, identity: {model: 'M616T', factoryVersion: '1.0.1832'},
-        storage: drive ? {ok: false, drive: FAKE_DRIVE} : {freeGb: 812.4, sizeGb: 931.5, oldRecordings: 35},
+        storage: drive ? {ok: false, drive: FAKE_DRIVES[drive]} : {freeGb: 812.4, sizeGb: 931.5, oldRecordings: 35},
         phoenix: PHOENIX_SIGNS[env.FREETVBOX_FAKE_PHOENIX] ?? null,
         canGoBackToFetch: !isInstalled && env.FREETVBOX_FAKE_NO_RETURN !== '1',
         assessment: {decision: {verdict: 'install'}}}
     },
     requireInstallable,
     requireStickOut,
-    setUpEmptyDrive: async ({host, ui}) => {
-      await runSteps({ui, host, steps: DRIVE_SET_UP_STEPS})
+    setUpDriveInBox: async ({host, ui, drive, typed}) => {
+      const isErase = drive.state === 'used'
+      if (isErase && !isEraseAgreed({drive, typed})) throw new Error('The word wasn\'t typed.')
+      await runSteps({ui, host, steps: isErase ? ERASE_STEPS : DRIVE_SET_UP_STEPS})
       drives.shift()
       return {freeGb: 931.5}
     },

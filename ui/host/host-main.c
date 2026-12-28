@@ -510,6 +510,23 @@ static void capture_internet_speed(lv_display_t *display, const char *directory)
   ui_handle_key(UI_KEY_BACK);
 }
 
+static int text_starts_shown(lv_obj_t *object, const char *start);
+
+static void capture_unsteady_signal(lv_display_t *display, const char *directory) {
+  struct ui_status unsteady = sample_status();
+  struct ui_signal *signal = &unsteady.signal;
+  signal->groups[2] = signal->groups[3];
+  signal->groups[0].frequency_hz = 571500000;
+  signal->groups[0].strength_percent = 56;
+  signal->groups[0].errors = 20;
+  signal->count = 3;
+  ui_update(&unsteady);
+  expect(text_starts_shown(lv_screen_active(), "Unsteady on 7 \xc2\xb7 check the aerial"),
+    "Status: many errors are not called strong");
+  capture(display, directory, "11re-status-unsteady-signal");
+  capture_status_detail(display, directory, 0, "11rf-signal-unsteady");
+}
+
 static void capture_signal(lv_display_t *display, const char *directory) {
   for (int i = ui_status_row(); i > 0; i--) ui_handle_key(UI_KEY_UP);
   struct ui_status weak = sample_status();
@@ -543,6 +560,7 @@ static void capture_signal(lv_display_t *display, const char *directory) {
   for (int i = 0; i < 9; i++) ui_handle_key(UI_KEY_DOWN);
   capture(display, directory, "11rd-signal-nine-groups-end");
   ui_handle_key(UI_KEY_BACK);
+  capture_unsteady_signal(display, directory);
   const int asked = status_checks;
   ui_handle_key(UI_KEY_GREEN);
   ui_handle_key(UI_KEY_GREEN);
@@ -757,6 +775,9 @@ static struct ui_status sample_status(void) {
   status.network.bars = 3;
   snprintf(status.network.address, sizeof status.network.address, "192.168.1.51");
   snprintf(status.network.wifi_ssid, sizeof status.network.wifi_ssid, "Zaphod Beeblebrox");
+  snprintf(status.network.saved_ssid, sizeof status.network.saved_ssid, "Zaphod Beeblebrox");
+  status.network.saved_secured = 1;
+  status.network.wifi_bars = 3;
   snprintf(status.address, sizeof status.address, "192.168.1.51");
   status.now = SAMPLE_NOW;
   status.guide.updated_at = SAMPLE_NOW - 4 * 60;
@@ -14444,6 +14465,7 @@ static int check_menu_title(lv_display_t *display) {
 
 #include "network-symbol-checks.h"
 #include "ip-address-checks.h"
+#include "settings-words-checks.h"
 
 static void protect_sample(const char *title) {
   for (int i = 0; i < sample_recording_count; i++) {
@@ -20777,6 +20799,8 @@ static void check_up_next_long_title(lv_display_t *display, const char *director
   load_sample_recordings();
 }
 
+#include "recording-end-checks.h"
+
 static int check_up_next(lv_display_t *display, const char *directory) {
   const int before = failures;
   show_clock(SAMPLE_NOW, 0);
@@ -20792,6 +20816,7 @@ static int check_up_next(lv_display_t *display, const char *directory) {
   check_up_next_run_limit(display, directory);
   check_up_next_long_title(display, directory);
   check_up_next_setting(display, directory);
+  check_recording_end();
   return failures > before;
 }
 
@@ -21145,6 +21170,7 @@ int main(int argc, char **argv) {
   }
   if (getenv("FREETVBOX_LIVE_RECORD_MOCKUP")) return capture_live_record_mockup(display, directory);
   if (getenv("FREETVBOX_IP_ADDRESS")) return check_ip_address(display, directory) != 0;
+  if (getenv("FREETVBOX_SETTINGS_WORDS")) return check_settings_words(display, directory) != 0;
   if (getenv("FREETVBOX_PIP_V2")) return capture_pip_v2(display, directory);
   if (getenv("FREETVBOX_PAUSE_HIDE")) return capture_pause_and_hide(display, directory);
   if (getenv("FREETVBOX_LIVE_INFO_ONLY")) return check_live_info(display, directory);
@@ -21497,7 +21523,8 @@ int main(int argc, char **argv) {
   capture_damaged(display, directory);
   check_play_all();
   const int menu_title_failures = check_menu_title(display) +
-    check_network_symbol(display, directory) + check_ip_address(display, directory);
+    check_network_symbol(display, directory) + check_ip_address(display, directory) +
+    check_settings_words(display, directory);
   const int live_info_failures = check_live_info(display, directory);
   capture_your_media(display, directory);
   load_samples();

@@ -23,7 +23,7 @@ Press Info on a series folder to play all the episodes in a row. When the list g
 
 ### Next episode
 
-When an episode finishes, the next one you haven't watched starts by itself after 10 seconds. Press Back if you've had enough. After three in a row without a button press, it waits for you to press OK, in case you've fallen asleep. To turn it off, go to Settings › Recordings › Playback › Play the next episode automatically.
+When an episode finishes, the next one you haven't watched starts by itself after 10 seconds. Press Back if you've had enough. When nothing follows, you go back to where you started the recording. After three in a row without a button press, it waits a minute for you to press OK, in case you've fallen asleep. To turn it off, go to Settings › Recordings › Playback › Play the next episode automatically.
 
 ### Damaged recordings
 

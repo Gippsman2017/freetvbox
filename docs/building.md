@@ -123,7 +123,7 @@ To use an option without the `freetvbox` command on macOS or Linux, add it like 
 curl -fsSL https://github.com/furey/freetvbox/releases/latest/download/uninstall.sh | sh -s -- --dry-run
 ```
 
-On Windows, [get the `freetvbox` command](/install#run-commands-later) first, then run `freetvbox uninstall --dry-run`.
+On Windows, [get the `freetvbox` command](/command-line#get-the-command) first, then run `freetvbox uninstall --dry-run`.
 
 `--dry-run` shows what "Delete them" would do. Add `--keep-recordings` to see the other one.
 

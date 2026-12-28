@@ -4,6 +4,11 @@ import * as box from './box.js'
 import {stripOurTokens, validateOriginal, hasOurTokens, fallbackAddressOf, HOOK_PATH}
   from './memconfig.js'
 import {loadBoxState, knownBoxes} from './state.js'
+import {hasNoMemorySetting, isSetForFetchWithMemory, returnProblem, settingsChanged}
+  from './fetch-return.js'
+import {restartIntoFetch} from './back-to-fetch.js'
+import {requireFetchMighty} from './install.js'
+import {OLDER_BOX, STILL_IN_SERVICE_MODE, olderBoxSteps} from './older-box-words.js'
 import {withAdvice} from './ui.js'
 
 export const RUNLEVELS = {fetch: '1', serviceMode: '4'}
@@ -15,12 +20,14 @@ export const HUNG_MOUNT_UPTIME = 120
 
 export const startFetch = async ({host, ui, options = {}, open = openShell,
   readBoxes = knownBoxes, readState = loadBoxState, timing = {}}) => {
-  const {shell, facts} = await ui.step('Connect to the box and wait until its start-up has ' +
-    'stopped at the hard drive', () => reachWaitingBox({host, open, readBoxes, ...timing}))
+  const {shell, facts} = await ui.step('Connect to the box and wait until it\'s ready for ' +
+    'the change', () => reachWaitingBox({host, open, readBoxes, ...timing}))
   try {
     const runlevel = options.serviceMode ? RUNLEVELS.serviceMode : RUNLEVELS.fetch
     const saved = await readState(facts.mac)
     const copies = await readCopies({shell})
+    if (isOlderBox({copies, facts, saved, options})) return await startOlderBox({shell, ui, facts, options})
+    if (hasChangedStart({copies, facts, saved})) throw settingsChanged()
     const original = originalOf({copies, onBox: facts.original,
       onComputer: saved?.originalMemconfig})
     showPlan({ui, facts, runlevel})
@@ -34,6 +41,37 @@ export const startFetch = async ({host, ui, options = {}, open = openShell,
   } finally {
     shell.close?.()
   }
+}
+
+export const showOlderBoxSteps = ({ui}) => {
+  ui.info('The box restarts with the Fetch software.')
+  ui.info(STILL_IN_SERVICE_MODE)
+  ui.title('What to do next')
+  olderBoxSteps({installAgain: 'Run "freetvbox install" again.'})
+    .forEach((step, index) => ui.info(`${index + 1}. ${step}`))
+  ui.info('If it stops with the same message, the update didn’t help. Run "freetvbox doctor ' +
+    '<address>" and add its output to a bug report.')
+}
+
+const isOlderBox = ({copies, facts, saved, options}) => copies.every(hasNoMemorySetting) &&
+  !hasSavedOriginal({facts, saved}) && !options.serviceMode
+
+const hasChangedStart = ({copies, facts, saved}) => !facts.hooked &&
+  !hasSavedOriginal({facts, saved}) && copies.some(isSetForFetchWithMemory)
+
+const hasSavedOriginal = ({facts, saved}) => Boolean(facts.original || saved?.originalMemconfig)
+
+const startOlderBox = async ({shell, ui, facts, options}) => {
+  const found = await box.describeBox(shell)
+  const {values: environment} = await box.readEnvironment(shell)
+  await requireFetchMighty({shell, environment, tuners: found.tuners})
+  const problem = await returnProblem({shell, found})
+  if (problem) throw problem
+  showOlderPlan({ui, facts})
+  if (options.dryRun) return {dryRun: true}
+  if (!await ui.confirm('Go back to the Fetch software and restart the box?')) return {cancelled: true}
+  await ui.step('Set the box to start the Fetch software', () => restartIntoFetch({shell, mac: facts.mac}))
+  return {mac: facts.mac, serviceMode: false, isOlderBox: true}
 }
 
 export const boxStateOf = (facts) => {
@@ -100,7 +138,7 @@ export const originalOf = ({copies, onBox, onComputer}) => {
     throw withAdvice(new Error('The boot settings on the box do not match the saved original.'),
       `${NOTHING_CHANGED} Start a discussion on GitHub and say what the TV shows.`)
   }
-  if (!sameApartFromStartUp(copies)) {
+  if (!box.sameApartFrom({copies, names: ['MEMCONFIG', 'RUNLEVEL']})) {
     throw withAdvice(new Error('The two copies of the box boot settings disagree.'),
       `${NOTHING_CHANGED} Start a discussion on GitHub and say what the TV shows.`)
   }
@@ -155,7 +193,9 @@ const targetsOf = ({host, boxes}) => {
   const known = boxes.filter((state) => state.mac && state.rootPassword)
   if (!known.length) {
     throw withAdvice(new Error('This computer has no saved login for a Freetvbox box.'),
-      `${NOTHING_CHANGED} Use the computer that installed Freetvbox on this box.`)
+      `${NOTHING_CHANGED} If the box is in Service Mode, add the address from the top right of ` +
+      'the TV: freetvbox start-fetch <address>. If Freetvbox was on the box, use the computer ' +
+      'that installed it.')
   }
   return known.map((state) => state.fallbackAddress || fallbackAddressOf(state.mac))
 }
@@ -179,12 +219,6 @@ const readFacts = async ({shell}) => parseFacts((await shell.run(factsCommand())
 const readCopies = async ({shell}) => (await box.readEnvironment(shell)).copies
 
 const isOriginal = (value) => !validateOriginal(value) && !hasOurTokens(value)
-
-const sameApartFromStartUp = ([first, second]) => {
-  const names = new Set([...Object.keys(first), ...Object.keys(second)])
-  return [...names].filter((name) => !['MEMCONFIG', 'RUNLEVEL'].includes(name))
-    .every((name) => first[name] === second[name])
-}
 
 const prepareForWrite = async ({shell}) => {
   try {
@@ -264,6 +298,19 @@ const showPlan = ({ui, facts, runlevel}) => {
   ])
   ui.line()
   ui.info('Freetvbox does not start again on this box until you install it again.')
+  ui.line()
+}
+
+const showOlderPlan = ({ui, facts}) => {
+  ui.title('Go back to the Fetch software')
+  ui.table([
+    ['MAC address', facts.mac],
+    ['Change', 'the box starts the Fetch software and not Service Mode; no file is deleted'],
+  ])
+  ui.line()
+  ui.info(OLDER_BOX.reason)
+  ui.info(`${OLDER_BOX.hope}. ${OLDER_BOX.doubt}`)
+  ui.info(OLDER_BOX.risk)
   ui.line()
 }
 

@@ -65,7 +65,8 @@ const sidebar = [
       { text: 'Back up and restore', link: '/backup' },
       { text: 'Reset settings', link: '/reset-settings' },
       { text: 'Failed hard drive', link: '/hard-drive' },
-      { text: 'Uninstall', link: '/uninstall' }
+      { text: 'Uninstall', link: '/uninstall' },
+      { text: 'Command line', link: '/command-line' }
     ]
   },
   {

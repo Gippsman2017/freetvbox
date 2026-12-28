@@ -89,6 +89,9 @@ struct ui_network {
   int bars;
   char address[UI_TEXT];
   char wifi_ssid[UI_TEXT];
+  int wifi_bars;
+  char saved_ssid[UI_TEXT];
+  int saved_secured;
 };
 
 enum ui_address_link { UI_ADDRESS_ETHERNET, UI_ADDRESS_WIFI, UI_ADDRESS_LINKS };
@@ -287,6 +290,7 @@ struct ui_channel_scan_status {
 #define UI_SIGNAL_GROUPS 24
 #define UI_SIGNAL_WEAK_PERCENT 50
 #define UI_SIGNAL_WEAK_DAMAGED_MINUTES 2
+#define UI_SIGNAL_MANY_ERRORS 10
 
 struct ui_signal_group {
   uint32_t frequency_hz;
@@ -324,6 +328,7 @@ struct ui_speed {
 };
 
 int ui_signal_weak(const struct ui_signal_group *group);
+int ui_signal_unsteady(const struct ui_signal_group *group);
 
 struct ui_status {
   struct ui_tuner tuners[UI_TUNERS];
@@ -351,6 +356,7 @@ struct ui_status {
 void ui_health_describe(const struct ui_status *status, int tv_power_control,
   struct ui_health *health);
 void ui_health_describe_since(int64_t now, int64_t then, char *out, size_t size);
+void ui_health_describe_check(int64_t now, int64_t then, char *out, size_t size);
 
 #define UI_OLD_DISK_HOURS 70000
 #define UI_LOW_SPACE_HOURS 20
@@ -1237,6 +1243,7 @@ void ui_set_skip_handler(ui_skip_fn skip);
 void ui_set_recording_handler(ui_recording_fn recording);
 void ui_set_deleted_handler(ui_recording_fn deleted);
 void ui_player_update(enum ui_player_state state, const char *message);
+void ui_recording_ended(void);
 int ui_watching(void);
 const char *ui_animation_scene(void);
 void ui_set_game_refresh(ui_refresh_fn refresh);

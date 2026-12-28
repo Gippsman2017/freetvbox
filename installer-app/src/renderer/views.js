@@ -13,6 +13,7 @@ import {FRIENDLY_TIME} from '../../../installer/src/friendly-time.js'
 import {isInstallKey, BRING_IN_TITLE, RESTART_NOTE, answersFor, hasSourceToOffer, isFileMissing}
   from '../../../installer/src/source-choice.js'
 import {tvStep} from '../../../installer/src/finish-words.js'
+import {OLDER_BOX, STILL_IN_SERVICE_MODE, olderBoxSteps} from '../../../installer/src/older-box-words.js'
 import {isBackInPart, readyTitle} from '../../../installer/src/came-back.js'
 import {cameBackHtml, sourcesHtml} from './settings-source.js'
 
@@ -117,9 +118,9 @@ const KEY_WORDS = {
   numbers: `Press these keys on the Fetch remote, in this order. The arrows are on the ring around
         OK.`,
   'button-123': `Press these keys in this order. The arrows are on the ring around OK, not on the
-        number keys. Cover the front of the remote with your hand
-        each time you press 123, then uncover it. Go straight on to 6: the numbers work for about
-        4 seconds.`
+        number keys. Cup your hand over the top end of the remote each time you press 123, then
+        take it away. That end is where its signal comes out. Go straight on to 6: the numbers
+        work for about 4 seconds.`
 }
 
 const findTheBox = (state) => {
@@ -271,8 +272,7 @@ const emptyDrive = ({box, drive, driveTicked}) => `
         ${withExactText(`\`${box.host}\``)}.</p>
     </div>
     ${warningHtml('This feature is currently untested.')}
-    ${drive.isBig ? warningHtml(`This drive is bigger than 1 TB. Some owners couldn’t get a 2 TB
-      drive to work with the Fetch software.`) : ''}
+    ${drive.isBig ? warningHtml(BIG_DRIVE) : ''}
     <div class="panel">
       <h2>Have an AI assistant beside you</h2>
       <p>Use a current AI model. Give it the guide and each message you see here, and let it help
@@ -286,6 +286,41 @@ const emptyDrive = ({box, drive, driveTicked}) => `
       <span class="row-text"><span class="row-title">There’s nothing on this drive that I want to
         keep</span></span></button>
   </section>`
+
+const usedDrive = ({box, drive, typed = ''}) => `
+  <section class="empty-drive">
+    <h1>${drive.erase.isCut ? 'Finish erasing this hard drive?' : 'Erase this hard drive?'}</h1>
+    <div class="facts">
+      <p class="facts-box">${escapeHtml(drive.name)}</p>
+      <p class="facts-detail">${curly(drive.erase.contents)} It’s in the box at
+        ${withExactText(`\`${box.host}\``)}.</p>
+      ${drive.isBig ? `<p class="facts-detail">${BIG_DRIVE}</p>` : ''}
+    </div>
+    ${warningHtml(`<strong>${curly(drive.erase.warning)}</strong>`, drive.erase.isDoubtful ? 'error' : 'warning')}
+    <div class="panel">
+      <h2>Before you erase</h2>
+      <p>${curly(drive.erase.advice)}</p>
+      <p>Erasing a drive here is currently untested. <button type="button" class="link is-inline"
+        data-action="open-drive-guide">Open the hard drive guide</button></p>
+    </div>
+    <form class="field" data-form="erase">
+      <label for="erase-word">Type ${withExactText(`\`${drive.erase.word}\``)} to confirm</label>
+      <input id="erase-word" name="typed" autocomplete="off" autocapitalize="off" spellcheck="false"
+        value="${escapeHtml(typed)}">
+    </form>
+  </section>`
+
+const curlyQuotes = (text) => text.replaceAll('\'', '’')
+
+const curly = (text) => escapeHtml(curlyQuotes(text))
+
+const BIG_DRIVE = `This drive is bigger than 1 TB. Some owners couldn’t get a 2 TB
+      drive to work with the Fetch software.`
+
+export const isWordTyped = ({drive, typed}) =>
+  typed?.trim().toLowerCase() === drive.erase.word
+
+export const isDriveRun = (action) => ['drive', 'erase-drive'].includes(action)
 
 const confirm = ({box, facts, sources, source, answers = {}, notice, goingBack}) => `
   <section class="confirm">
@@ -339,7 +374,7 @@ const ownershipHtml = ({ticked}) => {
 export const keepDatesTogether = (text) => escapeHtml(text)
   .replace(FRIENDLY_TIME, '<span class="no-wrap">$&</span>')
 
-const progress = ({phases, failed, action, musicAudible, showSteps, isSlow, trial, lastRun}) => {
+const progress = ({phases, failed, action, musicAudible, showSteps, isSlow, trial, lastRun, drive}) => {
   const music = {audible: Boolean(musicAudible)}
   const current = phases.findIndex(({status}) => ['running', 'failed'].includes(status))
   const buttons = failed ? labelsOf(stoppedActions({action, phases, trial})) : []
@@ -357,6 +392,7 @@ const progress = ({phases, failed, action, musicAudible, showSteps, isSlow, tria
     : `<ol class="phases">${stepsDone(rows)}${rows.filter(({index}) => index === current)
       .map(rowHtml).join('')}${failed ? '' : nextStep(rows[current + 1])}</ol>`}
     ${failed ? `<p class="stopped-note">${stoppedNote({action, trial, level: levelOf(lastRun),
+    isUnfinished: drive?.isUnfinished,
     index: Math.max(current, 0), title: phases[current]?.title})}</p>` : ''}
     ${phases.length ? `<p class="hint step-links"><button type="button" class="link is-inline"
       data-action="toggle-steps">${showSteps ? 'Show less' : 'Show every step'}</button>${failed
@@ -423,6 +459,9 @@ const isWaiting = ({action, phases}) => UNINSTALLS.includes(action) &&
 const progressTitle = ({failed, action}) => {
   if (UNINSTALLS.includes(action)) {
     return failed ? 'The uninstall stopped' : 'Uninstalling Freetvbox'
+  }
+  if (action === 'erase-drive') {
+    return failed ? 'The erase stopped' : 'Erasing and setting up the hard drive'
   }
   if (action === 'drive') return failed ? 'The set-up stopped' : 'Setting up the hard drive'
   if (action === 'bring-in') {
@@ -672,13 +711,44 @@ const unfinishedInstall = ({box, notice, checking}) => `
   box.kind === 'installed' ? 'Repair or uninstall instead' : 'Change my choices'}</button></p>
   </section>`
 
-const backToFetch = () => `
+const olderBox = ({box, notice, goingBack}) => `
+  <section class="older-box">
+    <h1>${OLDER_BOX.title}</h1>
+    <p class="lead">${OLDER_BOX.reason}${notice ? '' : ` ${OLDER_BOX.untouched}`}</p>
+    ${boxCard(box)}
+    ${notice ? noticeHtml({...notice, hasLog: false}) : `<div class="panel">
+      <h2>${OLDER_BOX.hope}</h2>
+      <p>${OLDER_BOX.plan} ${OLDER_BOX.doubt}</p>
+      <p>${OLDER_BOX.risk}</p>
+    </div>`}
+    ${notice?.mustStayOn ? '' : notice ? `<p class="hint">If the TV shows the Fetch software, the box went back. <button type="button"
+      class="link is-inline" data-action="open-memory-guide">Open the next steps</button></p>`
+    : `<p class="hint">${OLDER_BOX.again}</p>`}
+    <p class="hint log-links">${logLinks(Boolean(goingBack))}</p>
+  </section>`
+
+const backToFetch = ({box}) => box?.isOlder ? olderBoxBack() : `
   <section>
     <h1>The box is going back to Fetch</h1>
     <p class="lead">Wait for “Welcome to Fetch” on the TV. Your Fetch recordings are still there.</p>
     <p>If the TV shows the Service Mode screen again, open this installer and click Cancel
       and go back to Fetch again.</p>
   </section>`
+
+const olderBoxBack = () => `
+  <section>
+    <h1>The box is going back to Fetch</h1>
+    <p class="lead">Fetch may update it. Then install Freetvbox.</p>
+    <ol class="sequence">
+      ${olderBoxSteps({installAgain: 'Open this installer again and install Freetvbox.'})
+    .map((step) => `<li><span class="sequence-body">${step}</span></li>`).join('')}
+    </ol>
+    <p class="hint">${STILL_IN_SERVICE_MODE}</p>
+    <p class="hint"><button type="button" class="link is-inline"
+      data-action="open-memory-guide">Open these steps in the guide</button></p>
+  </section>`
+
+export const GO_BACK_BUTTONS = {confirm: 'Cancel and go back to Fetch', 'older-box': 'Go back to Fetch'}
 
 const BACK_TO_START = {label: 'Back', action: 'start-over'}
 
@@ -705,10 +775,16 @@ const SCREENS = {
     actions: ({driveTicked}) => ({quiet: {label: 'Back', action: 'back'},
       summary: 'Takes a few minutes.',
       primary: {label: 'Set up the drive', action: 'set-up-drive', disabled: !driveTicked}})},
+  'used-drive': {view: usedDrive,
+    actions: ({drive, typed}) => ({quiet: {label: 'Back', action: 'back'},
+      summary: 'Takes a few minutes.',
+      primary: {label: 'Erase and set up', action: 'erase-drive', danger: true,
+        disabled: !isWordTyped({drive, typed})}})},
   confirm: {view: confirm,
-    actions: ({facts, sources, source, goingBack: disabled = false}) => ({
+    actions: ({facts, sources, source, notice, goingBack: disabled = false}) => ({
       quiet: [{label: 'Back', action: 'back', disabled}, ...(facts.canGoBack
-        ? [{label: 'Cancel and go back to Fetch', action: 'go-back-to-fetch', disabled}] : [])],
+        ? [{label: GO_BACK_BUTTONS.confirm, action: 'go-back-to-fetch',
+          disabled: disabled || Boolean(notice?.mustStayOn)}] : [])],
       summary: disabled ? 'Going back to Fetch…' : `Usually about ${usualMinutes()} minutes.`,
       primary: {label: 'Install', action: 'install',
         disabled: disabled || isFileMissing({sources, source})}})},
@@ -716,6 +792,11 @@ const SCREENS = {
     ? stoppedActions({action, phases, trial})
     : {quiet: isWaiting({action, phases}) ? stopWaiting(stopping) : [],
       summary: running && !INSTALLS.includes(action) ? 'Leave the box switched on.' : ''}},
+  'older-box': {view: olderBox, actions: ({goingBack: disabled = false, notice}) => ({
+    quiet: {label: 'Back', action: 'back', disabled},
+    summary: disabled ? 'Going back to Fetch…' : '',
+    primary: {label: GO_BACK_BUTTONS['older-box'], action: 'go-back-to-fetch',
+      disabled: disabled || Boolean(notice?.mustStayOn)}})},
   'back-to-fetch': {view: backToFetch, actions: () => ({primary: {label: 'Quit', action: 'quit'}})},
   'unfinished-install': {view: unfinishedInstall, actions: ({box, checking}) => ({
     quiet: {label: 'Back', action: 'back'},
@@ -758,8 +839,8 @@ const TRY_AGAIN = {label: 'Try again', action: 'try-again'}
 const QUIT = {label: 'Quit', action: 'quit'}
 
 const stoppedActions = ({action, phases, trial}) => {
-  if (action === 'drive') {
-    return {quiet: [QUIT, BACK_TO_START], primary: {label: 'Search again', action: 'find'}}
+  if (isDriveRun(action)) {
+    return {quiet: action === 'erase-drive' ? QUIT : [QUIT, BACK_TO_START], primary: {label: 'Search again', action: 'find'}}
   }
   if (!INSTALLS.includes(action)) return {quiet: [QUIT, BACK_TO_START], primary: TRY_AGAIN}
   const index = phases.findIndex(({status}) => status === 'failed')
@@ -912,17 +993,23 @@ const buttonHtml = ({label, action, kind, disabled}) =>
   `<button type="button" class="btn ${kind}"
     data-action="${action}"${disabled ? ' disabled' : ''}>${label}</button>`
 
-const noticeHtml = ({kind, title, text, hasGuide, hasLog}) => `<div class="notice is-${kind}" role="status">
-  ${title ? `<p class="notice-title">${withExactText(title)}</p>` : ''}
-  ${text ? `<p class="notice-text">${withExactText(text)}</p>` : ''}
-  ${hasGuide ? `<p class="notice-text"><button type="button" class="link is-inline"
-    data-action="open-drive-guide">Open the hard drive guide</button></p>` : ''}
-  ${hasLog ? `<p class="notice-text log-links"><button type="button" class="link is-inline"
-    data-action="copy-details">Copy the details for a bug report</button>
-    <button type="button" class="link is-inline" data-action="post-on-github">Post it on
-      GitHub</button></p>` : ''}</div>`
+const noticeHtml = ({kind, title, text, hasGuide, hasLog, hasDiscussion}) => `<div class="notice is-${kind}" role="status">
+  ${title ? `<p class="notice-title">${withExactText(curlyQuotes(title))}</p>` : ''}
+  ${text ? `<p class="notice-text">${withExactText(curlyQuotes(text))}</p>` : ''}
+  ${hasGuide || hasDiscussion ? `<p class="notice-text log-links">${helpLinks({hasGuide, hasDiscussion})}</p>` : ''}
+  ${hasLog ? `<p class="notice-text log-links">${logLinks()}</p>` : ''}</div>`
 
-const warningHtml = (html) => `<p class="notice is-warning has-icon">${lineIcon('warning')}
+const helpLinks = ({hasGuide, hasDiscussion}) => [
+  hasGuide && ['open-drive-guide', 'Open the hard drive guide'],
+  hasDiscussion && ['post-on-github', 'Start a discussion on GitHub']].filter(Boolean)
+  .map(([action, label]) => `<button type="button" class="link is-inline"
+    data-action="${action}">${label}</button>`).join('')
+
+const logLinks = (isOff = false) => [['copy-details', 'Copy the details for a bug report'],
+  ['post-on-github', 'Post it on GitHub']].map(([action, label]) => `<button type="button"
+    class="link is-inline" data-action="${action}"${isOff ? ' disabled' : ''}>${label}</button>`).join('')
+
+const warningHtml = (html, kind = 'warning') => `<p class="notice is-${kind} has-icon">${lineIcon('warning')}
   <span>${html}</span></p>`
 
 const prepTile = ({icon, text}) =>
@@ -958,12 +1045,13 @@ const boxChoice = ({box, flow, checked, disabled}) => {
   const isInstalled = box.kind === 'installed'
   const isUnfinished = box.kind === 'unfinished'
   const isLocked = box.kind === 'locked'
-  const isReady = !isInstalled && !isUnfinished && !isLocked && !box.problem
+  const isReady = !(disabled && checked) && !isInstalled && !isUnfinished && !isLocked && !box.problem && !box.isOlder
   const title = isInstalled ? `Freetvbox ${escapeHtml(box.version ?? '')}`.trim()
     : isUnfinished ? UNINSTALL_TITLES[box.uninstall]
       : isLocked ? 'Fetch Mighty with Freetvbox' : 'Fetch Mighty in Service Mode'
-  const side = box.problem ? escapeHtml(box.problem) : isInstalled ? hasFreetvboxWords(flow) : isUnfinished
-    ? UNINSTALL_SIDES[box.uninstall] : isLocked ? 'Saved password not on this computer' : 'Ready to install'
+  const side = disabled && checked ? 'Checking…' : box.problem ? escapeHtml(box.problem) : isInstalled ? hasFreetvboxWords(flow) : isUnfinished
+    ? UNINSTALL_SIDES[box.uninstall] : isLocked ? 'Saved password not on this computer'
+      : box.isOlder ? 'Can’t install yet' : 'Ready to install'
   return `<li class="row">
   <button type="button" class="choice" role="radio" aria-checked="${checked}"
     data-action="choose-box" data-host="${escapeHtml(box.host)}"${disabled ? ' disabled' : ''}>
@@ -990,8 +1078,8 @@ const phaseRow = ({title, status, detail, error, advice, music, isLive}) => {
     <span class="live-main" data-live="main">${withExactText(detail ?? '')}</span>
     <span class="live-side number" data-live="side"></span>
     <span class="live-quiet number" data-live="quiet"></span></div>` : ''
-  const adviceHtml = error ? `<div class="advice"><p class="advice-error">${withExactText(error)}</p>
-    ${advice ? `<p class="advice-text">${withExactText(advice)}</p>` : ''}</div>` : ''
+  const adviceHtml = error ? `<div class="advice"><p class="advice-error">${withExactText(curlyQuotes(error))}</p>
+    ${advice ? `<p class="advice-text">${withExactText(curlyQuotes(advice))}</p>` : ''}</div>` : ''
   return `<li class="phase is-${status}"><div class="phase-main">
     <span class="phase-icon">${icon}</span><span class="phase-title">${title}</span>
     ${status === 'running' && music ? musicControl(music) : ''}

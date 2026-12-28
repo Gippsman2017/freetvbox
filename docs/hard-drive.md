@@ -67,7 +67,7 @@ Switch the box off at the wall, wait a minute and switch it on again, a few time
 
 If it doesn't, you can't uninstall, but the `start-fetch` command can still change the setting over a network cable. The box then starts the Fetch software from its own memory. This command is currently untested on a box with a dead drive.
 
-1. Use the computer that last installed Freetvbox, because it has the saved password for the box. If it doesn't have the `freetvbox` command, see [Run commands later](/install#run-commands-later).
+1. Use the computer that last installed Freetvbox, because it has the saved password for the box. If it doesn't have the `freetvbox` command, see [Command line](/command-line#run-one-job).
 2. Connect it straight to the box with a network cable, and turn off Wi-Fi on the computer.
 3. Switch the box on and run a check:
 
@@ -123,21 +123,40 @@ The old drive still has your recordings and your Wi-Fi password on it. Wipe it o
 
 ### 3. Set up the drive
 
-The Freetvbox installer can set up an empty drive. This feature is currently untested, so have a capable, current AI model beside you. Give it this page and each message you see, let it help you judge each step, and stop if something doesn't match.
+The Freetvbox installer can set up an empty drive, or erase a used one first. This feature is currently untested, so have a capable, current AI model beside you. Give it this page and each message you see, let it help you judge each step, and stop if something doesn't match.
 
 1. Take every USB drive out of the box.
 2. Switch the box on and put it in [Service Mode](/service-mode).
-3. Open the installer, choose the box and click **Continue**. It takes a few minutes to check that the drive is empty.
-4. Compare the name and size on the screen with the label on your new drive.
-5. Tick the box and click **Set up the drive**.
+3. Open the installer, choose the box and click **Continue**. It can take a few minutes to read the drive.
+4. Compare the name and size on the screen with the label on your drive.
+5. If the drive is empty, tick the box and click **Set up the drive**. If it isn't, see [Erase a used drive](#erase-a-used-drive).
 
-On [the command line](/install#run-commands-later), run `freetvbox install <box-address>` and type `set up` when it asks.
+On [the command line](/command-line#get-the-command), run `freetvbox install <box-address>` and type `set up` when it asks.
 
-The installer never erases a drive with something on it. If you see "The hard drive in this box isn't empty" and you want to use that drive, wipe all of it on a computer first. A quick format or deleted partitions leave old data behind, so they aren't enough. On Windows, use `clean all` in `diskpart`. On a Mac, use `diskutil zeroDisk`. Both erase the disk you pick for good, so check its name and size first. A 1&nbsp;TB drive takes a few hours. But if it's an old drive that may still have recordings on it, look at it on a computer before you decide, because the installer only reads parts of it.
+#### Erase a used drive
 
-If you see that message with the drive that came with the box, don't wipe it. [Tell me](https://github.com/furey/freetvbox/discussions) instead.
+If there's something on the drive, the installer shows its name and size and what the drive is formatted for. It can't show you the files, so if you're not sure what's there, take the drive out and look at it on a computer first.
 
-If the set-up stops or the power goes out, switch the box off and on at the wall, put it in Service Mode and start again.
+> [!WARNING]<br>
+> Erasing deletes everything on the drive, and you can't undo it.
+
+To go ahead, type `erase` and click **Erase and set up**. It takes minutes, not the hours of a full wipe on a computer, because it clears only the parts that tell a computer what's on the drive. Old files stay hidden on the rest until new recordings replace them. If you're going to sell the drive or give it away, wipe all of it instead.
+
+If the installer asks you to type `erase anyway`, take more care. Either the format of the drive isn't known, or the drive looks like it was in a Fetch box before.
+
+On the command line, type the same word when it asks. With `--yes` it never erases a drive.
+
+#### No option to erase
+
+If you see "There may be Fetch or Freetvbox recordings on this hard drive", the drive is in the format that both of them use, but the box can't open it. You can't erase it in the installer, because a drive like that can often be saved. If you want the recordings, [tell me](https://github.com/furey/freetvbox/discussions) before you try anything else.
+
+If you don't want anything on it, format the drive on a computer, then put it back. A quick format as NTFS or exFAT is enough. Formatting deletes everything on the disk you pick for good, so check its name and size first. The installer then lets you erase it, but you have to type `erase anyway`.
+
+There's also no option to erase a drive with read errors. It's probably failing, so use another one.
+
+#### If the power goes out
+
+If the set-up stops or the power goes out, switch the box off and on at the wall, put it in Service Mode and start again. Then do what the installer asks. If the erase wasn't finished, you type the word again. If only the set-up was left, you tick the box again, or type `set up` on the command line.
 
 #### If that doesn't work
 

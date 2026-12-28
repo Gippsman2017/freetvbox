@@ -15,6 +15,9 @@ const UNINSTALL = {name: 'uninstall', done: 'Freetvbox is uninstalled',
 
 const AS_BEFORE = 'Your recordings, channels and settings are as they were.'
 
+const DRIVE = {name: 'hard drive set-up', done: 'The hard drive is ready',
+  doneText: 'Open the installer to go on.'}
+
 const WORDS = {
   update: {name: 'update', done: 'Freetvbox is updated', doneText: AS_BEFORE},
   repair: {name: 'repair', done: 'Freetvbox is repaired', doneText: AS_BEFORE},
@@ -23,5 +26,6 @@ const WORDS = {
   finish: UNINSTALL,
   'bring-in': {name: 'transfer', stopped: 'Bringing in your recordings stopped', done: 'Your recordings and settings are in',
     doneText: 'Open the installer to see what came over.'},
-  drive: {name: 'hard drive set-up', done: 'The hard drive is ready', doneText: 'Open the installer to go on.'},
+  drive: DRIVE,
+  'erase-drive': {...DRIVE, done: 'The hard drive is erased and ready'},
 }

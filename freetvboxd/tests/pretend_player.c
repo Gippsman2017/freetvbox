@@ -146,6 +146,10 @@ static int64_t looked_at_ms;
 static struct stream stream;
 static char library_stream[STREAM_BYTES] __attribute__((aligned(16)));
 static struct pretend_growth growth;
+static int64_t file_look_ms;
+static struct pretend_opening recording_opening;
+static int64_t says_opening_until_ms;
+static int64_t opening_after_seek_ms;
 static int library_reads;
 static int opens;
 static struct live_decoder live;
@@ -179,6 +183,7 @@ static const char *fault;
 static int has(enum pretend_trait trait);
 static void note_fault(const char *what);
 static void catch_up(void);
+static void end_at_once_when_asked(int64_t now_ms);
 static void move_stream(int64_t from_ms, int64_t until_ms);
 static int64_t end_of_stream(void);
 static int64_t written_ms(void);
@@ -270,6 +275,22 @@ void pretend_grow(struct pretend_growth next) {
   growth = next;
 }
 
+void pretend_look_slowly(int64_t look_ms) {
+  file_look_ms = look_ms;
+}
+
+void pretend_open(struct pretend_opening next) {
+  recording_opening = next;
+}
+
+void pretend_say_opening(int64_t for_ms) {
+  says_opening_until_ms = pretend_now_ms() + for_ms;
+}
+
+void pretend_say_opening_at_each_seek(int64_t for_ms) {
+  opening_after_seek_ms = for_ms;
+}
+
 int open_files_written(const char *proc_root, const char *path) {
   (void)proc_root;
   const int64_t gone_ms = pretend_now_ms() - began_ms;
@@ -281,6 +302,7 @@ int recorded_clock_before(const char *path, uint64_t limit, uint64_t *size, uint
     BYTES_PER_MS);
   const uint64_t end = limit < *size ? limit : *size;
   *ticks = (PCR_AT_START + end / BYTES_PER_MS * PCR_TICKS_PER_MS) % PCR_LIMIT;
+  if (file_look_ms) pretend_sleep_ms(file_look_ms);
   return 0;
 }
 
@@ -384,7 +406,8 @@ int ymm_stream_playerGetStatus(int slot, int *mode, int *argument) {
   (void)argument;
   catch_up();
   if (!stream.running) return SLOT_STOPPED;
-  *mode = opening() || stream.over ? MODE_OPENING : stream.paused ? TRICK_PAUSE
+  const int says_opening = pretend_now_ms() < says_opening_until_ms;
+  *mode = opening() || stream.over || says_opening ? MODE_OPENING : stream.paused ? TRICK_PAUSE
     : stream.speed > 1 ? TRICK_FORWARD : stream.speed < 0 ? TRICK_BACKWARD : TRICK_RESUME;
   return 0;
 }
@@ -403,7 +426,8 @@ int ymm_stream_playerGetTotalTime(int slot, uint32_t *milliseconds) {
   (void)slot;
   if (!stream.running) return SLOT_STOPPED;
   if (stream.kind != STREAM_FILE && stream.kind != STREAM_KEPT_FILE) return REFUSED;
-  if (opening() && stream.opens_at_ms - pretend_now_ms() > TOTAL_COMES_EARLY_MS) return REFUSED;
+  const int read = stream.opens_at_ms - pretend_now_ms() <= TOTAL_COMES_EARLY_MS;
+  if (opening() && (stream.silent || !read)) return REFUSED;
   if (stream.kind == STREAM_FILE) {
     take_library(STREAM_TOTAL, milliseconds, sizeof *milliseconds);
     return 0;
@@ -818,8 +842,14 @@ static void catch_up(void) {
   const int64_t now_ms = pretend_now_ms();
   const int64_t from_ms = looked_at_ms > stream.picture_at_ms ? looked_at_ms : stream.picture_at_ms;
   looked_at_ms = now_ms;
+  end_at_once_when_asked(now_ms);
   if (!stream.running || stream.silent || stream.paused || now_ms <= from_ms) return;
   move_stream(from_ms, now_ms);
+}
+
+static void end_at_once_when_asked(int64_t now_ms) {
+  const int ends = recording_opening.ends_at_once && stream.running && stream.kind == STREAM_FILE;
+  if (ends && now_ms >= stream.opens_at_ms) stream.over = 1;
 }
 
 static void move_stream(int64_t from_ms, int64_t until_ms) {
@@ -908,6 +938,7 @@ static int sources_running(void) {
 static int64_t opening_ms(const struct stream *opened) {
   static const int one_opening_ms[] = {[PRETEND_LIVE] = 600, [PRETEND_RECORDING] = 150,
     [PRETEND_GROWING] = 200, [PRETEND_FILM] = 500, [PRETEND_SONG] = 100, [PRETEND_STATION] = 400};
+  if (opened->kind == STREAM_FILE && recording_opening.takes_ms) return recording_opening.takes_ms;
   const enum pretend_medium medium =
     opened->kind == STREAM_KEPT_FILE ? PRETEND_RECORDING : opened->medium;
   return one_opening_ms[medium] * (has(PRETEND_FOUR_OPENINGS) ? OPENINGS : 1);
@@ -981,6 +1012,7 @@ static int seek(int to_ms) {
   if (stream.kind == STREAM_FILE && to_ms > (int64_t)total_ms) to_ms = (int)total_ms - 1000;
   stream.place_ms = first_ms + to_ms;
   stream.picture_at_ms = pretend_now_ms() + SEEK_PICTURE_MS;
+  if (opening_after_seek_ms) pretend_say_opening(opening_after_seek_ms);
   stream.paused = 0;
   stream.speed = 1;
   normal_speed();

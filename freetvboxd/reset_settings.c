@@ -115,6 +115,8 @@ static const struct reset_file files[] = {
   {"low-space.txt", RESET_KEPT},
   {"media-progress.txt", RESET_KEPT},
   {"media-servers.txt", RESET_KEPT},
+  {"network.last-restart", RESET_KEPT},
+  {"network.last-start", RESET_KEPT},
   {"pinned.txt", RESET_KEPT},
   {"player-restarts", RESET_KEPT},
   {"progress.txt", RESET_KEPT},
@@ -159,6 +161,7 @@ static const struct reset_file files[] = {
   {"wifi.conf", RESET_KEPT},
   {"wifi.conf.previous", RESET_KEPT},
   {"wifi.enabled", RESET_KEPT},
+  {"wifi.retried", RESET_KEPT},
 };
 
 static const char *const half_written_endings[] = {"", ".new", ".freetvbox-new"};

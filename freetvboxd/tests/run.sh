@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 out=${TEST_OUT:-build/tests}
 cflags=${TEST_CFLAGS:-}
+strip_unused=$([ "$(uname)" = Darwin ] && echo -Wl,-dead_strip || echo -ffunction-sections -Wl,--gc-sections)
 tests=
 settings_sources="freetvboxd/settings.c freetvboxd/durable_file.c freetvboxd/durable_save.c \
   freetvboxd/monotonic.c ui/ui_title_text.c ui/ui_radio_rules.c ui/ui_pip_rules.c \
@@ -44,6 +45,17 @@ compile_tests() {
     freetvboxd/png_picture.c freetvboxd/lodepng/lodepng.c
   compile imagery_test -Ifreetvboxd -Iui freetvboxd/tests/imagery_test.c freetvboxd/logo_cache.c \
     freetvboxd/freeview.c freetvboxd/picture.c freetvboxd/cjson/cJSON.c
+  compile channel_logos_test -Ifreetvboxd -Iui -Ithird-party/lvgl -Ithird-party \
+    -DLV_CONF_INCLUDE_SIMPLE freetvboxd/tests/channel_logos_test.c \
+    freetvboxd/logo_cache.c freetvboxd/freeview.c freetvboxd/freeview_regions.c \
+    freetvboxd/freeview_region_table.c freetvboxd/region_lists.c freetvboxd/stamped_file.c \
+    freetvboxd/picture.c freetvboxd/png_picture.c freetvboxd/lodepng/lodepng.c \
+    freetvboxd/child_limits.c freetvboxd/kids_pictures.c freetvboxd/durable_file.c \
+    freetvboxd/disk_flush.c freetvboxd/monotonic.c freetvboxd/large_file.c ui/ui_scale.c \
+    freetvboxd/cjson/cJSON.c -lpthread
+  compile freeview_regions_test -Ifreetvboxd -Iui freetvboxd/tests/freeview_regions_test.c \
+    freetvboxd/freeview_regions.c freetvboxd/freeview_region_table.c freetvboxd/region_lists.c \
+    freetvboxd/stamped_file.c freetvboxd/freeview.c freetvboxd/cjson/cJSON.c
   compile subtitles_test -Ifreetvboxd freetvboxd/tests/subtitles_test.c freetvboxd/teletext.c \
     freetvboxd/cue_store.c freetvboxd/ts_tracks.c
   compile captions_tuner_test -Ifreetvboxd -Iui freetvboxd/tests/captions_tuner_test.c \
@@ -335,6 +347,14 @@ compile_tests() {
     freetvboxd/surround_sound.c freetvboxd/playback_tempo.c freetvboxd/playback_tempo_rules.c \
     freetvboxd/tests/maker_pretend.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
     freetvboxd/timeshift_rules.c $player_parts -lpthread
+  compile player_end_test -include freetvboxd/tests/pretend_time.h \
+    -DPLAYBACK_TEMPO_SWITCHED_ON=1 -Ifreetvboxd -Iui freetvboxd/tests/player_end_test.c \
+    freetvboxd/tests/pretend_player.c freetvboxd/tests/pretend_time.c \
+    freetvboxd/tests/player_stubs.c freetvboxd/player.c freetvboxd/vendor_player.c \
+    freetvboxd/own_stream_player.c freetvboxd/own_stream_retry.c freetvboxd/pip_rules.c \
+    freetvboxd/surround_sound.c freetvboxd/playback_tempo.c freetvboxd/playback_tempo_rules.c \
+    freetvboxd/tests/maker_pretend.c freetvboxd/maker_places.c freetvboxd/maker_code.c \
+    freetvboxd/timeshift_rules.c $player_parts -lpthread
   compile vendor_player_test -Ifreetvboxd -Iui freetvboxd/tests/vendor_player_test.c \
     freetvboxd/tests/player_stubs.c freetvboxd/timeshift_readers.c $player_parts -lpthread
   compile player_rescue_thread_test -Ifreetvboxd -Iui \
@@ -580,6 +600,20 @@ compile_tests() {
     $out/game_music_checks.c -lm
   compile wifi_boot_test -Ifreetvboxd freetvboxd/tests/wifi_boot_test.c \
     freetvboxd/wifi_boot.c freetvboxd/disk_flush.c freetvboxd/monotonic.c -lpthread
+  compile network_rescue_test -Ifreetvboxd freetvboxd/tests/network_rescue_test.c \
+    freetvboxd/network_rescue.c freetvboxd/durable_file.c freetvboxd/disk_flush.c \
+    freetvboxd/monotonic.c -lpthread
+  compile start_order_test -Ifreetvboxd -Iui -Ithird-party/lvgl -Ithird-party \
+    freetvboxd/tests/start_order_test.c $strip_unused
+  compile tune_hold_test -Ifreetvboxd -Iui -Ithird-party/lvgl -Ithird-party \
+    freetvboxd/tests/tune_hold_test.c -lpthread $strip_unused
+  compile wifi_late_load_test -Ifreetvboxd freetvboxd/tests/wifi_late_load_test.c \
+    freetvboxd/wifi_memory.c -lpthread
+  compile wifi_memory_test -Ifreetvboxd freetvboxd/tests/wifi_memory_test.c freetvboxd/wifi_memory.c
+  compile wifi_memory_switch_test "-DWIFI_MEMORY_TEST_FILE=\"$out/wifi-memory.test\"" -Ifreetvboxd \
+    freetvboxd/tests/wifi_memory_switch_test.c freetvboxd/wifi_memory.c
+  compile updates_claim_test '-DHOME_DIRECTORY="/nonexistent"' '-DDATA_DIRECTORY="/nonexistent"' \
+    -Ifreetvboxd -Iui freetvboxd/tests/updates_claim_test.c -lpthread $strip_unused
   compile disk_flush_test -Ifreetvboxd freetvboxd/tests/disk_flush_test.c freetvboxd/monotonic.c \
     -lpthread
   compile split_recordings_test -Ifreetvboxd -Iui freetvboxd/tests/split_recordings_test.c \
@@ -691,6 +725,7 @@ run_watchdog_test() {
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/update_runner_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/update_script_restore_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/wifi_network_test.sh
+    docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/network_guard_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/dlna_name_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/dlna_shared_test.sh
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/dlna_missed_test.sh
@@ -700,7 +735,7 @@ run_watchdog_test() {
     docker run --rm -v "$PWD":/v alpine:3 sh /v/freetvboxd/tests/disk_retry_test.sh
   else
     echo "watchdog_test, update_runner_test, update_script_restore_test, wifi_network_test," \
-      "dlna_name_test, dlna_shared_test, dlna_missed_test, hostname_test," \
+      "network_guard_test, dlna_name_test, dlna_shared_test, dlna_missed_test, hostname_test," \
       "tvheadend_loopback_test, recorder_program_test, disk_retry_test:" \
       "skipped, need docker for BusyBox sh"
   fi

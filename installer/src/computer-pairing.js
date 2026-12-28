@@ -1,4 +1,5 @@
 import os from 'node:os'
+import {withoutBody} from './http-reply.js'
 import {loadBoxState, saveBoxState} from './state.js'
 import {withAdvice} from './ui.js'
 
@@ -38,7 +39,7 @@ const call = async ({request, host, path, body, allowed = [], seconds = 15}) => 
   const response = await request(`http://${host}:${FREETVBOXD_PORT}${path}`, {method: 'POST',
     headers: {'content-type': 'application/json'}, body: JSON.stringify(body),
     signal: AbortSignal.timeout(seconds * 1000)})
-  if (response.ok || allowed.includes(response.status)) return response
+  if (response.ok || allowed.includes(response.status)) return withoutBody(response)
   const {error} = await response.json().catch(() => ({}))
   throw withAdvice(new Error(error || `Pairing failed (HTTP ${response.status}).`),
     pairingAdvice)

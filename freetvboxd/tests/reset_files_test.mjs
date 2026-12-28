@@ -17,6 +17,7 @@ const filesInClassedFolders = {
   'agents/': ['access', 'keys'],
   'bluetooth/': ['game-pad.bond', 'headphones-spike', 'key-log', 'local-keys', 'pad-reports.raw',
     'pad-spike', 'remote.bond', 'remote.gatt', 'voice-capture', 'voice.raw'],
+  'imagery/': ['box-channels.cache'],
   'ssh/': ['computers', 'developer_keys', 'developer_mode', 'maintenance_keys'],
   'web/': ['last-backup', 'media-key.txt', 'tokens.txt']
 }

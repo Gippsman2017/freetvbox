@@ -53,6 +53,13 @@ export const DRIVE_PHASES = [
   'Write and read a test file'
 ]
 
+export const ERASE_PHASES = [
+  'Check the hard drive again',
+  'Erase the hard drive',
+  'Set up the hard drive',
+  'Write and read a test file'
+]
+
 export const FOLLOW_LABEL = 'Follow the uninstall on the box'
 export const FETCH_LABEL = 'Wait for the box to start the Fetch software'
 
@@ -148,6 +155,16 @@ const DRIVE_LABELS = [
   [/^Write and read a test file on the hard drive$/, 2]
 ]
 
+const ERASE_LABELS = [
+  [/^Connect to the box at /, 0],
+  [/^Check the box$/, 0],
+  [/^Check the box libraries/, 0],
+  [/^Check the hard drive again$/, 0],
+  [/^Erase the hard drive$/, 1],
+  [/^Set up the hard drive$/, 2],
+  [/^Write and read a test file on the hard drive$/, 3]
+]
+
 const STEP_LINES = [
   [/^Save a copy of the Fetch settings on the box$/, 'Saving a copy of the Fetch settings'],
   [/^Wait for the box to come back on the network$/,
@@ -187,6 +204,8 @@ export const followPlan = {phases: FOLLOW_PHASES, labels: FOLLOW_LABELS}
 export const bringInPlan = {phases: BRING_IN_PHASES, labels: BRING_IN_LABELS}
 
 export const drivePlan = {phases: DRIVE_PHASES, labels: DRIVE_LABELS}
+
+export const erasePlan = {phases: ERASE_PHASES, labels: ERASE_LABELS}
 
 export const phaseOfLabel = ({plan, label}) =>
   plan.labels.find(([pattern]) => pattern.test(label))?.[1] ?? null

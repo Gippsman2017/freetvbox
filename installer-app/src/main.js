@@ -8,8 +8,8 @@ import {realCore, reachCore} from './core.js'
 import {createFakeCore} from './fake-core.js'
 import {finishNotice} from './finish-notice.js'
 import {closeWords} from './renderer/stopped-words.js'
-import {describeError} from '../../installer/src/safe-text.js'
 import {createRunLog, NEW_DISCUSSION, ownName} from '../../installer/src/run-log.js'
+import {catchStrayErrors, strayWords} from '../../installer/src/stray-errors.js'
 import {createLaunchGuard} from './launch-guard.js'
 import {createStartWatch, isOneColour, relaunchArgs, relaunchedRung} from './start-watch.js'
 import {createInstallAccessRecord, grantSandboxReadAccess} from './install-access.js'
@@ -21,6 +21,7 @@ const LINKS = {
   command: 'https://furey.github.io/freetvbox/install#via-the-command-line',
   ownership: 'https://furey.github.io/freetvbox/faq#is-my-box-mine-to-change',
   drive: 'https://furey.github.io/freetvbox/hard-drive',
+  memorySetting: 'https://furey.github.io/freetvbox/troubleshooting#no-memory-setting',
   serviceMode: 'https://furey.github.io/freetvbox/service-mode',
   newest: 'https://github.com/furey/freetvbox/releases/latest'
 }
@@ -44,14 +45,14 @@ const rendererUrl = pathToFileURL(rendererPage).href
 
 const state = {window: null, controller: null, log: null, startWatch: null, rung: 0, hasRunOut: false,
   drawTimer: null, processStops: 0, run: null, isQuitting: false, isReloadOffered: false,
-  blocker: null, closingAfterRun: false, notification: null, faultReady: null}
+  blocker: null, closingAfterRun: false, isErrorShown: false, notification: null, faultReady: null}
 
 const main = () => {
   if (process.env.FREETVBOX_USER_DATA) app.setPath('userData', process.env.FREETVBOX_USER_DATA)
   if (!app.requestSingleInstanceLock()) return app.quit()
   state.log = createRunLog({folder: path.join(STATE_ROOT, 'logs'), version: APP_VERSION})
   state.log.start('app')
-  logErrors()
+  catchStrayErrors({log: state.log.write, onError: tellStrayError})
   beginLaunch()
   repairInstallFolderAccess()
   app.enableSandbox()
@@ -267,9 +268,28 @@ const ask = async ({message, detail, buttons}) => {
 
 const openLogFolder = () => shell.openPath(state.log.folder)
 
-const logErrors = () => {
-  process.on('uncaughtExceptionMonitor', (error, origin) =>
-    state.log.write(`Error (${origin}): ${describeError(error)}`))
+const tellStrayError = async (error) => {
+  if (state.isErrorShown || state.isQuitting) return
+  state.isErrorShown = true
+  await app.whenReady()
+  const isRunning = Boolean(state.controller?.isRunning())
+  const hasWindow = Boolean(state.window && !state.window.isDestroyed())
+  const answer = await ask({message: 'The installer had an error.',
+    detail: `${strayWords(error)}\n\n${strayAdvice({isRunning, hasWindow})}`,
+    buttons: ['Copy the details', ...(isRunning ? [] : ['Close the installer']),
+      ...(hasWindow ? ['Continue'] : [])]}).catch(() => null)
+  if (answer === 'Copy the details') clipboard.writeText(state.log.copyText())
+  state.isErrorShown = false
+  if (answer === 'Close the installer' || (answer && !hasWindow && !isRunning)) app.quit()
+}
+
+const strayAdvice = ({isRunning, hasWindow}) => {
+  if (isRunning) return 'The work on the box may still be going on. Leave the installer open and the ' +
+    'box on, and watch the steps in the window. If you ask for help, add the details.'
+  return hasWindow
+    ? 'You can continue. If the installer doesn’t work properly, close it and open it again. ' +
+      'If you ask for help, add the details.'
+    : 'Open the installer again. If you ask for help, add the details.'
 }
 
 const logGraphicsCard = async () => {
@@ -464,7 +484,7 @@ const closeWarning = ({action, index}) => {
     return {message: 'The installer is still working on the box.',
       detail: 'It sets the box to start the Fetch software. That takes less than a minute.'}
   }
-  if (action === 'drive') {
+  if (['drive', 'erase-drive'].includes(action)) {
     return {message: 'The hard drive set-up is still running.',
       detail: 'If you close now, the box can still finish it. Leave the box on for 5 minutes, ' +
         'then open the installer and start again.'}

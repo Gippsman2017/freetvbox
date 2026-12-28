@@ -39,7 +39,7 @@ media_sha256=$( [ -f $media ] && shasum -a 256 $media | cut -d' ' -f1 || true)
 printf 'const char media_helper_sha256[] = "%s";\n' "$media_sha256" > build/generated/media_helper_hash.c
 echo "MEDIA_HELPER_SHA256 ${media_sha256:-none}"
 mkdir -p build/arm/freetvboxd-obj
-docker run --rm -v "$PWD":/v $arm_ccache freetvbox-re sh -c '
+docker run --rm -v "$PWD":/v -e TEST_FLAGS="${FREETVBOXD_TEST_FLAGS:-}" $arm_ccache freetvbox-re sh -c '
 set -eu
 v=/v/vendor-harvest
 h=$v/home/hybroad/lib
@@ -52,7 +52,7 @@ command -v ccache > /dev/null && cc="ccache $cc"
 flags="-std=gnu11 -Wall -Wextra -Werror -O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 \
   -nostdlib -fno-builtin -fno-stack-protector -fno-pie -no-pie \
   -marm -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard \
-  -DLV_CONF_INCLUDE_SIMPLE -I/v/ui -I/v/third-party/lvgl -I/v/third-party -I/v/build/generated -I/v/freetvboxd -I/v/freetvbox-games"
+  -DLV_CONF_INCLUDE_SIMPLE -I/v/ui -I/v/third-party/lvgl -I/v/third-party -I/v/build/generated -I/v/freetvboxd -I/v/freetvbox-games $TEST_FLAGS"
 sources="/v/freetvboxd/*.c /v/ui/ui*.c /v/freetvboxd/cjson/cJSON.c /v/freetvboxd/lodepng/lodepng.c /v/freetvbox-games/jpeg_decode.c \
   /v/build/generated/fonts.c /v/build/generated/boot_script.c /v/build/generated/uninstall_script.c /v/build/generated/update_script.c /v/build/generated/dhcp_script.c /v/build/generated/log_cap_script.c /v/build/generated/games_runner_hash.c /v/build/generated/media_helper_hash.c /v/build/generated/sound_clips.c /v/build/generated/game_music.c /v/build/generated/kids_intro_clips.c /v/build/generated/licences.c /v/build/generated/game_art_files.c /v/build/generated/game_art_pack_table.c"
 objects=

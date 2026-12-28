@@ -217,6 +217,7 @@ static int64_t recording_begans[MAX_ROWS];
 static ui_skip_fn skip_handler;
 static void (*welcome_video_handler)(void);
 static int welcome_playing;
+static int recording_over;
 static int welcome_paused;
 static ui_recording_fn recording_handler;
 static ui_live_record_fn live_record_handler;
@@ -1528,6 +1529,7 @@ void ui_set_recordings(const struct ui_recording *recordings, int count) {
   ui_recordings_set(recordings, count);
   ui_kids_content_changed();
   ui_up_next_recordings_changed();
+  ui_leave_ended_recording();
   show_section();
   ui_scroll_refit();
   recheck_watched_lock();
@@ -1690,6 +1692,23 @@ int ui_stop_watching(void) {
   playback_speed = 1;
   show_section();
   return 1;
+}
+
+void ui_recording_ended(void) {
+  if (!watching || watched_media != UI_MEDIA_RECORDING) return;
+  recording_over = 1;
+  ui_up_next_recording_ended();
+  ui_leave_ended_recording();
+}
+
+int ui_recording_over(void) {
+  return recording_over;
+}
+
+void ui_leave_ended_recording(void) {
+  if (!recording_over || ui_up_next_showing()) return;
+  if (ui_kids_in_use()) ui_kids_stop();
+  else ui_stop_watching();
 }
 
 static void close_live_overlays(void) {
@@ -2487,6 +2506,7 @@ static void start_watching(enum ui_media media) {
   playback_speed = 1;
   player_paused = 0;
   recording_no_signal = 0;
+  recording_over = 0;
   expect_progress(media);
   memset(&timeshift, 0, sizeof timeshift);
   started_over_behind = 0;
@@ -2761,6 +2781,7 @@ static void stop_watching(void) {
   ui_help_hide();
   ui_subtitles_close_sheet();
   watching = 0;
+  recording_over = 0;
   picture_waits = 0;
   ad_break_end = -1;
   refresh_ad_pill();
@@ -3609,7 +3630,8 @@ static void handle_watching_key(enum ui_key key) {
   if (live_info_hold_timer && key != UI_KEY_INFO) release_live_info_hold();
   if (playback_locked && handle_locked_key(key)) return;
   if (ui_up_next_handle_key(key)) {
-    if (key == UI_KEY_BACK) show_banner(current_glyph(), watched_now, 1);
+    if (key == UI_KEY_BACK && recording_over) ui_leave_ended_recording();
+    else if (key == UI_KEY_BACK) show_banner(current_glyph(), watched_now, 1);
     return;
   }
   if (ui_radio_take_key() && !leaves_watching(key)) return;
@@ -5753,6 +5775,10 @@ enum ui_agent_answer ui_set_paused(int paused) {
   if (live_behind_menu) resume_live();
   ui_radio_take_key();
   if (ui_up_next_showing()) ui_up_next_handle_key(UI_KEY_BACK);
+  if (recording_over) {
+    ui_leave_ended_recording();
+    return UI_AGENT_OK;
+  }
   if (playback_speed != 1 && speed_handler) {
     resume_normal_speed();
     if (on_demand()) show_banner(UI_GLYPH_PLAY, "Playing", 1);

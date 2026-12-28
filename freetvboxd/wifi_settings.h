@@ -33,6 +33,7 @@ void wifi_scan_copy(struct wifi_scan *scan);
 unsigned wifi_scan_generation(void);
 int wifi_scan_parse(const char *text, struct wifi_network *networks, int limit);
 int wifi_saved_ssid(char *out, size_t size);
+int wifi_saved_secured(void);
 enum wifi_connect_result wifi_connect(const char *ssid, const char *psk);
 int wifi_connect_confirm(void);
 int wifi_connect_revert(void);

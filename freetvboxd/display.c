@@ -165,7 +165,7 @@ int yhw_board_exitFakeStandby(void);
 #define EVENT_REPEAT 2
 #define ODD_EVENTS_LOGGED 6
 #define MAKER_KEYMAPS "/home/hybroad/share/keymap"
-#define OWN_FETCH_KEYMAP "/tmp/freetvbox-fetch-keymap"
+#define OWN_FETCH_KEYMAP "/tmp/freetvbox-keymap-0x4664"
 #define EVENT_HOTPLUG_CODE 0x2f
 #define EVENT_HOTPLUG_RAW 0x10000
 #define REMOTE_KEYS_FILE "/tmp/sda1/freetvbox/remote-keys.txt"
@@ -622,6 +622,8 @@ static unsigned programme_start_ms(const struct ui_recording *recording);
 static void act_on_deleted(enum ui_recording_action action, int index);
 static void note_recording_position(const struct player_view *view);
 static int playing_still_records(void);
+static void finish_recording(const struct player_view *view);
+static unsigned length_of_recording(const struct player_view *view);
 static void ask_the_recorder(const struct player_view *view);
 static void show_recording_progress(const struct player_view *view);
 static void stop_media(void);
@@ -2875,6 +2877,10 @@ int display_idle_seconds(void) {
   return ui_game_playing() ? 0 : (int)((uint32_t)monotonic_seconds() - last_use_seconds);
 }
 
+int display_plays(void) {
+  return ui_shows_video() || ui_game_playing();
+}
+
 int display_install_holding(void) {
   return install_holding;
 }
@@ -2985,6 +2991,7 @@ static void show_library(unsigned *applied) {
   int blocks_changed = 0;
   if (library_changed) {
     library_copy(&library_view);
+    imagery_note_channels(library_view.channels, library_view.channel_count);
     channel_heights_apply(library_view.channels, library_view.channel_count);
     schedule_set_channel_definitions(library_view.channels, library_view.channel_count);
     favourites_forget_streams(own_streams_gone);
@@ -3194,10 +3201,20 @@ static void note_recording_position(const struct player_view *view) {
   if (!recording_request || view->position_request != recording_request) return;
   if (view->position_samples == position_samples_seen) return;
   position_samples_seen = view->position_samples;
-  const unsigned total_ms = view->total_ms
-    ? view->total_ms
-    : (unsigned)recording_duration_seconds * 1000;
-  recording_state_note(recording_key, view->position_ms, total_ms, playing_still_records());
+  recording_state_note(recording_key, view->position_ms, length_of_recording(view),
+    playing_still_records());
+}
+
+static void finish_recording(const struct player_view *view) {
+  if (!recording_request || view->ended_request != recording_request) return;
+  if (view->position_request == recording_request) {
+    recording_state_note(recording_key, view->position_ms, length_of_recording(view), 0);
+  }
+  ui_recording_ended();
+}
+
+static unsigned length_of_recording(const struct player_view *view) {
+  return view->total_ms ? view->total_ms : (unsigned)recording_duration_seconds * 1000;
 }
 
 static int playing_still_records(void) {
@@ -3219,11 +3236,8 @@ static void ask_the_recorder(const struct player_view *view) {
 
 static void show_recording_progress(const struct player_view *view) {
   if (!recording_request || view->position_request != recording_request) return;
-  const unsigned total_ms = view->total_ms
-    ? view->total_ms
-    : (unsigned)recording_duration_seconds * 1000;
   const int position = (int)(view->position_ms / 1000);
-  const int length = (int)(total_ms / 1000);
+  const int length = (int)(length_of_recording(view) / 1000);
   const int records = playing_still_records();
   const struct playback_place place = {records, position, length};
   allow_tempo(view, &place);
@@ -3400,6 +3414,7 @@ static void apply_player(void) {
   if (view.state != player_state_shown) {
     player_state_shown = view.state;
     ui_player_update(view.state, view.message);
+    if (view.state == UI_PLAYER_IDLE) finish_recording(&view);
   }
   player_on_screen_tell_live_pause(&view);
 }
@@ -3553,9 +3568,9 @@ static void watch_welcome(void) {
     welcome_pts = pts;
     welcome_still_since_ms = now;
   }
-  if (!welcome_video_finished(welcome_picture_started, now - welcome_still_since_ms, paused)) {
-    return;
-  }
+  const int over = view.ended_request == welcome_request ||
+    welcome_video_finished(welcome_picture_started, now - welcome_still_since_ms, paused);
+  if (!over) return;
   printf("FREETVBOXD WELCOME VIDEO ENDED MS=%u TOTAL_MS=%u\n", view.position_ms, view.total_ms);
   welcome_request = 0;
   ui_welcome_finish();

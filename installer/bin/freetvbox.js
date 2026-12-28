@@ -6,18 +6,21 @@ import {findEveryBox, isSavedBox, SILENT_WORDS} from '../src/silent-box.js'
 import {knownBoxes, STATE_ROOT} from '../src/state.js'
 import {describeInstalledBox} from '../src/check-command.js'
 import {install, READING_DRIVE} from '../src/install.js'
+import {dataLine} from '../src/drive-words.js'
 import {status, doctor, check, bringInOnBox, importFromFetch, collectFingerprint, laterSourcesOnBox,
   savedFingerprints, resetPin}
   from '../src/manage.js'
 import {firmwareName} from '../src/install.js'
 import {runUninstall} from '../src/uninstall-command.js'
-import {startFetch} from '../src/failed-drive.js'
+import {showOlderBoxSteps, startFetch} from '../src/failed-drive.js'
 import {forgetKept} from '../src/kept.js'
 import {readBackupFile} from '../src/backup-file.js'
 import {SCAN_AGAIN, cameBackOf, hasMissingChannels, readyTitle} from '../src/came-back.js'
 import {connectToBox} from '../src/install.js'
 import {loadPayload, payloadVersion} from '../src/payload.js'
 import {createRunLog, finishAtExit, withRunLog} from '../src/run-log.js'
+import {withoutSecrets} from '../src/safe-text.js'
+import {catchStrayErrors} from '../src/stray-errors.js'
 import {tellLogFile} from '../src/reach-terminal.js'
 import {askSources} from '../src/ask-sources.js'
 import {RESTART_NOTE, hasSourceToOffer} from '../src/source-choice.js'
@@ -49,7 +52,8 @@ Usage:
   freetvbox restore [address]    Same as uninstall --keep-recordings --service-mode
   freetvbox start-fetch [address]
                                  For a box with a dead hard drive: put the original boot settings
-                                 back, so that it starts the Fetch software and not Freetvbox
+                                 back, so that it starts the Fetch software and not Freetvbox.
+                                 Also for a box in Service Mode that has no memory setting
                                  (--dry-run changes nothing; --service-mode)
   freetvbox bring-in <address>   Bring in recordings or settings that are still on the hard drive,
                                  from an earlier install or from Fetch
@@ -130,6 +134,10 @@ const main = async () => {
     version: await payloadVersion().catch(() => 'unknown')})
   const plainUi = {...createUi({assumeYes: values.yes}), runLog}
   const ui = withRunLog({ui: plainUi, runLog})
+  catchStrayErrors({log: runLog.write, onError: (error) => {
+    showStop({ui, error})
+    process.exit(1)
+  }})
   const commands = {
     find: () => runFind({ui}),
     check: () => runCheck({ui, address: required(address), values}),
@@ -157,13 +165,19 @@ const main = async () => {
   try {
     await runLog.run({name: command, work: commands[command]})
   } catch (error) {
-    ui.fail(error)
-    const line = stoppedLineOf(error)
-    if (line) ui.info(line)
-    if (command === 'install' && !values.details) ui.info(DETAILS_HINT)
-    if (!['cancelled', 'stopped'].includes(error.code)) tellLogFile(ui)
+    showStop({ui, error, hint: command === 'install' && !values.details && DETAILS_HINT})
     process.exitCode = 1
   }
+}
+
+const showStop = ({ui, error, hint}) => {
+  ui.fail(error)
+  const details = error.boxDetails ?? error.cause?.boxDetails ?? []
+  details.forEach((detail) => ui.runLog.note(withoutSecrets(detail)))
+  const line = stoppedLineOf(error)
+  if (line) ui.info(line)
+  if (hint) ui.info(hint)
+  if (!['cancelled', 'stopped'].includes(error.code)) tellLogFile(ui)
 }
 
 const UNLOGGED = ['status']
@@ -243,9 +257,12 @@ const runCheck = async ({ui, address: typedAddress, values}) => {
 }
 
 const storageRows = ({drive, freeGb, oldRecordings}) => drive
-  ? [['Hard drive', `${drive.name}, ${drive.state === 'unfinished' ? 'set-up not finished'
-    : 'empty'} (install can set it up)`]]
+  ? [['Hard drive', drive.name], ['On the drive', driveContents(drive)]]
   : [['Free space', `${freeGb.toFixed(0)} GB`], ['Old Fetch recordings', String(oldRecordings)]]
+
+const driveContents = (drive) => drive.state === 'used'
+  ? `${dataLine(drive)} Install can erase it, but only after you agree.`
+  : `${drive.state === 'unfinished' ? 'Set-up not finished' : 'Empty'}. Install can set it up.`
 
 const librariesRow = (symbols) => {
   if (!symbols) return 'not checked'
@@ -288,7 +305,8 @@ const runInstall = async ({ui, plainUi, address, values}) => {
       skipImport: values['skip-import'], updateSource: values['update-source'],
       strict: values.strict, backup, ignorePhoenixStick: values['ignore-phoenix-stick'],
       skipInternetCheck: values['skip-internet-check']}})
-  if (result.cancelled) return ui.info('Nothing was changed.')
+  if (result.cancelled) return ui.info(result.isDriveReady
+    ? 'The hard drive is ready, but Freetvbox isn\'t installed.' : 'Nothing was changed.')
   steps.finish?.()
   ui.title(readyTitle(cameBackOf({across: result.across, channels: result.summary.channels})))
   ui.table([
@@ -368,6 +386,7 @@ const runStartFetch = async ({ui, address, values}) => {
     serviceMode: values['service-mode']}})
   if (result.dryRun) return ui.info('Dry run: nothing was changed.')
   if (result.cancelled) return ui.info('Nothing was changed.')
+  if (result.isOlderBox) return showOlderBoxSteps({ui})
   ui.info(result.serviceMode
     ? 'The box restarts in Service Mode.'
     : 'The box restarts with the Fetch software.')

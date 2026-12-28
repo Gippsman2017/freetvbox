@@ -96,6 +96,8 @@ int NEXUS_AudioDecoder_GetStatus(void *decoder, void *status);
 #define SEEK_ARRIVES_MS 1500
 #define LIVE_RETURN_MS 1500
 #define RECORDING_OPENS_MS 10000
+#define RECORDING_GIVE_UP_MS 30000
+#define END_LOOKS_APART_MS (POSITION_TICK_MS / 2)
 #define LOOKUP_ATTEMPTS 4
 #define LOOKUP_RETRY_US 1000000
 #define TVH_STARTING_WAIT_SECONDS 60
@@ -168,6 +170,8 @@ struct playback {
   int position_trusted;
   int opened;
   int began;
+  int end_seen;
+  int64_t over_since_ms;
   int growth_known;
   int end_told;
   struct ts_tracks tracks;
@@ -413,7 +417,12 @@ static void take_growth(void);
 static void leave_fast_forward_at_the_end(void);
 static void wait_at_the_live_end(void);
 static int recording_over(void);
+static int recording_stays_over(void);
 static int ended_unseen(void);
+static int recording_opens_late(void);
+static void look_for_a_beginning(void);
+static int recording_never_opens(void);
+static void follow_recording_end(void);
 static void open_the_rest(void);
 static int recording_total(unsigned *total_ms);
 static void apply_skip(int delta_ms);
@@ -524,6 +533,7 @@ static int64_t wall_seconds(void);
 static void read_media_position(const struct media_session_view *view);
 static void note_media_progress(int finished);
 static void end_media(int finished, const char *message);
+static void end_by_itself(enum ui_player_state state, const char *message);
 static void stop_media(void);
 static const char *media_name(enum player_media which);
 static void stop_playback(void);
@@ -922,8 +932,10 @@ static void follow_playback(void) {
     if (timeshift_now_ms() - media.followed_ms < POSITION_TICK_MS) return;
   }
   apply_due_tempo();
+  look_for_a_beginning();
   note_speed_that_ended();
   follow_growth();
+  follow_recording_end();
   sample_position(0);
   follow_media();
   follow_own_stream();
@@ -952,9 +964,8 @@ static int look_for_the_live_picture(void) {
 static int look_for_an_open_recording(void) {
   int mode = MODE_UNKNOWN;
   const int asked = !vendor_status(&mode);
-  const int late = timeshift_now_ms() - current.started_ms >= RECORDING_OPENS_MS;
-  current.began = asked && (mode == VENDOR_MODE_PLAYING || (late && ended_unseen()));
-  current.opened = !asked || current.began || late;
+  current.began = asked && mode == VENDOR_MODE_PLAYING;
+  current.opened = !asked || current.began || recording_opens_late();
   if (!current.opened) return 0;
   const struct vendor_call call = vendor_call_begin(VENDOR_GROW);
   begin_growth();
@@ -1293,6 +1304,45 @@ static void wait_at_the_live_end(void) {
 
 static int recording_over(void) {
   return playing && current.media == PLAYER_RECORDING && current.began && stream_opening();
+}
+
+static int recording_stays_over(void) {
+  if (!current.began) return 0;
+  const int over = recording_over();
+  const int64_t now_ms = timeshift_now_ms();
+  if (!over) current.over_since_ms = 0;
+  else if (!current.over_since_ms) current.over_since_ms = now_ms;
+  return over && !seek_arrives() && now_ms - current.over_since_ms >= END_LOOKS_APART_MS;
+}
+
+static int recording_opens_late(void) {
+  return timeshift_now_ms() - current.started_ms >= RECORDING_OPENS_MS;
+}
+
+static void look_for_a_beginning(void) {
+  int mode = MODE_UNKNOWN;
+  if (!playing || current.media != PLAYER_RECORDING || current.began) return;
+  if (vendor_status(&mode)) return;
+  const int seen_before = current.end_seen;
+  current.end_seen = recording_opens_late() && ended_unseen();
+  if (current.end_seen && !seen_before) current.over_since_ms = timeshift_now_ms();
+  current.began = mode == VENDOR_MODE_PLAYING || (current.end_seen && seen_before);
+}
+
+static int recording_never_opens(void) {
+  return !current.began && stream_opening() &&
+    timeshift_now_ms() - current.started_ms >= RECORDING_GIVE_UP_MS;
+}
+
+static void follow_recording_end(void) {
+  if (!playing || current.media != PLAYER_RECORDING) return;
+  const int stays_over = recording_stays_over();
+  if (growing.followed && growing.written) return;
+  const int rest_looked_for = !growing.followed || current.end_told;
+  if (stays_over && rest_looked_for) end_by_itself(UI_PLAYER_IDLE, "");
+  else if (recording_never_opens()) {
+    end_by_itself(UI_PLAYER_FAILED, "This recording can't be played");
+  }
 }
 
 static int ended_unseen(void) {
@@ -2551,14 +2601,19 @@ static void note_media_progress(int finished) {
 }
 
 static void end_media(int finished, const char *message) {
-  const unsigned ended = current.request;
   media.finished = finished;
+  end_by_itself(finished ? UI_PLAYER_IDLE : UI_PLAYER_FAILED, message);
+}
+
+static void end_by_itself(enum ui_player_state state, const char *message) {
+  const unsigned ended = current.request;
+  const char *what = current.media == PLAYER_MEDIA ? "MEDIA" : "RECORDING";
   stop_playback();
-  publish(ended, finished ? UI_PLAYER_IDLE : UI_PLAYER_FAILED, message);
   pthread_mutex_lock(&player_lock);
   published.ended_request = ended;
   pthread_mutex_unlock(&player_lock);
-  say("PLAYER MEDIA ENDED FINISHED=%d MESSAGE=%s", finished, message);
+  publish(ended, state, message);
+  say("PLAYER %s ENDED FINISHED=%d MESSAGE=%s", what, state == UI_PLAYER_IDLE, message);
 }
 
 static void stop_media(void) {

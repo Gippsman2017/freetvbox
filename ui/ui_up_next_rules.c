@@ -60,6 +60,11 @@ int ui_up_next_at_end(int position_seconds, int length_seconds) {
   return position_seconds >= length_seconds - UP_NEXT_END_SECONDS;
 }
 
+int ui_up_next_ended_near(int position_seconds, int length_seconds) {
+  if (length_seconds < UP_NEXT_SHORTEST_SECONDS) return 0;
+  return !ui_up_next_rearmed(position_seconds, length_seconds);
+}
+
 int ui_up_next_rearmed(int position_seconds, int length_seconds) {
   return position_seconds < length_seconds - UP_NEXT_REARM_SECONDS;
 }

@@ -85,7 +85,7 @@ You can't look up the PIN or reset it on the TV or in the web app. You need the 
 freetvbox reset-pin <box-address>
 ```
 
-If the computer doesn't have the `freetvbox` command, see [Run commands later](/install#run-commands-later).
+If the computer doesn't have the `freetvbox` command, see [Command line](/command-line#run-one-job).
 
 This turns off the Settings lock, parental controls and the kids menu lock, so set a new PIN straight away. Your limit, blocked channels and kids menu lock come back with it.
 

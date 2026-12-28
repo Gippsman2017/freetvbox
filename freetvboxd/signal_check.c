@@ -113,6 +113,7 @@ char *signal_check_describe_json(void) {
     cJSON_AddNumberToObject(item, "strength", group->strength_percent);
     cJSON_AddNumberToObject(item, "errors", group->errors);
     cJSON_AddBoolToObject(item, "weak", ui_signal_weak(group));
+    cJSON_AddBoolToObject(item, "unsteady", ui_signal_unsteady(group));
   }
   char *text = cJSON_PrintUnformatted(root);
   cJSON_Delete(root);

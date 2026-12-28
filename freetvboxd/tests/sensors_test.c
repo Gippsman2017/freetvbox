@@ -25,6 +25,9 @@ static void test_warning_rows(void);
 static void test_signal_groups(void);
 static void test_internet_speed(void);
 static void test_unknown_rows(void);
+static void test_check_age(void);
+static int64_t local_time(int year, int month, int day, int hour);
+static void expect_check_age(int64_t now, int64_t then, const char *wanted);
 static void test_json(void);
 static void test_wifi_network(void);
 static void test_freeze_restart_row(void);
@@ -55,6 +58,7 @@ int main(void) {
   test_signal_groups();
   test_internet_speed();
   test_unknown_rows();
+  test_check_age();
   test_json();
   test_wifi_network();
   test_freeze_restart_row();
@@ -316,7 +320,13 @@ static void test_signal_groups(void) {
   status.signal.groups[1].errors = 212;
   status.signal.groups[1].damaged_minutes = 1;
   ui_health_describe(&status, 1, &health);
-  expect_text(health.rows[0].value, "Strong on all channels", "one burst of errors is not weak");
+  expect_text(health.rows[0].value, "Unsteady on SBS · check the aerial",
+    "one burst of errors is not weak");
+  expect(!health.rows[0].needs_attention, "one burst of errors", "no warning");
+  status.signal.groups[1].errors = UI_SIGNAL_MANY_ERRORS - 1;
+  ui_health_describe(&status, 1, &health);
+  expect_text(health.rows[0].value, "Strong on all channels", "a few errors in an hour");
+  status.signal.groups[1].errors = 212;
   status.signal.groups[1].damaged_minutes = 2;
   ui_health_describe(&status, 1, &health);
   expect_text(health.rows[0].value, "Weak on SBS · check the aerial", "errors make a group weak");
@@ -330,6 +340,11 @@ static void test_signal_groups(void) {
   struct ui_signal_group strong = {.locked = 1, .strength_percent = 50};
   struct ui_signal_group low = {.locked = 1, .strength_percent = 49};
   expect(!ui_signal_weak(&strong) && ui_signal_weak(&low), "weak rule", "50% is strong");
+  struct ui_signal_group reported = {.locked = 1, .strength_percent = 56, .errors = 20};
+  expect(ui_signal_unsteady(&reported) && !ui_signal_weak(&reported), "unsteady rule",
+    "56% with 20 errors in an hour is not strong");
+  reported.damaged_minutes = UI_SIGNAL_WEAK_DAMAGED_MINUTES;
+  expect(!ui_signal_unsteady(&reported), "unsteady rule", "weak comes first");
 }
 
 static void test_unknown_rows(void) {
@@ -346,6 +361,48 @@ static void test_unknown_rows(void) {
   for (int i = 0; i < health.count; i++) {
     if (i != 5) expect(!health.rows[i].needs_attention, "unknown rows", health.rows[i].label);
   }
+}
+
+static void test_check_age(void) {
+  setenv("TZ", "Australia/Sydney", 1);
+  tzset();
+  const int64_t now = local_time(2026, 12, 29, 15);
+  expect_check_age(now, 0, "Not checked yet");
+  expect_check_age(now, now + 1, "Not checked yet");
+  expect_check_age(now, now, "Checked today");
+  expect_check_age(now, now - 23 * 3600, "Checked today");
+  expect_check_age(now, now - 24 * 3600 + 1, "Checked today");
+  expect_check_age(now, now - 24 * 3600, "Checked 1 day ago");
+  expect_check_age(now, now - 48 * 3600 + 1, "Checked 1 day ago");
+  expect_check_age(now, local_time(2026, 12, 24, 15), "Checked 5 days ago");
+  expect_check_age(now, local_time(2026, 11, 29, 15), "Checked 30 days ago");
+  expect_check_age(now, local_time(2026, 11, 28, 15), "Checked 1 month ago");
+  expect_check_age(now, local_time(2026, 10, 29, 16), "Checked 1 month ago");
+  expect_check_age(now, local_time(2026, 10, 29, 15), "Checked 2 months ago");
+  expect_check_age(now, local_time(2026, 1, 29, 15), "Checked 11 months ago");
+  expect_check_age(now, local_time(2025, 12, 29, 16), "Checked 11 months ago");
+  expect_check_age(now, local_time(2025, 12, 29, 15), "Checked 1 year ago");
+  expect_check_age(now, local_time(2024, 12, 29, 16), "Checked 1 year ago");
+  expect_check_age(now, local_time(2024, 12, 29, 15), "Checked 2 years ago");
+  expect_check_age(local_time(2026, 3, 3, 12), local_time(2026, 1, 31, 12), "Checked 1 month ago");
+  expect_check_age(local_time(2026, 10, 4, 12), local_time(2026, 10, 3, 12), "Checked 1 day ago");
+  expect_check_age(local_time(2026, 10, 7, 12), local_time(2026, 10, 2, 12), "Checked 5 days ago");
+  expect_check_age(local_time(2026, 4, 5, 11), local_time(2026, 4, 4, 12), "Checked today");
+  expect_check_age(local_time(2026, 4, 5, 12), local_time(2026, 4, 4, 12), "Checked 1 day ago");
+  setenv("TZ", "UTC", 1);
+  tzset();
+}
+
+static int64_t local_time(int year, int month, int day, int hour) {
+  struct tm local = {.tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_hour = hour,
+    .tm_isdst = -1};
+  return (int64_t)mktime(&local);
+}
+
+static void expect_check_age(int64_t now, int64_t then, const char *wanted) {
+  char text[UI_TEXT];
+  ui_health_describe_check(now, then, text, sizeof text);
+  expect_text(text, wanted, "check age");
 }
 
 static void test_json(void) {

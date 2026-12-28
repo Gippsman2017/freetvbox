@@ -52,7 +52,9 @@
 #define INCOMING_DIRECTORY ALPINE_ROOT CHROOT_INCOMING
 #define MANIFEST_NAME "manifest.json"
 #define SIGNATURE_NAME "manifest.sig"
+#ifndef CLOCK_SYNCED_FILE
 #define CLOCK_SYNCED_FILE "/tmp/freetvbox-clock-synced"
+#endif
 #define DEFAULT_SOURCE "https://github.com/furey/freetvbox/releases"
 #define UPCOMING_PATH "/api/dvr/entry/grid_upcoming?limit=1000"
 #define CHROOT_PROGRAM "/sbin/chroot"
@@ -79,6 +81,7 @@ static updates_standby_fn standby_source;
 static updates_automatic_fn automatic_source;
 static int64_t standby_since;
 static volatile int reboot_started;
+static int restart_claimed;
 static enum update_notice notice_pending;
 
 static void *update_thread(void *argument);
@@ -101,6 +104,7 @@ static int install_wanted(void);
 static enum update_wait decide(int forced);
 static int standby_seconds(void);
 static void install(const char *version);
+static int begin_installing(const char *version);
 static void wait_for_reboot(void);
 static void end_failed_install(void);
 static int download(const char *url, const char *name, long limit);
@@ -530,6 +534,11 @@ static void revert(void) {
     return;
   }
   pthread_mutex_lock(&lock);
+  if (restart_claimed) {
+    pthread_mutex_unlock(&lock);
+    printf("FREETVBOXD UPDATE GO BACK SKIPPED RESTARTING\n");
+    return;
+  }
   char current[UPDATE_VERSION_TEXT];
   snprintf(current, sizeof current, "%s", status.current);
   status.phase = UPDATE_PHASE_INSTALLING;
@@ -610,7 +619,10 @@ static void install(const char *version) {
     printf("FREETVBOXD UPDATE NOT INSTALLED=%s UNINSTALL_WAITING\n", version);
     return;
   }
-  set_phase(UPDATE_PHASE_INSTALLING, version);
+  if (!begin_installing(version)) {
+    printf("FREETVBOXD UPDATE NOT INSTALLED=%s RESTARTING\n", version);
+    return;
+  }
   if (reset_now_waiting()) {
     printf("FREETVBOXD UPDATE NOT INSTALLED=%s RESET_WAITING\n", version);
     set_phase(UPDATE_PHASE_READY, version);
@@ -641,6 +653,18 @@ static void install(const char *version) {
   if (reboot_started) wait_for_reboot();
   else end_failed_install();
   remove_tree(NEXT_DIRECTORY);
+}
+
+static int begin_installing(const char *version) {
+  pthread_mutex_lock(&lock);
+  const int free_to_install = !restart_claimed;
+  if (free_to_install) {
+    status.phase = UPDATE_PHASE_INSTALLING;
+    snprintf(status.available, sizeof status.available, "%s", version);
+    publish();
+  }
+  pthread_mutex_unlock(&lock);
+  return free_to_install;
 }
 
 static void wait_for_reboot(void) {
@@ -935,6 +959,18 @@ static int enough_space(const struct update_manifest *manifest) {
   long long needed = SPACE_MARGIN_BYTES;
   for (int i = 0; i < manifest->file_count; i++) needed += 3LL * manifest->files[i].bytes;
   return (long long)disk.f_bavail * (long long)disk.f_frsize >= needed;
+}
+
+int updates_quiet_for_restart(void) {
+  return !updates_installing() && !updates_restart_expected() && decide(1) == UPDATE_GO;
+}
+
+int updates_claim_restart(void) {
+  pthread_mutex_lock(&lock);
+  const int claimed = status.phase != UPDATE_PHASE_INSTALLING && !reboot_started;
+  if (claimed) restart_claimed = 1;
+  pthread_mutex_unlock(&lock);
+  return claimed;
 }
 
 int updates_restart_expected(void) {

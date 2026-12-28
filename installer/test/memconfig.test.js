@@ -42,7 +42,7 @@ test('fallback address stays inside usable link-local hosts', () => {
 
 test('unusual MEMCONFIG values are refused', () => {
   assert.equal(validateOriginal(STOCK), null)
-  assert.match(validateOriginal(''), /no MEMCONFIG/)
+  assert.match(validateOriginal(''), /no memory setting \(MEMCONFIG\)/)
   assert.match(validateOriginal('quiet'), /unusual/)
   assert.match(validateOriginal(`${STOCK} x='y'`), /quote/)
 })

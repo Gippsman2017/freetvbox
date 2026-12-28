@@ -1,4 +1,5 @@
 #!/bin/sh
+[ "${FREETVBOX_TEST_CONTAINER:-}" = 1 ] || { echo "This script works only in its test container. Start it with the run.sh of its folder." >&2; exit 1; }
 set -eu
 export BOX_ADDRESS=10.204.236.90 SECOND_ADDRESS=10.204.236.91
 

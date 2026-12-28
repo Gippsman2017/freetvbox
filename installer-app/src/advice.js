@@ -1,4 +1,4 @@
-const BUG_REPORT = 'click “Copy the details for a bug report” and add them to a bug report.'
+export const BUG_REPORT = 'click “Copy the details for a bug report” and add them to a bug report.'
 
 const phrase = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
@@ -76,6 +76,10 @@ const RULES = [
     'Then click Try again.'],
   [/Run "freetvbox install" again to rescan the channels, then import from Fetch\./,
     'Click Try again to scan the channels again.'],
+  [/To start the Fetch software again, run "freetvbox start-fetch [^"]+"\. The command then lists the next steps\./,
+    'To go back to Fetch, search for the box again and choose it.'],
+  [/If the TV then shows the Service Mode screen, try again\./,
+    'If the TV then shows the Service Mode screen, click Back and search again.'],
   [/Run the same command to try again\./, 'Click Connect to try again.'],
   [/Download the installer again and run it\./,
     'Download Freetvbox Installer again and open the new copy.'],

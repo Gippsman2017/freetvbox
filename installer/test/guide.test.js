@@ -28,7 +28,7 @@ test('Service Mode steps name the screen, the time limit and the full key order 
   for (const text of [numbers, button123]) assert.match(text, /Welcome to Fetch.*14 seconds/)
   assert.match(numbers, /Up, Down, Left, Right, 6, 9, 1, 5, Red.*ring around OK/)
   assert.doesNotMatch(numbers, /123/)
-  assert.match(button123, /Right on the ring around OK, before you press 123\. Cover [^.]*123\. Uncover it and press 6, 9, 1, 5 .* Cover it again and press 123\. Uncover it and press Red\./)
+  assert.match(button123, /Right on the ring around OK, before you press 123\. Cup [^.]*top end[^.]*123\. Take your hand away and press 6, 9, 1, 5 .* Cup the top end again and press 123\. Take your hand away and press Red\./)
 })
 
 test('the command warns about the number keys before it waits for the box', async () => {
@@ -40,7 +40,7 @@ test('the command warns about the number keys before it waits for the box', asyn
   await chooseBox({ui, find: async () => [serviceBox('192.168.1.40')]})
   const text = ui.said.join('\n')
   assert.match(text, /Which remote do you have\?/)
-  assert.match(text, /Cover the front of the remote/)
+  assert.match(text, /Cup your hand over the top end of the remote/)
   assert.doesNotMatch(text, /Right, 6, 9/)
   assert.match(text, /Don't press the number keys on this screen\.\nThey start factory tests, and some of those can erase data/)
 })

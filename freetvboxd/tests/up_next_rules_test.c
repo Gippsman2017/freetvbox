@@ -125,6 +125,9 @@ static void check_end_and_countdown(void) {
   expect(ui_up_next_at_end(3477, 3480), "end: three seconds from the end");
   expect(ui_up_next_at_end(3490, 3480), "end: a position past the length");
   expect(!ui_up_next_at_end(58, 59), "end: a clip under a minute never offers");
+  expect(ui_up_next_ended_near(3470, 3480), "ended: ten seconds before the length is the end");
+  expect(!ui_up_next_ended_near(3000, 3480), "ended: a stop in the middle is not the end");
+  expect(!ui_up_next_ended_near(58, 59), "ended: a clip under a minute never offers");
   expect(!ui_up_next_at_end(0, 0), "end: an unknown length never offers");
   expect(!ui_up_next_rearmed(3470, 3480), "rearm: a small rewind near the end keeps it quiet");
   expect(ui_up_next_rearmed(3400, 3480), "rearm: rewinding well back offers it again");

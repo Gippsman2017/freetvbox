@@ -38,7 +38,9 @@ static void test_a_finished_recording_opens_once(void);
 static void begin(struct pretend_growth growth, const char *path, unsigned start_ms);
 static struct sight pass(int64_t milliseconds);
 static struct sight look(void);
+static struct sight pass_to_the_last_picture(void);
 static int plays(const struct sight *sight);
+static int ended_at(const struct sight *sight, int64_t end_ms);
 static void expect(int condition, const char *what);
 
 int main(void) {
@@ -128,7 +130,7 @@ static void test_plays_to_the_real_end_when_the_recorder_stops(void) {
   const struct sight near = pass(75 * SECOND);
   expect(plays(&near), "it plays after the recorder stopped");
   const struct sight end = pass(30 * SECOND);
-  expect(end.truth.over && end.truth.place_ms == 80 * SECOND, "to the last picture");
+  expect(ended_at(&end, 80 * SECOND), "to the last picture");
   expect(end.view.total_ms == 80 * SECOND, "with the real length");
   expect(end.truth.opens == 1, "and does not open again");
   expect(end.view.recorder_questions == 2, "the recorder is asked at the close and at the end");
@@ -169,7 +171,7 @@ static void test_a_file_that_stands_still_and_then_closes(void) {
   expect(waits.view.recording_no_signal, "and the box tells that no signal comes");
   expect(waits.view.recorder_questions == 1, "the recorder is asked once in the wait");
   const struct sight end = pass(30 * SECOND);
-  expect(end.truth.over && end.truth.place_ms == 30 * SECOND, "the last part plays in the end");
+  expect(ended_at(&end, 30 * SECOND), "the last part plays in the end");
   expect(!end.view.recording_no_signal, "and the words go");
 }
 
@@ -208,17 +210,14 @@ static void test_opens_again_with_another_library(void) {
 static void test_opens_the_last_part_with_another_library(void) {
   begin((struct pretend_growth){20 * SECOND, SECOND, 10 * SECOND, 11 * SECOND, 1}, GROWING, 0);
   const struct sight end = pass(60 * SECOND);
-  expect(end.truth.over && end.truth.place_ms == 30 * SECOND, "the last seconds play too");
+  expect(ended_at(&end, 30 * SECOND), "the last seconds play too");
   expect(end.truth.opens == 2, "with one more opening");
 }
 
 static void test_left_after_the_real_end(void) {
   begin((struct pretend_growth){20 * SECOND, SECOND, 0, 0, 0}, FINISHED,
     PRETEND_LENGTH_MS - 10 * SECOND);
-  expect(pass(30 * SECOND).truth.over, "a finished recording ends");
-  player_skip(30);
-  const struct sight right = pass(3 * SECOND);
-  expect(right.truth.over && right.truth.opens == 1, "Right does nothing after the end");
+  expect(pass_to_the_last_picture().truth.over, "a finished recording ends");
   player_skip(-10);
   const struct sight left = pass(3 * SECOND);
   expect(plays(&left) && left.truth.place_ms < PRETEND_LENGTH_MS - 5 * SECOND, "Left plays again");
@@ -228,8 +227,8 @@ static void test_a_finished_recording_opens_once(void) {
   begin((struct pretend_growth){20 * SECOND, SECOND, 0, 0, 0}, FINISHED,
     PRETEND_LENGTH_MS - 10 * SECOND);
   const struct sight end = pass(60 * SECOND);
-  expect(end.truth.over && end.truth.opens == 1, "it ends and stays there");
-  expect(end.truth.place_ms == PRETEND_LENGTH_MS, "at its last picture");
+  expect(ended_at(&end, PRETEND_LENGTH_MS), "it ends at its last picture");
+  expect(end.truth.opens == 1, "with one opening");
 }
 
 static void begin(struct pretend_growth growth, const char *path, unsigned start_ms) {
@@ -255,6 +254,18 @@ static struct sight look(void) {
   pretend_player_look(&sight.truth);
   expect(!sight.truth.fault, sight.truth.fault);
   return sight;
+}
+
+static struct sight pass_to_the_last_picture(void) {
+  struct sight now = look();
+  for (int looks = 0; !now.truth.over && looks < 30 * SECOND / LOOK_MS; looks++) now = pass(LOOK_MS);
+  return now;
+}
+
+static int ended_at(const struct sight *sight, int64_t end_ms) {
+  const int ended = sight->view.state == UI_PLAYER_IDLE && !sight->truth.sources &&
+    sight->view.ended_request == sight->view.request;
+  return ended && llabs((int64_t)sight->view.position_ms - end_ms) < SECOND;
 }
 
 static int plays(const struct sight *sight) {

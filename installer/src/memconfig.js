@@ -1,6 +1,9 @@
 export const HOOK_PATH = '/root/freetvbox/hook.so'
 export const LINK_LOCAL_PREFIX = '169.254'
 
+export const NO_MEMORY_SETTING = 'The boot settings of this box have no memory setting ' +
+  '(MEMCONFIG), so Freetvbox can\'t be installed on it yet.'
+
 export const installedMemconfig = ({original}) => [
   stripOurTokens(original),
   'runlevel=9',
@@ -29,7 +32,7 @@ export const fallbackAddressOf = (mac) => {
 }
 
 export const validateOriginal = (memconfig) => {
-  if (!memconfig) return 'The box has no MEMCONFIG boot setting; this firmware is not supported.'
+  if (!memconfig) return NO_MEMORY_SETTING
   if (!/vmalloc=/.test(memconfig) || !/bmem=/.test(memconfig)) {
     return `MEMCONFIG has an unusual value ("${memconfig}"), so the installer did not change it.`
   }

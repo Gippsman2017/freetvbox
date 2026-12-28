@@ -11,6 +11,8 @@
 #define SHORT_GUIDE_DAYS 2
 #define LINK_ERRORS_WORTH_A_WARNING 10
 #define HOURS_PER_YEAR 8766.0
+#define DAY_SECONDS 86400
+#define DAYS_SHOWN_AS_DAYS 30
 #define ENOUGH_MEGABITS 2
 #define HOURS_PER_MONTH 730.5
 #define TVHEADEND_PORT 9981
@@ -18,6 +20,8 @@
 #define COPY_ADVICE "copy recordings you want to keep"
 
 static void describe_signal(const struct ui_status *status, struct ui_health *health);
+static void name_groups(const char *word, const struct ui_signal_group *const *groups, int count,
+  struct ui_health_row *row);
 static void describe_space(const struct ui_status *status, struct ui_health *health);
 static void describe_disk(const struct ui_status *status, struct ui_health *health);
 static void describe_temperature(const struct ui_status *status, struct ui_health *health);
@@ -59,6 +63,7 @@ static void describe_duration(long seconds, char *out, size_t size);
 static void describe_last_restart(const struct ui_status *status, char *out, size_t size);
 static void group_thousands(long value, char *out, size_t size);
 static const char *plural(long count);
+static long whole_months(const struct tm *from, const struct tm *to);
 
 void ui_health_describe(const struct ui_status *status, int tv_power_control,
   struct ui_health *health) {
@@ -78,12 +83,18 @@ int ui_signal_weak(const struct ui_signal_group *group) {
     group->damaged_minutes >= UI_SIGNAL_WEAK_DAMAGED_MINUTES;
 }
 
+int ui_signal_unsteady(const struct ui_signal_group *group) {
+  return !ui_signal_weak(group) && group->errors >= UI_SIGNAL_MANY_ERRORS;
+}
+
 static void describe_signal(const struct ui_status *status, struct ui_health *health) {
   const struct ui_signal *signal = &status->signal;
   struct ui_health_row *row = add_row(health, "Signal");
   start_detail(health, "Signal")->shows_signal = 1;
   const struct ui_signal_group *weak[UI_SIGNAL_GROUPS];
+  const struct ui_signal_group *unsteady[UI_SIGNAL_GROUPS];
   int weak_count = 0;
+  int unsteady_count = 0;
   int checked = 0;
   for (int i = 0; i < signal->count; i++) {
     const struct ui_signal_group *group = &signal->groups[i];
@@ -92,23 +103,34 @@ static void describe_signal(const struct ui_status *status, struct ui_health *he
     if (ui_signal_weak(group)) {
       weak[weak_count++] = group;
     }
+    if (ui_signal_unsteady(group)) unsteady[unsteady_count++] = group;
   }
   row->needs_attention = weak_count > 0;
   if (!checked) {
     snprintf(row->value, sizeof row->value, "Not read yet");
-  } else if (weak_count == 1) {
-    snprintf(row->value, sizeof row->value, "Weak on %.40s · check the aerial", weak[0]->name);
-  } else if (weak_count == 2) {
-    snprintf(row->value, sizeof row->value, "Weak on %.24s and %.24s · check the aerial",
-      weak[0]->name, weak[1]->name);
-  } else if (weak_count > 2) {
-    snprintf(row->value, sizeof row->value, "Weak on %d channel groups · check the aerial",
-      weak_count);
+  } else if (weak_count) {
+    name_groups("Weak", weak, weak_count, row);
+  } else if (unsteady_count) {
+    name_groups("Unsteady", unsteady, unsteady_count, row);
   } else if (checked == signal->count) {
     snprintf(row->value, sizeof row->value, "Strong on all channels");
   } else {
     snprintf(row->value, sizeof row->value, "Strong on %d of %d channel groups", checked,
       signal->count);
+  }
+}
+
+static void name_groups(const char *word, const struct ui_signal_group *const *groups, int count,
+  struct ui_health_row *row) {
+  if (count == 1) {
+    snprintf(row->value, sizeof row->value, "%s on %.40s · check the aerial", word,
+      groups[0]->name);
+  } else if (count == 2) {
+    snprintf(row->value, sizeof row->value, "%s on %.24s and %.24s · check the aerial", word,
+      groups[0]->name, groups[1]->name);
+  } else {
+    snprintf(row->value, sizeof row->value, "%s on %d channel groups · check the aerial", word,
+      count);
   }
 }
 
@@ -470,6 +492,36 @@ static void describe_guide_detail(const struct ui_status *status, struct ui_heal
   localtime_r(&last, &local);
   strftime(until->value, sizeof until->value, "%A %-d %B", &local);
   until->needs_attention = sensors->guide_days < SHORT_GUIDE_DAYS;
+}
+
+void ui_health_describe_check(int64_t now, int64_t then, char *out, size_t size) {
+  if (then <= 0 || then > now) {
+    snprintf(out, size, "Not checked yet");
+    return;
+  }
+  const time_t moments[2] = {(time_t)then, (time_t)now};
+  struct tm from;
+  struct tm to;
+  localtime_r(&moments[0], &from);
+  localtime_r(&moments[1], &to);
+  const long months = whole_months(&from, &to);
+  const long years = months / 12;
+  const long days = (long)((timegm(&to) - timegm(&from)) / DAY_SECONDS);
+  if (days < 1) snprintf(out, size, "Checked today");
+  else if (days <= DAYS_SHOWN_AS_DAYS) {
+    snprintf(out, size, "Checked %ld day%s ago", days, plural(days));
+  }
+  else if (years < 1) snprintf(out, size, "Checked %ld month%s ago", months, plural(months));
+  else snprintf(out, size, "Checked %ld year%s ago", years, plural(years));
+}
+
+static long whole_months(const struct tm *from, const struct tm *to) {
+  const long months = (to->tm_year - from->tm_year) * 12L + to->tm_mon - from->tm_mon;
+  const long from_second = from->tm_mday * (long)DAY_SECONDS + from->tm_hour * 3600L +
+    from->tm_min * 60L + from->tm_sec;
+  const long to_second = to->tm_mday * (long)DAY_SECONDS + to->tm_hour * 3600L +
+    to->tm_min * 60L + to->tm_sec;
+  return to_second < from_second ? months - 1 : months;
 }
 
 void ui_health_describe_since(int64_t now, int64_t then, char *out, size_t size) {

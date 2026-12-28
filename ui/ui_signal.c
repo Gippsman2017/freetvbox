@@ -139,6 +139,7 @@ static void show_group(struct signal_row *row, const struct ui_signal_group *gro
 static void show_reading(struct signal_row *row, const struct ui_signal_group *group) {
   const int read = group->checked && group->locked;
   const int weak = group->checked && ui_signal_weak(group);
+  const int unsteady = group->checked && ui_signal_unsteady(group);
   const uint32_t colour = weak ? COLOUR_WARNING : read ? COLOUR_TEXT_1 : COLOUR_TEXT_3;
   lv_obj_set_style_text_color(row->reading, lv_color_hex(colour), 0);
   set_shown(row->errors, read);
@@ -150,12 +151,13 @@ static void show_reading(struct signal_row *row, const struct ui_signal_group *g
   }
   lv_obj_align(row->reading, LV_ALIGN_TOP_LEFT, SIGNAL_READING_X, 0);
   place_lines(row->reading, row->errors);
-  lv_label_set_text_fmt(row->reading, "%s · %d%%", weak ? "Weak" : "Strong",
-    group->strength_percent);
+  lv_label_set_text_fmt(row->reading, "%s · %d%%",
+    weak ? "Weak" : unsteady ? "Unsteady" : "Strong", group->strength_percent);
   char errors[UI_TEXT];
   describe_errors(group, errors, sizeof errors);
   lv_label_set_text(row->errors, errors);
-  lv_obj_set_style_text_color(row->errors, lv_color_hex(weak ? COLOUR_WARNING : COLOUR_TEXT_3), 0);
+  lv_obj_set_style_text_color(row->errors,
+    lv_color_hex(weak || unsteady ? COLOUR_WARNING : COLOUR_TEXT_3), 0);
   lv_bar_set_value(row->meter, group->strength_percent, LV_ANIM_OFF);
   lv_obj_set_style_bg_color(row->meter, lv_color_hex(weak ? COLOUR_WARNING : COLOUR_PRIMARY),
     LV_PART_INDICATOR);

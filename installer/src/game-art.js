@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import {STATE_ROOT} from './state.js'
 import {copyFiles} from './fast-copy.js'
-import {chooseSource, fetchText, signedBy} from './kit-source.js'
+import {chooseSource, fetchText, requireOk, signedBy} from './kit-source.js'
 
 export const GAME_ART_PRODUCT = 'freetvbox-game-art'
 export const GAME_ART_ROOT = '/tmp/sda1/freetvbox/game-art'
@@ -84,7 +84,7 @@ const cachedFile = async ({folder, file}) => {
 const downloadFile = async ({base, tag, folder, file, fetchImpl}) => {
   const url = `${base}/download/${tag}/${file.name}`
   const response = await fetchImpl(url, {signal: AbortSignal.timeout(FILE_TIMEOUT_MS)})
-  if (!response.ok) throw new Error(`${url}: ${response.status}`)
+  await requireOk({url, response})
   const data = Buffer.from(await response.arrayBuffer())
   if (!matches({data, file})) throw new Error(`${file.name} does not match the signed pack`)
   const partial = path.join(folder, `${file.name}.part`)

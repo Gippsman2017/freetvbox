@@ -1,3 +1,4 @@
+import './only-in-container.mjs'
 import {after, afterEach, before, beforeEach, test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

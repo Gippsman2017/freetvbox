@@ -70,6 +70,8 @@ void updates_wake(void);
 void updates_describe_json(char *out, size_t size);
 int updates_installing(void);
 int updates_restart_expected(void);
+int updates_quiet_for_restart(void);
+int updates_claim_restart(void);
 int updates_take_notice(enum update_notice *notice, char *version, size_t size);
 enum update_revert updates_revert_now(void);
 int updates_prompt_due(void);

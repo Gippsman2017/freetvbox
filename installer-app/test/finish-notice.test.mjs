@@ -17,3 +17,8 @@ test('a cancelled run gives no message', () => {
   assert.equal(finishNotice({action: 'install', reply: {cancelled: true}}), null)
   assert.equal(finishNotice({action: 'follow', reply: {result: {outcome: 'fetch'}}}), null)
 })
+
+test('an erased drive and an empty drive have their own title', () => {
+  assert.equal(title({action: 'erase-drive', reply: {result: {freeGb: 1}}}), 'The hard drive is erased and ready')
+  assert.equal(title({action: 'drive', reply: {result: {freeGb: 1}}}), 'The hard drive is ready')
+})

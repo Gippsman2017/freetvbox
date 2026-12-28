@@ -286,6 +286,57 @@ test('a box that fails the check shows the reason and the advice', async () => {
   assert.equal(error.advice, 'Freetvbox supports the Fetch Mighty (M616T) only. Nothing was changed.')
 })
 
+test('a stop at the memory setting offers the details, and they hold the boot facts', async (t) => {
+  const {runLog} = makeRunLog(t)
+  const stop = Object.assign(new Error('The boot settings have no memory setting (MEMCONFIG).'), {
+    advice: 'Nothing was changed. To help add support for this box, run "freetvbox doctor ' +
+      '<address>" and add its output to a bug report.',
+    boxDetails: ['Boot settings, copy 1: MEMCONFIG is missing', 'BOARDSN=709070001234']})
+  const core = {...createFakeCore({env: {FREETVBOX_FAKE_STEP_MS: '0'}}),
+    check: async () => { throw stop }}
+  const {controller, copied} = makeController({core, runLog})
+  const {error} = await controller.checkBox({host: '192.0.2.40'})
+  assert.equal(error.hasLog, true)
+  assert.equal(error.advice, 'Nothing was changed. To help add support for this box, click “Copy ' +
+    'the details for a bug report” and add them to a bug report.')
+  controller.details()
+  assert.match(copied[0], /copy 1: MEMCONFIG is missing/)
+  assert.doesNotMatch(copied[0], /709070001234/)
+})
+
+test('a stop that has a way back to Fetch carries the box to it, twice', async () => {
+  const given = []
+  const fake = createFakeCore({env: {FREETVBOX_FAKE_STEP_MS: '0', FREETVBOX_FAKE_OLDER: '1'}})
+  const {controller, events} = makeController({core: {...fake,
+    goBackToFetch: async ({host, mac}) => given.push([host, mac])}})
+  for (const count of [1, 2]) {
+    const {error} = await controller.checkBox({host: '192.0.2.40'})
+    assert.deepEqual(error.olderBox, {mac: '02:00:00:00:00:40'})
+    assert.equal(error.advice, 'Nothing was changed. An update from Fetch may add the setting, ' +
+      'but this is untested. To go back to Fetch, search for the box again and choose it.')
+    const reply = controller.goBackToFetch({host: '192.0.2.40', mac: error.olderBox.mac})
+    controller.answerPrompt({id: events.at(-1).id, answer: true})
+    assert.deepEqual(await reply, {})
+    assert.equal(given.length, count)
+  }
+  assert.deepEqual(given[0], ['192.0.2.40', '02:00:00:00:00:40'])
+})
+
+test('a way back that changed other settings says to leave the box on, and marks the stop', async () => {
+  const {controller, events} = makeController({core: createFakeCore({env: {
+    FREETVBOX_FAKE_STEP_MS: '0', FREETVBOX_FAKE_OLDER: '1', FREETVBOX_FAKE_FETCH_CHANGED: '1'}})})
+  const reply = controller.goBackToFetch({host: '192.0.2.40', mac: '02:00:00:00:00:40'})
+  controller.answerPrompt({id: events.at(-1).id, answer: true})
+  const {error} = await reply
+  assert.deepEqual([error.mustStayOn, error.hasLog], [true, true])
+  assert.match(error.advice, /^Leave the box on\. Don't switch it off at the wall\. To get help, click “Copy/)
+})
+
+test('a stop with no way back does not offer one', async () => {
+  const {controller} = makeController()
+  assert.equal((await controller.checkBox({host: '192.0.2.99'})).error.olderBox, null)
+})
+
 test('an install against the fake box runs all 8 parts and returns the Done details', async () => {
   const {controller, events} = makeController()
   const {result} = await installWith({controller, answers: {source: 'fresh', 'import-recordings': true}})
@@ -888,7 +939,7 @@ test('an empty hard drive gets its own screen before Confirm, then the normal ch
   assert.equal(facts, undefined)
   assert.deepEqual(drive, {mac: DRIVE_BOX.mac, name: 'WDC WD10EURX-63U, 1 TB', isBig: false,
     isUnfinished: false})
-  assert.match(events[0].text, /^Reading the hard drive to check that it's empty/)
+  assert.match(events[0].text, /^Reading the hard drive to see if anything is on it/)
   const {result} = await controller.run({...DRIVE_BOX, action: 'drive'})
   assert.deepEqual(result, {freeGb: 931.5})
   assert.deepEqual(phaseStatuses(events), ['done', 'done', 'done'])
@@ -898,7 +949,7 @@ test('an empty hard drive gets its own screen before Confirm, then the normal ch
 test('the set-up of a drive runs once for each check, and only for the checked box', async () => {
   const calls = []
   const core = {...createFakeCore({env: {FREETVBOX_FAKE_STEP_MS: '0', FREETVBOX_FAKE_DRIVE: 'empty'}}),
-    setUpEmptyDrive: async ({drive}) => (calls.push(drive.sectors), {freeGb: 1})}
+    setUpDriveInBox: async ({drive}) => (calls.push(drive.sectors), {freeGb: 1})}
   const {controller} = makeController({core})
   const run = (box) => controller.run({...DRIVE_BOX, ...box, action: 'drive'})
   assert.equal((await run()).error.message, 'The hard drive was not checked yet.')
@@ -909,13 +960,28 @@ test('the set-up of a drive runs once for each check, and only for the checked b
   assert.deepEqual(calls, ['1953525168'])
 })
 
-test('a drive with data is refused with a way to the guide', async () => {
-  const {controller} = makeDriveController({FREETVBOX_FAKE_DRIVE: 'data'})
+test('a used drive is erased only with the word from its own screen', async () => {
+  for (const [kind, word, wrong] of [['used', 'erase', 'erase anyway'], ['used-fetch', 'erase anyway', 'erase']]) {
+    const {controller, events} = makeDriveController({FREETVBOX_FAKE_DRIVE: kind})
+    const check = async () => (await controller.checkBox({host: DRIVE_BOX.host})).drive
+    const run = (typed) => controller.run({...DRIVE_BOX, action: 'erase-drive', typed})
+    assert.equal((await check()).erase.word, word)
+    for (const typed of [undefined, wrong]) {
+      assert.ok((await run(typed)).error)
+      await check()
+    }
+    events.length = 0
+    assert.deepEqual((await run(word)).result, {freeGb: 931.5})
+    assert.deepEqual(phaseStatuses(events), ['done', 'done', 'done', 'done'])
+  }
+})
+
+test('a drive that may hold recordings has no erase, only a way to the guide', async () => {
+  const {controller} = makeDriveController({FREETVBOX_FAKE_DRIVE: 'keep'})
   const {error, drive} = await controller.checkBox({host: DRIVE_BOX.host})
   assert.equal(drive, undefined)
-  assert.equal(error.message, 'The hard drive in this box isn\'t empty, and the ' +
-    'installer can\'t use it as it is.')
-  assert.equal(error.hasGuide, true)
+  assert.match(error.message, /^There may be Fetch or Freetvbox recordings on this hard drive/)
+  assert.deepEqual([error.hasGuide, error.hasDiscussion], [true, true])
   assert.equal(error.boxProblem, 'Can’t use this hard drive')
   assert.doesNotMatch(error.advice, /https:/)
 })

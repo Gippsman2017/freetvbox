@@ -20,9 +20,9 @@ export const REMOTES = [
   ]},
   {id: 'button-123', title: 'It has a 123 button', steps: [
     'Press Up, Down, Left, Right on the ring around OK, before you press 123.',
-    'Cover the front of the remote with your hand and press 123.',
-    'Uncover it and press 6, 9, 1, 5 straight away. The numbers work for about 4 seconds.',
-    'Cover it again and press 123.',
-    'Uncover it and press Red.',
+    'Cup your hand over the top end of the remote and press 123.',
+    'Take your hand away and press 6, 9, 1, 5 straight away. The numbers work for about 4 seconds.',
+    'Cup the top end again and press 123.',
+    'Take your hand away and press Red.',
   ]},
 ]

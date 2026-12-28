@@ -26,6 +26,7 @@ Then open Settings › System › Status and choose Signal. Channels that come f
 
 - If every row is weak, it's probably the cable, the wall socket or the aerial.
 - If one row is weak and the others are fine, it's usually the aerial, or a fault at the transmitter. Give it a day before you call anybody.
+- If a row says Unsteady, the signal is strong enough but it had many errors in the last hour, so the picture breaks up now and then. Check the aerial and its cable.
 
 If a channel isn't in the list at all, scan again in Settings › Channels › Add channels › Scan for channels. The scan skips channels with a weak signal, and Yellow ● shows you which ones. You can [add them anyway](/channels#weak-channels).
 
@@ -100,7 +101,7 @@ You can turn the lock off from the computer you installed Freetvbox with:
 freetvbox reset-pin <box-address>
 ```
 
-If the computer doesn't have the `freetvbox` command, see [Run commands later](/install#run-commands-later).
+If the computer doesn't have the `freetvbox` command, see [Command line](/command-line#run-one-job).
 
 This turns off parental controls too. Set a new PIN and your rating limit and blocked channels come back.
 
@@ -119,8 +120,30 @@ The installer tells you what went wrong and how to fix it. These are the usual o
 
 - The TV shows "The install stopped": open the installer on the computer and click **Finish the install**. You can press any button on the remote to use the TV as it is in the meantime.
 - "The hard drive has only 2.1 GB free": it needs 4&nbsp;GB. Delete some recordings in the software that made them.
+- "Freetvbox can't go on this box yet", or a message about "no memory setting" on the command line: see [No memory setting](#no-memory-setting).
 - The TV went black after the keys: the box is usually in Service Mode and not dead. In the installer, click **Find the box**, then **Find it for me**. See [Black screen](/service-mode#black-screen).
 - The box won't go into Service Mode: see [If nothing happens](/service-mode#if-nothing-happens).
+
+### No memory setting
+
+Some older boxes don't have a memory setting that Freetvbox needs, so the installer stops before it changes anything. An update from Fetch may add it. The box starts in Service Mode until you go back to the Fetch software. I've only heard of this on one person's boxes, and going back to Fetch for the update is currently untested, so it may not help.
+
+An update can also close Service Mode. If it does, you can't get back in to install Freetvbox.
+
+Only do this on a box that you own, with its Fetch account [closed](/faq#does-my-fetch-account-have-to-be-closed).
+
+1. Click **Go back to Fetch** in the installer. On the command line, run `freetvbox start-fetch <address>`.
+2. Leave the box on, with its network cable in your router. I normally say to keep a box off the internet until you install, but this one needs the update.
+3. Wait for the Fetch software to start. If the TV shows "System Update", don't switch the box off. It can take a while, and the box restarts when it's done.
+4. If you see no update, leave the box on for an hour.
+5. Put the box in [Service Mode](/service-mode) again.
+6. Run the installer again.
+
+If the TV still shows the Service Mode screen 5 minutes after step 1, switch the box off and on at the wall. Don't do that if the installer told you to leave the box on.
+
+If the installer stops with the same message again, the update didn't help. Click **Copy the details for a bug report** and paste them into a thread in [Discussions](https://github.com/furey/freetvbox/discussions). On the command line, run `freetvbox doctor <address>` for the same details.
+
+If there's no **Go back to Fetch** button, something else about the box is unusual, so send me the details instead.
 
 ## The installer can't reach the box
 
@@ -175,11 +198,21 @@ On Linux there's no installer window, only the command line.
 
 ## Bug reports
 
-If you're still stuck, or you think it's a bug, start a thread in [Discussions](https://github.com/furey/freetvbox/discussions) on GitHub. Say what you did and what the TV showed. On a computer at home, run this and paste in the report it prints:
+If you're still stuck, or you think it's a bug, start a thread in [Discussions](https://github.com/furey/freetvbox/discussions) on GitHub. Say what you did and what the TV showed. Then add a report from the box. Use the computer you installed from, and change `192.168.1.50` to the IP address of your box. It's on the TV under Settings › Network › IP address, next to Ethernet or Wi-Fi.
+
+On a Mac or Linux, open Terminal and paste this:
 
 ```sh
-freetvbox doctor <box-address>
+curl -fsSL https://github.com/furey/freetvbox/releases/latest/download/install.sh | sh -s -- doctor 192.168.1.50
 ```
+
+On Windows, open PowerShell and paste this:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/furey/freetvbox/releases/latest/download/install.ps1))) doctor 192.168.1.50
+```
+
+Paste what it prints into your thread. [Command line](/command-line) explains what these do.
 
 There are no passwords in it. If the problem is with the install, add the two Fetch versions from the [Service Mode screen](/service-mode#reading-the-screen), next to `kernel0` and `kernel1`.
 

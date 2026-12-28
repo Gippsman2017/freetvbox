@@ -41,6 +41,9 @@ import {tidyComputerCopies} from './kept.js'
 import {askSources} from './ask-sources.js'
 import {bringAcross} from './bring-across.js'
 import {installSourcesOn} from './install-choices.js'
+import {readBootFacts} from './boot-facts.js'
+import {areOlderCopies, canGoBackToFetch, isSetForFetchWithMemory, settingsChanged}
+  from './fetch-return.js'
 import {showBootSplash, splashShown, BOOT_SPLASH_FILE} from './boot-splash.js'
 import {makeFailureReport, remoteCommand, saveFailureReport} from './failure-report.js'
 import {copyDiskMessage} from './disk-message.js'
@@ -53,7 +56,8 @@ import {usualMinutes} from './phases.js'
 import {forgetUnfinishedInstall} from './unfinished-install.js'
 import {rememberWifiMac} from './wifi-proof.js'
 import {findPhoenixSigns, phoenixNotice, requireStickOut} from './phoenix-dvr.js'
-import {DRIVE_GUIDE, agreeInTerminal, inspectDrive, setUpDrive} from './drive-setup.js'
+import {agreeInTerminal, inspectDrive, setUpDrive} from './drive-setup.js'
+import {DRIVE_GUIDE} from './drive-words.js'
 
 export const install = async ({host, mac: expected = null, ui, options = {}, connect = connectToBox,
   look = checkBox, readPayload = loadPayload, fetchImpl = fetch}) => {
@@ -112,7 +116,8 @@ const installOver = async ({host, expected, ui, options, look, payload, fetchImp
     shell.close?.()
     throw error
   })
-  if (facts.storage.drive) {
+  const hasNewDrive = Boolean(facts.storage.drive)
+  if (hasNewDrive) {
     const agreed = await prepareDrive({shell, ui, facts}).catch((error) => {
       shell.close?.()
       throw error
@@ -131,7 +136,7 @@ const installOver = async ({host, expected, ui, options, look, payload, fetchImp
   })
   if (!await ui.confirm('Install Freetvbox on this box?')) {
     shell.close()
-    return {cancelled: true}
+    return {cancelled: true, isDriveReady: hasNewDrive}
   }
   return holdTvDuring({shell, work: (tvHold) => installConfirmed({host, ui, options, payload,
     shell, facts, assessment, trial, tvHold, chosen, restarts})})
@@ -148,8 +153,8 @@ export const chosenSources = async ({shell, ui, facts, options}) => {
   return askSources({ui, sources, backup: options.backup})
 }
 
-export const READING_DRIVE = 'Reading the hard drive to check that it\'s empty. This takes a few ' +
-  'minutes.'
+export const READING_DRIVE = 'Reading the hard drive to see if anything is on it. This can take ' +
+  'a few minutes.'
 
 export const prepareDrive = async ({shell, ui, facts, agree = agreeInTerminal,
   prepare = setUpDrive}) => {
@@ -159,7 +164,7 @@ export const prepareDrive = async ({shell, ui, facts, agree = agreeInTerminal,
   const storage = await box.checkStorage(shell)
   if (!storage.ok) throw storageProblem({storage, phoenix: null})
   facts.storage = storage
-  ui.info(`The hard drive is ready: ${storage.freeGb.toFixed(0)} GB free.`)
+  ui.info(`The hard drive is ${drive.state === 'used' ? 'erased and ready' : 'ready'}: ${storage.freeGb.toFixed(0)} GB free.`)
   return true
 }
 
@@ -615,29 +620,23 @@ export const checkBox = async ({shell, onReadingDrive, inspect = inspectDrive}) 
   const described = await box.describeBox(shell)
   const {firmware, hashes} = await box.fingerprint(shell)
   const environment = await box.readEnvironment(shell)
-  const identity = await readIdentity({shell, environment: environment.values,
+  const identity = await requireFetchMighty({shell, environment: environment.values,
     tuners: described.tuners})
-  const identityCheck = checkIdentity(identity)
-  if (!identityCheck.ok) {
-    const assessment = {decision: {verdict: 'stop', reason: 'identity'}, identityCheck}
-    throw withAdvice(new Error(stopReason(assessment)), stopAdvice(assessment))
-  }
   const storage = await box.checkStorage(shell)
   const phoenix = await findPhoenixSigns({shell, environment: environment.values})
-  const canPrepare = ['no-drive', 'unfinished-drive'].includes(storage.reason)
-  if (canPrepare) storage.drive = await inspect({shell, onReading: onReadingDrive})
-  else if (!storage.ok) throw storageProblem({storage, phoenix})
+  if (!storage.ok) storage.drive = await driveToSetUp({shell, storage, phoenix, onReadingDrive, inspect})
   const home = await box.checkPersistentHome(shell)
   if (!home.ok) throw new Error('The box\'s settings partition (/root) is not writable.')
-  if (!environment.copiesMatch) {
-    throw withAdvice(new Error('The two copies of the box boot settings disagree.'),
-      'Nothing was changed. Restart the box once and try again.')
-  }
   const saved = await loadBoxState(described.mac)
   const original = saved?.originalMemconfig || await originalOnBox(shell) ||
     stripOurTokens(environment.values.MEMCONFIG || '')
+  const isOlder = !original && areOlderCopies(environment.copies) &&
+    await canGoBackToFetch({shell, found: described})
+  if (!environment.copiesMatch && !isOlder) throw differentCopies(environment)
   const problem = validateOriginal(original)
-  if (problem) throw new Error(problem)
+  if (problem) {
+    throw await memorySettingStop({shell, problem, olderBox: isOlder ? {mac: described.mac} : null})
+  }
   const fetchTimezone = await readFetchTimezone({shell})
   const existing = await shell.run(`[ -e ${box.DATA_DIR} ] && echo DATA; ` +
     `[ -e ${box.INSTALL_DIR} ] && echo HOME; true`)
@@ -646,12 +645,45 @@ export const checkBox = async ({shell, onReadingDrive, inspect = inspectDrive}) 
     homeExisted: /HOME/.test(existing.output)}
 }
 
+export const driveToSetUp = async ({shell, storage, phoenix, onReadingDrive, inspect}) => {
+  const canPrepare = ['no-drive', 'unfinished-drive'].includes(storage.reason)
+  if (canPrepare) return inspect({shell, onReading: onReadingDrive})
+  if (storage.reason !== 'mount-failed') throw storageProblem({storage, phoenix})
+  return inspect({shell, onReading: onReadingDrive}).catch((error) => {
+    throw UNCLEAR_DRIVE.includes(error.code) ? storageProblem({storage, phoenix}) : error
+  })
+}
+
+const UNCLEAR_DRIVE = ['drive-not-service-mode', 'drive-unknown']
+
+export const requireFetchMighty = async ({shell, environment, tuners}) => {
+  const identity = await readIdentity({shell, environment, tuners})
+  const identityCheck = checkIdentity(identity)
+  if (identityCheck.ok) return identity
+  const assessment = {decision: {verdict: 'stop', reason: 'identity'}, identityCheck}
+  throw withAdvice(new Error(stopReason(assessment)), stopAdvice(assessment))
+}
+
+const differentCopies = ({copies}) => copies.some(isSetForFetchWithMemory) ? settingsChanged()
+  : withAdvice(new Error('The two copies of the box boot settings disagree.'),
+    'Nothing was changed. Restart the box once and try again.')
+
+const memorySettingStop = async ({shell, problem, olderBox}) => withAdvice(
+  Object.assign(new Error(problem), {code: 'memory-setting', olderBox,
+    boxDetails: await readBootFacts(shell)}),
+  olderBox ? olderBoxAdvice(shell)
+    : 'Nothing was changed. To help add support for this box, run "freetvbox doctor <address>" ' +
+      'and add its output to a bug report.')
+
+export const olderBoxAdvice = ({host = '<address>'} = {}) => 'Nothing was changed. An update from ' +
+  'Fetch may add the setting, but this is untested. To start the Fetch software again, run ' +
+  `"freetvbox start-fetch ${host}". The command then lists the next steps.`
+
 const storageProblem = ({storage, phoenix}) => storage.reason === 'full'
   ? withAdvice(new Error(`The hard drive has only ${storage.freeGb.toFixed(1)} GB free; at least ` +
     `${box.MIN_FREE_GB} GB is needed.`), fullDriveAdvice({phoenix}))
   : Object.assign(withAdvice(new Error('The internal hard drive could not be mounted.'),
-    'The drive may be failing, and Freetvbox never erases a drive with something on it. ' +
-    `Guide: ${DRIVE_GUIDE}`), {code: 'drive-mount-failed'})
+    `The drive may be failing. Guide: ${DRIVE_GUIDE}`), {code: 'drive-mount-failed'})
 
 export const fullDriveAdvice = ({phoenix} = {}) => phoenix?.recordings
   ? 'Old Fetch recordings live in /tmp/sda1/PVR, and PhoenixDVR recordings in ' +

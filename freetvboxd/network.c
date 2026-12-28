@@ -6,6 +6,7 @@
 #include "cjson/cJSON.h"
 #include "fixed_address.h"
 #include "network.h"
+#include "wifi_settings.h"
 
 #define CHECK_SECONDS 3
 #define ETHERNET_CARRIER "/sys/class/net/eth0/carrier"
@@ -110,6 +111,9 @@ static void measure(struct ui_network *network) {
   const int associated = wifi_associated();
   if (associated) read_wifi(&wifi);
   snprintf(network->wifi_ssid, sizeof network->wifi_ssid, "%s", wifi.ssid);
+  network->wifi_bars = wifi.bars;
+  wifi_saved_ssid(network->saved_ssid, sizeof network->saved_ssid);
+  network->saved_secured = wifi_saved_secured();
   if (ethernet_active()) {
     network->kind = UI_NETWORK_ETHERNET;
     read_address(ETHERNET_ADDRESS, network->address, sizeof network->address);

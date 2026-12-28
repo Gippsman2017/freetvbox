@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import {withoutBody} from './http-reply.js'
 
 export const DEFAULT_UPDATE_SOURCE = 'https://github.com/furey/freetvbox/releases'
 
@@ -23,8 +24,14 @@ export const signedBy = ({text, signatureHex, updateKeyHex}) => {
 
 export const fetchText = async ({url, fetchImpl}) => {
   const response = await fetchImpl(url, {signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)})
-  if (!response.ok) throw new Error(`${url}: ${response.status}`)
+  await requireOk({url, response})
   return response.text()
+}
+
+export const requireOk = async ({url, response}) => {
+  if (response.ok) return
+  await withoutBody(response)
+  throw new Error(`${url}: ${response.status}`)
 }
 
 const boxSource = async (shell) => {

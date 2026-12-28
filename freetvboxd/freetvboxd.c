@@ -60,6 +60,8 @@
 #include "live_watch.h"
 #include "fixed_address.h"
 #include "network.h"
+#include "network_rescue.h"
+#include "update_standby.h"
 #include "next_airing.h"
 #include "outside_stream.h"
 #include "outside_stream_rules.h"
@@ -180,6 +182,10 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LOCK_ATTEMPTS 3
 #define TUNER_REST_SWITCH "/tmp/freetvbox-standby-tuners"
 #define TUNER_REST_AFTER_MS 60000
+#define TUNE_HOLD_LIMIT_MS 20000
+#define FIRST_TUNE_WAIT_MS 1800
+#define LATE_TUNE_WAIT_MS 10000
+#define TUNE_HOLD_STEP_MS 20
 #define DEFAULT_BANDWIDTH_MHZ 7
 #define TS_PACKET 188
 #define SEND_CHUNK (TS_PACKET * 7 * 16)
@@ -199,7 +205,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.12"
+#define FREETVBOXD_VERSION "1.0.13"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -293,6 +299,8 @@ static char box_mac[18] = "unknown";
 static int tuners_ready;
 static int tuners_resting;
 static int64_t tuners_idle_since_ms;
+static int64_t tunes_held_until_ms;
+static int64_t held_tune_wait_ms;
 static struct lock_gate lock_gate;
 static int last_strength[TUNERS];
 static int last_quality[TUNERS];
@@ -302,6 +310,14 @@ static int platform_result = -1;
 static int signal_read_wanted(const struct slot *slot);
 static void rest_or_wake_tuners(void);
 static int all_tuners_idle(void);
+static int tuners_idle_locked(void);
+static void hold_first_tunes(void);
+static int hold_tunes_while_unused(void);
+static void hold_tunes_locked(int64_t longest_wait_ms);
+static void let_tunes_go(void);
+static int64_t tune_wait_left(int64_t waited_ms);
+static void wait_for_held_tunes(const struct slot *slot);
+static void pause_ms(int ms);
 static void rest_tuners_locked(void);
 static void wake_tuners_locked(const char *reason);
 static void read_box_mac(void);
@@ -403,6 +419,8 @@ static void describe_stopped_player_json(char *out, size_t size);
 static void quoted_box_name(char *out, size_t size);
 static void describe_watchdog_json(char *out, size_t size);
 static int started_as(const char *path, const char *name);
+static int quiet_for_network_restart(void);
+static int restart_for_network(void);
 static int watchdog_crashes(const char *name);
 static void reply_update(int client, const char *path);
 static void reply_update_revert(int client);
@@ -516,6 +534,8 @@ int main(int argc, char **argv) {
   boot_cause_start(healthy);
   updates_start(FREETVBOXD_VERSION, display_wanted() ? display_standing_by : NULL,
     settings_auto_update);
+  if (display_wanted()) network_rescue_start(&(struct network_rescue_hooks){
+    display_standing_by, quiet_for_network_restart, restart_for_network});
   own_stream_engine_use_home(tailnet_home_address);
   media_helper_repair_start(DATA_DIRECTORY, FREETVBOXD_VERSION);
   tailnet_start();
@@ -531,6 +551,16 @@ int main(int argc, char **argv) {
   chip_watchdog_stop("exit");
   say("EXIT", "RC=%d", served);
   _exit(served);
+}
+
+static int quiet_for_network_restart(void) {
+  return !channel_scan_running() && updates_quiet_for_restart();
+}
+
+static int restart_for_network(void) {
+  if (!updates_claim_restart()) return -1;
+  update_standby_keep_for_restart();
+  return box_restart();
 }
 
 static int started_as(const char *path, const char *name) {
@@ -575,6 +605,7 @@ static int signal_read_wanted(const struct slot *slot) {
 }
 
 static void rest_or_wake_tuners(void) {
+  if (tune_wait_left(0)) return;
   pthread_mutex_lock(&frontend_lock);
   const int64_t now = monotonic_ms();
   const int idle = all_tuners_idle();
@@ -589,10 +620,60 @@ static void rest_or_wake_tuners(void) {
 
 static int all_tuners_idle(void) {
   pthread_mutex_lock(&slots_lock);
-  int idle = 1;
-  for (int i = 0; i < TUNERS; i++) idle &= slots[i].state == IDLE && !slots[i].kept_for_live;
+  const int idle = tuners_idle_locked();
   pthread_mutex_unlock(&slots_lock);
   return idle;
+}
+
+static int tuners_idle_locked(void) {
+  int idle = 1;
+  for (int i = 0; i < TUNERS; i++) idle &= slots[i].state == IDLE && !slots[i].kept_for_live;
+  return idle;
+}
+
+static void hold_first_tunes(void) {
+  pthread_mutex_lock(&slots_lock);
+  hold_tunes_locked(FIRST_TUNE_WAIT_MS);
+  pthread_mutex_unlock(&slots_lock);
+}
+
+static int hold_tunes_while_unused(void) {
+  if (display_plays() || library_recordings_now()) return 0;
+  pthread_mutex_lock(&slots_lock);
+  const int unused = tuners_idle_locked();
+  if (unused) hold_tunes_locked(LATE_TUNE_WAIT_MS);
+  pthread_mutex_unlock(&slots_lock);
+  return unused;
+}
+
+static void hold_tunes_locked(int64_t longest_wait_ms) {
+  tunes_held_until_ms = monotonic_ms() + TUNE_HOLD_LIMIT_MS;
+  held_tune_wait_ms = longest_wait_ms;
+}
+
+static void let_tunes_go(void) {
+  pthread_mutex_lock(&slots_lock);
+  tunes_held_until_ms = 0;
+  pthread_mutex_unlock(&slots_lock);
+}
+
+static int64_t tune_wait_left(int64_t waited_ms) {
+  pthread_mutex_lock(&slots_lock);
+  const int held = monotonic_ms() < tunes_held_until_ms;
+  const int64_t left = held_tune_wait_ms - waited_ms;
+  pthread_mutex_unlock(&slots_lock);
+  return held && left > 0 ? left : 0;
+}
+
+static void wait_for_held_tunes(const struct slot *slot) {
+  const int64_t started = monotonic_ms();
+  int64_t waited = 0;
+  while (tune_wait_left(waited) && !signal_check_stopped(slot) &&
+    !nobody_waits(slot->client, slot->lock_only)) {
+    pause_ms(TUNE_HOLD_STEP_MS);
+    waited = monotonic_ms() - started;
+  }
+  if (waited) say("TUNE_HELD", "TUNER=%d MS=%lld", slot->tag, (long long)waited);
 }
 
 static void rest_tuners_locked(void) {
@@ -657,7 +738,6 @@ static int initialise_platform(void) {
     if (board) return 10;
     say("PLAYER_START", "RC=%d", player_start());
     say("DISPLAY_START", "RC=%d", display_start(FREETVBOXD_VERSION, read_tuners_for_display));
-    wifi_start();
     network_start();
     fixed_address_start();
     return 0;
@@ -692,6 +772,8 @@ static int initialise_hardware(void) {
     sensors_check_now};
   say("SIGNAL_CHECK_START", "RC=%d", signal_check_open(&signal_hooks));
   say("SENSORS_START", "RC=%d", sensors_start(read_signal_for_sensors, display_wanted()));
+  if (display_wanted()) wifi_start(&(struct wifi_hooks){
+    hold_first_tunes, hold_tunes_while_unused, let_tunes_go});
   return 0;
 }
 
@@ -3353,6 +3435,7 @@ static int tune_and_wait_for_lock(struct slot *slot) {
 
 static int tune_and_lock(struct slot *slot) {
   note_lock(slot, 0);
+  wait_for_held_tunes(slot);
   const int locked = slot->lock_only && polls_without_waiting(slot)
     ? lock_beside_other_tuners(slot)
     : lock_alone(slot);

@@ -671,6 +671,76 @@ test('going back to Fetch: after the yes every button is off until the box resta
   }
 })
 
+test('a box with no memory setting goes back to Fetch, and the steps after it stay on the page', async () => {
+  const {page, close} = await launch({FREETVBOX_FAKE_OLDER: '1', FREETVBOX_FAKE_FETCH_MS: '1000'})
+  const isOff = (action) => page.isDisabled(`[data-action="${action}"]`)
+  const openBox = async () => {
+    await page.click('[data-host="192.0.2.40"]')
+    await click(page, 'continue')
+    await page.waitForSelector('text=Freetvbox can’t go on this box yet')
+  }
+  try {
+    await getReady(page)
+    await openBox()
+    await click(page, 'back')
+    await page.waitForSelector('text=Can’t install yet')
+    await openBox()
+    await click(page, 'copy-details')
+    await page.waitForSelector('text=Copied')
+    await click(page, 'go-back-to-fetch')
+    await page.click('#overlay .btn.quiet')
+    assert.equal(await isOff('go-back-to-fetch'), false)
+    await click(page, 'go-back-to-fetch')
+    await page.click('#overlay .btn.primary')
+    await page.waitForSelector('text=Going back to Fetch…')
+    for (const action of ['back', 'go-back-to-fetch']) assert.equal(await isOff(action), true, action)
+    await page.waitForSelector('text=The box is going back to Fetch')
+    assert.equal(await page.$$eval('.sequence li', (steps) => steps.length), 5)
+    await shot(page, 'e2e-older-box-back')
+  } finally {
+    await close()
+  }
+})
+
+test('a way back that fails says why, and the next try works', async () => {
+  const {page, close} = await launch({FREETVBOX_FAKE_OLDER: '1', FREETVBOX_FAKE_FETCH_FAIL: '1'})
+  try {
+    await getReady(page)
+    await page.click('[data-host="192.0.2.40"]')
+    await click(page, 'continue')
+    await page.waitForSelector('text=Freetvbox can’t go on this box yet')
+    await click(page, 'go-back-to-fetch')
+    await page.click('#overlay .btn.primary')
+    await page.waitForSelector('text=confirm that the box will start')
+    await click(page, 'back')
+    await page.click('[data-host="192.0.2.40"]')
+    await click(page, 'continue')
+    await page.waitForSelector('text=Nothing was changed.')
+    await click(page, 'go-back-to-fetch')
+    await page.click('#overlay .btn.primary')
+    await page.waitForSelector('text=The box is going back to Fetch')
+  } finally {
+    await close()
+  }
+})
+
+test('a way back that changed other settings leaves the button off', async () => {
+  const {page, close} = await launch({FREETVBOX_FAKE_OLDER: '1', FREETVBOX_FAKE_FETCH_CHANGED: '1'})
+  try {
+    await getReady(page)
+    await page.click('[data-host="192.0.2.40"]')
+    await click(page, 'continue')
+    await page.waitForSelector('text=can also close Service Mode')
+    await click(page, 'go-back-to-fetch')
+    await page.click('#overlay .btn.primary')
+    await page.waitForSelector('text=Leave the box on.')
+    assert.equal(await page.isDisabled('[data-action="go-back-to-fetch"]'), true)
+    assert.equal(await page.isDisabled('[data-action="back"]'), false)
+  } finally {
+    await close()
+  }
+})
+
 test('a box with a new address replaces its old entry, and is the chosen one', async () => {
   const {page, close} = await launch({FREETVBOX_FAKE_MOVED: '1'})
   try {

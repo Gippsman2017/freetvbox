@@ -19,7 +19,7 @@ export const SignalGroups = {
             :class="['signal-reading', {'signal-weak': row.weak, 'signal-none': !row.errors}]">{{
             row.reading }}</span></p>
           <p class="signal-line signal-facts"><facts-line :text="row.tuning" /><span
-            :class="['signal-errors', {'signal-weak': row.weak && row.hasErrors}]">{{ row.errors }}</span></p>
+            :class="['signal-errors', {'signal-weak': (row.weak || row.unsteady) && row.hasErrors}]">{{ row.errors }}</span></p>
           <span v-if="row.percent" class="signal-strength" aria-hidden="true"><span
             :class="{'signal-low': row.weak}" :style="{width: row.percent + '%'}"></span></span>
         </div>

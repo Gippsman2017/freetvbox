@@ -1,4 +1,5 @@
-import {DRIVE_WAS_EMPTY, NOTHING_LOST, bringInStopped, uninstallStopped}
+import {DRIVE_WAS_EMPTY, ERASE_STOPPED, NOTHING_LOST, NOTHING_THIS_TIME, SET_UP_STOPPED, bringInStopped,
+  uninstallStopped}
   from '../../../installer/src/stopped-lines.js'
 
 export const stoppedNote = (run) => `${factsOf(run)} ${LATER}`
@@ -11,12 +12,15 @@ export const closeWords = ({action, index}) => ({
 export const isBoxAway = ({action, index, trial = null}) => Boolean(trial) ||
   (action === 'install' && index === RESTART)
 
-const factsOf = ({action, index, title, level = null, trial = null}) => {
+const factsOf = ({action, index, title, level = null, trial = null, isUnfinished = false}) => {
   if (['finish', 'follow'].includes(action)) return uninstallStopped(level)
-  if (FIRST_STEPS.includes(title)) return NOTHING_LOST
+  if (FIRST_STEPS.includes(title)) {
+    return action === 'erase-drive' || isUnfinished ? NOTHING_THIS_TIME : NOTHING_LOST
+  }
   if (action === 'uninstall') return uninstallStopped(level)
   if (action === 'bring-in') return bringInStopped('Click Try again')
-  if (action === 'drive') return DRIVE_WAS_EMPTY
+  if (action === 'drive') return isUnfinished ? SET_UP_STOPPED : DRIVE_WAS_EMPTY
+  if (action === 'erase-drive') return ERASE_STOPPED
   if (trial === 'reverted') return TRIAL_REVERTED
   return isBoxAway({action, index, trial}) ? NOT_BACK : installFacts({action, index})
 }
@@ -30,7 +34,8 @@ const installFacts = ({action, index}) => {
   return index === IMPORT ? IMPORTING : INSTALLED
 }
 
-const FIRST_STEPS = ['Check the box', 'Check again that the hard drive is empty']
+const FIRST_STEPS = ['Check the box', 'Check again that the hard drive is empty',
+  'Check the hard drive again']
 const COPY = 1
 const RESTART = 2
 const SEARCH = 4

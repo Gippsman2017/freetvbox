@@ -1,3 +1,4 @@
+import './only-in-container.mjs'
 import {reachBox} from '../../src/reach.js'
 
 const [host] = process.argv.slice(2)

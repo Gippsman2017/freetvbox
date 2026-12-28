@@ -1131,6 +1131,10 @@ p {
   color: var(--warning);
 }
 
+.notice.is-error.has-icon .line-icon {
+  color: var(--danger-text);
+}
+
 .modal-icon {
   display: grid;
   place-items: center;
@@ -1146,6 +1150,10 @@ p {
   margin: 0 0 4px;
   color: var(--text-1);
   font-weight: 700;
+}
+
+.notice-title:last-child {
+  margin-bottom: 0;
 }
 
 .notice.is-error .notice-title {
@@ -1792,6 +1800,18 @@ main:has(.fold, .sources) {
 
 .empty-drive .panel {
   margin-bottom: 16px;
+}
+
+.older-box .panel p {
+  margin-bottom: 10px;
+}
+
+.older-box .panel p:last-child {
+  margin-bottom: 0;
+}
+
+.older-box .log-links {
+  margin-top: 10px;
 }
 
 .empty-drive .panel p:last-child {

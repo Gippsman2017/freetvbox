@@ -1,3 +1,4 @@
+import '../only-in-container.mjs'
 import fs from 'node:fs'
 import {startSshServer} from '../../ssh-server-fixture.js'
 

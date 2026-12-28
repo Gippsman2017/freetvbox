@@ -620,6 +620,9 @@ static struct ui_updates updates = {.automatic = 1};
 static struct ui_settings_handlers handlers;
 static struct ui_wifi_network networks[UI_WIFI_LIMIT];
 static int network_count;
+static struct ui_wifi_network scanned_networks[UI_WIFI_LIMIT];
+static int scanned_count;
+static struct ui_wifi_network known_network;
 static int scanning;
 static char current_ssid[UI_TEXT];
 static enum ui_network_kind network_kind;
@@ -750,6 +753,9 @@ static const char *blocked_summary(void);
 static const char *hidden_summary(void);
 static const char *version_summary(void);
 static const char *updates_summary(void);
+static const char *updates_note_summary(void);
+static const char *last_check_summary(void);
+static int checked_within_a_day(void);
 static void place_system_state(void);
 static lv_obj_t *system_state;
 static const char *network_note(void);
@@ -1214,8 +1220,12 @@ static void handle_password_key(enum ui_key key);
 static void handle_join_ok(void);
 static void show_join(enum join_view view);
 static void start_scan(void);
+static void list_networks(void);
+static int known_network_missing(void);
+static int set_known_network(const struct ui_network *network);
 static void sort_networks(void);
 static void rebuild_wifi_list(void);
+static void show_network_state(lv_obj_t *value, const struct ui_wifi_network *network);
 static void refresh(void);
 static void refresh_wayfinding(void);
 static const char *back_title(void);
@@ -1242,7 +1252,7 @@ static void style_icons(lv_obj_t *row, uint32_t lit, uint32_t unlit);
 static lv_obj_t *wifi_row(int index);
 static int wifi_choice_count(void);
 static int scan_row_enabled(void);
-static int find_network(const char *ssid);
+static int find_network(const struct ui_wifi_network *list, int count, const char *ssid);
 static int network_rank(const struct ui_wifi_network *network);
 
 lv_obj_t *ui_settings_create(lv_obj_t *screen) {
@@ -1597,10 +1607,11 @@ void ui_settings_update_network(const struct ui_network *network) {
     ui_mcp_set_address(box_address);
     refresh();
   }
-  if (!strcmp(current_ssid, network->wifi_ssid)) return;
+  const int moved = strcmp(current_ssid, network->wifi_ssid) != 0;
   snprintf(current_ssid, sizeof current_ssid, "%s", network->wifi_ssid);
-  sort_networks();
-  rebuild_wifi_list();
+  const int known_changed = set_known_network(network);
+  if (!moved && !(known_changed && known_network_missing())) return;
+  list_networks();
   refresh();
 }
 
@@ -1609,18 +1620,10 @@ void ui_set_settings_handlers(const struct ui_settings_handlers *settings_handle
 }
 
 void ui_set_wifi_networks(const struct ui_wifi_network *found, int count, int is_scanning) {
-  char focused_ssid[UI_TEXT] = "";
-  if (rows[LEVEL_WIFI] < network_count) {
-    snprintf(focused_ssid, sizeof focused_ssid, "%s", networks[rows[LEVEL_WIFI]].ssid);
-  }
-  network_count = count < UI_WIFI_LIMIT ? count : UI_WIFI_LIMIT;
-  memcpy(networks, found, sizeof networks[0] * (size_t)network_count);
+  scanned_count = count < UI_WIFI_LIMIT ? count : UI_WIFI_LIMIT;
+  memcpy(scanned_networks, found, sizeof scanned_networks[0] * (size_t)scanned_count);
   scanning = is_scanning;
-  sort_networks();
-  const int kept = find_network(focused_ssid);
-  if (kept >= 0) rows[LEVEL_WIFI] = kept;
-  keep_focus_clamped_to_networks();
-  rebuild_wifi_list();
+  list_networks();
   refresh();
   ui_scroll_refit();
 }
@@ -2136,7 +2139,33 @@ static const char *version_summary(void) {
 }
 
 static const char *updates_summary(void) {
-  return updates.state == UI_UPDATE_READY ? "Update ready" : updates.current;
+  if (updates.state == UI_UPDATE_INSTALLING) return updates.reverting ? "Restoring" : "Installing";
+  if (updates.state == UI_UPDATE_CHECKING) return "Checking";
+  if (updates.state == UI_UPDATE_DOWNLOADING) return "Downloading";
+  if (updates.state == UI_UPDATE_READY) return "Update ready";
+  return updates.rolled_back ? "Update failed" : updates_note_summary();
+}
+
+static const char *updates_note_summary(void) {
+  static const char *const problems[] = {
+    [UI_UPDATE_NOTE_UNREACHABLE] = "Couldn't check", [UI_UPDATE_NOTE_REJECTED] = "Update failed",
+    [UI_UPDATE_NOTE_NO_KEY] = "Couldn't check", [UI_UPDATE_NOTE_NO_CLOCK] = "Couldn't check",
+    [UI_UPDATE_NOTE_DISK] = "Update failed", [UI_UPDATE_NOTE_INSTALL_FAILED] = "Update failed",
+  };
+  if (problems[updates.note]) return problems[updates.note];
+  const int current = updates.note == UI_UPDATE_NOTE_CURRENT && !updates.failed[0];
+  return current && checked_within_a_day() ? "Up to date" : last_check_summary();
+}
+
+static const char *last_check_summary(void) {
+  static char summary[UI_TEXT];
+  ui_health_describe_check((int64_t)time(NULL), updates.last_check, summary, sizeof summary);
+  return summary;
+}
+
+static int checked_within_a_day(void) {
+  const int64_t age = (int64_t)time(NULL) - updates.last_check;
+  return age >= 0 && age < DAY_SECONDS;
 }
 
 static const char *system_state_text(void) {
@@ -5790,6 +5819,40 @@ static void start_scan(void) {
   if (handlers.scan_wifi) handlers.scan_wifi();
 }
 
+static void list_networks(void) {
+  char focused_ssid[UI_TEXT] = "";
+  if (rows[LEVEL_WIFI] < network_count) {
+    snprintf(focused_ssid, sizeof focused_ssid, "%s", networks[rows[LEVEL_WIFI]].ssid);
+  }
+  const int pinned = known_network_missing();
+  if (pinned) networks[0] = known_network;
+  const int room = UI_WIFI_LIMIT - pinned;
+  const int listed = scanned_count < room ? scanned_count : room;
+  memcpy(networks + pinned, scanned_networks, sizeof networks[0] * (size_t)listed);
+  network_count = pinned + listed;
+  sort_networks();
+  const int kept = find_network(networks, network_count, focused_ssid);
+  if (kept >= 0) rows[LEVEL_WIFI] = kept;
+  keep_focus_clamped_to_networks();
+  rebuild_wifi_list();
+}
+
+static int known_network_missing(void) {
+  return known_network.ssid[0] &&
+    find_network(scanned_networks, scanned_count, known_network.ssid) < 0;
+}
+
+static int set_known_network(const struct ui_network *network) {
+  struct ui_wifi_network known = {.bars = network->wifi_bars, .secured = 1};
+  const int saved = !current_ssid[0] || !strcmp(current_ssid, network->saved_ssid);
+  snprintf(known.ssid, sizeof known.ssid, "%s", saved ? network->saved_ssid : current_ssid);
+  if (saved) known.secured = network->saved_secured;
+  known.saved = saved;
+  const int changed = memcmp(&known, &known_network, sizeof known) != 0;
+  known_network = known;
+  return changed;
+}
+
 static void sort_networks(void) {
   struct ui_wifi_network sorted[UI_WIFI_LIMIT];
   int used = 0;
@@ -5807,16 +5870,20 @@ static void rebuild_wifi_list(void) {
     const struct ui_wifi_network *network = &networks[i];
     lv_obj_t *row = build_row(wifi_list, network->ssid);
     lv_obj_t *value = lv_obj_get_child(row, 1);
-    const int current = !strcmp(network->ssid, current_ssid);
-    if (current) lv_label_set_text_fmt(value, "Connected · %s", network->band);
-    else if (network->saved) lv_label_set_text_fmt(value, "Saved · %s", network->band);
-    else lv_label_set_text(value, network->band);
+    show_network_state(value, network);
     lv_obj_align(value, LV_ALIGN_RIGHT_MID, -ICON_AREA, 0);
     build_lock(row);
     if (!network->secured) lv_obj_add_flag(lv_obj_get_child(row, 2), LV_OBJ_FLAG_HIDDEN);
     build_bars(row);
     lv_obj_set_user_data(row, (void *)(intptr_t)network->bars);
   }
+}
+
+static void show_network_state(lv_obj_t *value, const struct ui_wifi_network *network) {
+  const int current = !strcmp(network->ssid, current_ssid);
+  const char *state = current ? "Connected" : network->saved ? "Saved" : "";
+  const char *separator = state[0] && network->band[0] ? " · " : "";
+  lv_label_set_text_fmt(value, "%s%s%s", state, separator, network->band);
 }
 
 static void refresh(void) {
@@ -6091,8 +6158,7 @@ static void describe_last_check(char *out, size_t size) {
   }
   char time_text[24];
   ui_guide_format_time(updates.last_check, clock_24_hour, 0, time_text, sizeof time_text);
-  const int64_t age = (int64_t)time(NULL) - updates.last_check;
-  if (age >= 0 && age < DAY_SECONDS) {
+  if (checked_within_a_day()) {
     snprintf(out, size, "Last checked %s", time_text);
     return;
   }
@@ -6314,7 +6380,7 @@ static void refresh_clock_dots(void) {
 }
 
 static void refresh_wifi_note(void) {
-  const char *note = network_count ? "" : "No networks found";
+  const char *note = scanned_count || current_ssid[0] ? "" : "No networks found";
   lv_label_set_text(wifi_note, scanning ? "Scanning for networks" : note);
   ui_spinner_show(wifi_spinner, scanning);
 }
@@ -6494,9 +6560,9 @@ static int scan_row_enabled(void) {
   return !scanning;
 }
 
-static int find_network(const char *ssid) {
+static int find_network(const struct ui_wifi_network *list, int count, const char *ssid) {
   if (!ssid[0]) return -1;
-  for (int i = 0; i < network_count; i++) if (!strcmp(networks[i].ssid, ssid)) return i;
+  for (int i = 0; i < count; i++) if (!strcmp(list[i].ssid, ssid)) return i;
   return -1;
 }
 

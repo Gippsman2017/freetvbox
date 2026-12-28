@@ -6,6 +6,10 @@ import {cameBackOf} from '../../../installer/src/came-back.js'
 import {PACKAGES_NOT_UPDATED} from '../../../installer/src/finish-words.js'
 import {describeFailure} from '../advice.js'
 import {DRIVE_STEPS} from './views.js'
+import {guiAdvice, nameButton} from '../advice.js'
+import {ERASE_PHASES} from '../../../installer/src/phases.js'
+import {PROBLEMS, dataLine, driveName, eraseAdvice, eraseWarning, eraseWordFor, isDoubtful}
+  from '../../../installer/src/drive-words.js'
 
 const installSteps = ['Get ready', 'Find the box', 'Confirm', 'Install', 'Done']
 const installedSteps = ['Find the box', 'Choose', 'Run', 'Done']
@@ -68,10 +72,20 @@ const confirmScreen = {
   sources: allSources, source: 'last-install', answers: {}
 }
 
+const olderBoxScreen = {screen: 'older-box', steps: installSteps, step: 2, version,
+  box: {...serviceModeBox, mac: '02:00:00:00:00:40', isOlder: true}}
+
+const olderBoxStopped = {...olderBoxScreen, notice: {kind: 'error',
+  title: 'The installer couldn\'t confirm that the box will start the Fetch software.',
+  text: 'Switch the box off and on at the wall. If the TV then shows the Service Mode screen, click Back and search again.'}}
+
+const olderBoxChanged = {...olderBoxScreen, notice: {kind: 'error', mustStayOn: true, hasLog: true,
+  title: 'The installer couldn\'t confirm that the box will start the Fetch software.',
+  text: 'Leave the box on. Don\'t switch it off at the wall. To get help, click “Copy the details for a bug report” and add them to a bug report.'}}
+
 const emptyDrive = {...confirmScreen, steps: DRIVE_STEPS, step: 4, source: 'fresh',
   facts: {...confirmScreen.facts, freeGb: 931, oldRecordings: 0}, sources: noSources,
-  notice: {kind: 'good', title: 'The hard drive is ready.',
-    text: 'A test file was written to it and read back.'}}
+  notice: {kind: 'good', title: 'The hard drive is ready.'}}
 
 const acrossOf = ({sources, source, ticks, kept = {brought: false}, done, plan, channels = 34}) =>
   cameBackOf({channels, across: {sources, answers: answersFor({sources, source, ticks}),
@@ -100,10 +114,23 @@ const driveScreen = {screen: 'empty-drive', steps: DRIVE_STEPS, step: 3, version
 
 const driveProgress = {screen: 'progress', steps: DRIVE_STEPS, step: 3, version, action: 'drive'}
 
-const driveRefused = ({title, text}) => ({screen: 'find-the-box', steps: installSteps, step: 2,
+const usedDrive = ({model = 'ST1000DM010-2EP102', sectors = '1953525168', isBig = false, kinds = [],
+  hasFetchTrace = false, isCut = false}) => {
+  const found = {kinds, hasFetchTrace, isCut}
+  return {screen: 'used-drive', steps: DRIVE_STEPS, step: 3, version, box: serviceModeBox, typed: '',
+    drive: {name: driveName({model, sectors}), isBig, isUnfinished: false, erase: {
+      word: eraseWordFor(found), contents: dataLine(found), warning: eraseWarning(found),
+      advice: eraseAdvice(found),
+      isDoubtful: isDoubtful(found), isCut}}}
+}
+
+const eraseProgress = {...driveProgress, action: 'erase-drive'}
+
+const driveRefused = ([title, advice]) => ({screen: 'find-the-box', steps: installSteps, step: 2,
   version, searching: false, boxes: [{...serviceModeBox, problem: 'Can’t use this hard drive'}],
   chosen: serviceModeBox.host,
-  notice: {kind: 'error', title, text, hasGuide: true}})
+  notice: {kind: 'error', title, text: guiAdvice(advice), hasGuide: true,
+    hasDiscussion: true}})
 
 const serviceModeAddress = '10.204.236.90'
 
@@ -249,21 +276,35 @@ export const fixtures = {
       'Keep the PhoenixDVR USB stick out of the box.'}},
   'confirm-no-return': {...confirmScreen, facts: {...confirmScreen.facts, canGoBack: false}},
   'confirm-going-back': {...confirmScreen, goingBack: true},
+  'older-box': olderBoxScreen,
+  'older-box-going-back': {...olderBoxScreen, goingBack: true},
+  'older-box-failed': olderBoxStopped,
+  'older-box-changed': olderBoxChanged,
+  'older-box-back': {...olderBoxScreen, screen: 'back-to-fetch'},
   'back-to-fetch': {screen: 'back-to-fetch', steps: installSteps, step: 3, version},
   'drive-reading': {screen: 'find-the-box', steps: installSteps, step: 2, version, checking: true,
     boxes: [serviceModeBox], chosen: serviceModeBox.host,
-    connecting: 'Reading the hard drive to check that it\'s empty. This takes a few minutes.'},
+    connecting: 'Reading the hard drive to see if anything is on it. This can take a few minutes.'},
   'empty-drive': driveScreen,
   'empty-drive-big': {...driveScreen, driveTicked: false,
     drive: {...driveScreen.drive, name: 'WDC WD20EURX-64H, 2 TB', isBig: true}},
   'empty-drive-unfinished': {...driveScreen, driveTicked: false,
     drive: {...driveScreen.drive, isUnfinished: true}},
-  'drive-not-empty': driveRefused({title: 'The hard drive in this box isn\'t empty, and the ' +
-    'installer can\'t use it as it is.',
-    text: 'Freetvbox never erases a drive with something on it. If it\'s the drive that came ' +
-      'with the box, don\'t wipe it: start a discussion on GitHub. If it\'s another drive, keep ' +
-      'what you want from it, then wipe all of it on a computer. A quick format or deleted ' +
-      'partitions leave old data behind, so they aren\'t enough.'}),
+  'used-drive': usedDrive({kinds: ['windows']}),
+  'used-drive-typed': {...usedDrive({kinds: ['windows']}), typed: 'erase'},
+  'used-drive-unknown': usedDrive({}),
+  'used-drive-fetch': usedDrive({model: 'WDC WD10EURX-63U', kinds: ['windows'], hasFetchTrace: true}),
+  'used-drive-cut': usedDrive({isCut: true}),
+  'used-drive-big': usedDrive({model: 'WDC WD20EURX-64H', sectors: '3907029168', kinds: ['linux'],
+    isBig: true}),
+  'drive-keep': driveRefused(PROBLEMS['keep-drive']),
+  'erase-progress': {...eraseProgress, running: true, phases: ERASE_PHASES.map((title, index) =>
+    ({title, status: ['done', 'running', 'waiting', 'waiting'][index]}))},
+  'erase-failed': {...eraseProgress, failed: true, phases: ERASE_PHASES.map((title, index) =>
+    ({title, status: ['done', 'failed', 'waiting', 'waiting'][index], ...(index === 1 && {
+      error: PROBLEMS['write-failed'][0], advice: nameButton({buttons: ['Search again'],
+        text: guiAdvice(PROBLEMS['write-failed'][1])})})}))},
+  'erase-ready': {...emptyDrive, notice: {kind: 'good', title: 'The hard drive is erased and ready.'}},
   'drive-progress': {...driveProgress, running: true, phases: drivePhases.map((title, index) =>
     ({title, status: ['done', 'running', 'waiting'][index]}))},
   'drive-failed': {...driveProgress, failed: true, phases: drivePhases.map((title, index) =>

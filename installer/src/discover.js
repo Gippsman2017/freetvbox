@@ -42,16 +42,21 @@ export const probeHost = async ({host, timeoutMs = 1500}) => {
   return null
 }
 
-export const freetvboxdStatus = async ({host, timeoutMs = 1500}) => {
-  if (!await portOpen({host, port: 9990, timeoutMs})) return null
+export const freetvboxdStatus = async ({host, timeoutMs = 1500, request = fetch,
+  isOpen = portOpen}) => {
+  if (!await isOpen({host, port: 9990, timeoutMs})) return null
+  const call = new AbortController()
   try {
-    const response = await within(timeoutMs, fetch(`http://${host}:9990/status`))
+    const response = await within(timeoutMs, request(`http://${host}:9990/status`,
+      {signal: call.signal}))
     if (!response?.ok) return null
     const body = await within(timeoutMs, response.json())
     if (!Array.isArray(body?.tuners)) return null
     return {...body, mac: isMac(body.mac) ? body.mac : null}
   } catch {
     return null
+  } finally {
+    call.abort()
   }
 }
 

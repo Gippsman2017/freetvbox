@@ -931,7 +931,9 @@ static void apply_updates(void) {
   shown.note = ui_note_of(status.result);
   snprintf(shown.current, sizeof shown.current, "%s", status.current);
   snprintf(shown.available, sizeof shown.available, "%s", status.available);
-  snprintf(shown.failed, sizeof shown.failed, "%s", status.failed);
+  if (update_version_compare(status.failed, status.current) > 0) {
+    snprintf(shown.failed, sizeof shown.failed, "%s", status.failed);
+  }
   shown.last_check = status.last_check;
   ui_set_updates(&shown);
   const int install_waits = shown.install_requested && shown.waiting_for_recording;

@@ -22,6 +22,12 @@ export const readEnvironment = async (shell) => {
   return {values: primary, copies, copiesMatch: sameEnvironment(primary, backup)}
 }
 
+export const sameApartFrom = ({copies, names}) => {
+  const [first, ...others] = copies.map((copy) => Object.fromEntries(Object.entries(copy)
+    .filter(([name]) => !names.includes(name))))
+  return others.every((other) => sameEnvironment(first, other))
+}
+
 export const writeEnvironmentValue = async ({shell, name, value}) => {
   if (/['\n]/.test(value)) {
     throw new Error(`${name} was not written: the value has a quote or a line break.`)

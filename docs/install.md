@@ -25,9 +25,9 @@ If you've put PhoenixDVR on the box, read [Move from PhoenixDVR](/from-phoenix) 
 
 | Computer                             | Download                                                                                                                                                          |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.12-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Mac-Apple-silicon.dmg) |
-| Mac with an Intel processor          | [Freetvbox-Installer-1.0.12-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Mac-Intel.dmg)                 |
-| Windows 10 or 11                     | [Freetvbox-Installer-1.0.12-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Windows.exe)                     |
+| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.13-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Mac-Apple-silicon.dmg) |
+| Mac with an Intel processor          | [Freetvbox-Installer-1.0.13-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Mac-Intel.dmg)                 |
+| Windows 10 or 11                     | [Freetvbox-Installer-1.0.13-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Windows.exe)                     |
 
 If you're not sure which Mac you have, choose Apple menu › **About This Mac**. It lists a **Chip** if it's Apple silicon, or a **Processor** if it's Intel.
 
@@ -89,7 +89,9 @@ Windows, in PowerShell:
 irm https://github.com/furey/freetvbox/releases/latest/download/install.ps1 | iex
 ```
 
-Then follow the prompts, which take you through the same [steps](#steps).
+This puts the `freetvbox` command on your computer, then starts the install. It asks you before it changes anything on the box. Follow the prompts, which take you through the same [steps](#steps).
+
+If you want a different job, such as a report for a bug, see [Command line](/command-line).
 
 This video shows the whole install on the command line, with the wait of about 20 minutes cut short:
 
@@ -119,29 +121,39 @@ This video shows the whole install with the installer, with the wait of about 20
 
 ### 2. Put the box in Service Mode
 
-The box only lets the installer in while it's in Service Mode, a test mode that the factory left on it. You open it with the remote, and you only have 14 seconds to press the keys, so read these steps through before you start. The installer asks which remote you have and shows the keys for it. If yours has a 123 button instead of number keys, read the box under the steps too.
+The box only lets the installer in while it's in [Service Mode](/service-mode), a test mode that the factory left on it. You open it with the remote, and you only have 14 seconds to press the keys, so read these steps through before you start. The installer asks which remote you have and shows the keys for it.
 
 1. Switch the box off at the wall, then on again.
 2. Wait for "Welcome to Fetch" on the TV. The 14 seconds start here.
-3. On the Fetch remote, press Up, Down, Left, Right on the ring around OK, then `6`, `9`, `1`, `5` and Red ●.
+3. Press the keys for your remote, [Number keys](#number-keys) or [123 button](#_123-button), in the order below. Up, Down, Left and Right are on the ring around OK.
 4. Wait for the box to restart. The TV shows the Service Mode screen, which is in Chinese.
 
-![The Service Mode page of the installer, with the keys for a remote that has number keys](/installer/installer-service-mode.png)
+<ServiceModeKeys />
 
 > [!WARNING]<br>
-> Put the remote down now. The number keys start factory tests on that screen, and some of those can erase data on the box.
+> Put the remote down once the box restarts. The number keys start factory tests on the Service Mode screen, and some of those can erase data on the box.
 
-> [!IMPORTANT]<br>
-> On a remote with a 123 button, cover the remote each time you press 123. Otherwise its signal breaks the sequence. After Up, Down, Left, Right:
->
-> 1. Cover the front of the remote with your hand and press 123.
-> 2. Uncover the remote and press `6`, `9`, `1`, `5` straight away. Number mode lasts about 4 seconds.
-> 3. Cover the remote again and press 123 to leave number mode.
-> 4. Uncover the remote and press Red ●.
+#### Number keys
 
-You'll know within a few seconds of the last key, because the box restarts by itself. If it doesn't, the keys didn't work, so switch the box off and on and have another go. It often takes a few tries.
+1. Press Up, Down, Left, Right on the ring around OK.
+2. Press `6`, `9`, `1`, `5`.
+3. Press Red ●.
 
-If the TV goes black after the keys and stays that way, carry on to the next step. It usually means the box is in Service Mode and not dead. If the installer then can't find it, unplug the HDMI cable from the box, switch the box off and on at the wall, wait a minute and search again. There's more help on the [Service Mode](/service-mode) page.
+#### 123 button
+
+If your remote has [a 123 button](/service-mode#remotes-with-a-123-button) instead of number keys, cup your hand over the top end of the remote each time you press 123. That's where its signal comes out, and the signal from 123 breaks the sequence.
+
+1. Press Up, Down, Left, Right on the ring around OK, before you touch 123. The small marks that light up on the corners of `1`, `3`, `7` and `9` aren't arrows.
+2. Cup your hand over the top end of the remote and press 123.
+3. Lift your hand off and press `6`, `9`, `1`, `5` straight away. Number mode lasts about 4 seconds.
+4. Cup your hand over the top end again and press 123 to leave number mode.
+5. Lift your hand off and press Red ●.
+
+#### After the keys
+
+You'll know within a few seconds of the last key, because the box restarts by itself. If it doesn't, the keys didn't work, so switch the box off and on and have another go. It often takes a few tries. See [If nothing happens](/service-mode#if-nothing-happens).
+
+If the TV goes black after the keys and stays that way, carry on to the next step. It usually means the box is in Service Mode and not dead. If the installer then can't find it, unplug the HDMI cable from the box, switch the box off and on at the wall, wait a minute and search again. There's more help in [Black screen](/service-mode#black-screen).
 
 ### 3. Install Freetvbox
 
@@ -186,7 +198,7 @@ You can bring these across from Fetch, even if you closed your Fetch account lon
 
 The recordings move on the same hard drive, so they don't take any extra space. If you skip something now and want it later, open the installer, click **Freetvbox is already on my box** and choose **Bring in recordings or settings**. If you've already picked favourites in Freetvbox, leave the Fetch ones unticked, because they'd replace yours.
 
-There's a [command](#run-commands-later) for it too:
+There's a [command](/command-line) for it too:
 
 ```sh
 freetvbox import-fetch <box-address>
@@ -211,43 +223,7 @@ A paired computer has full control of the box, so only pair one that you trust. 
 
 ## Run commands later
 
-After an install via the command line, the computer has a `freetvbox` command. For example:
-
-```sh
-freetvbox check <box-address>
-```
-
-On Windows, open a new PowerShell window first.
-
-If you don't have the command on macOS or Linux, put the same words after the install command instead:
-
-```sh
-curl -fsSL https://github.com/furey/freetvbox/releases/latest/download/install.sh | sh -s -- check <box-address>
-```
-
-If you don't have the command on Windows, get it like this:
-
-1. Run the [install command](#via-the-command-line).
-2. At its first question, press Ctrl+C. The computer has the `freetvbox` command by then, and nothing on the box has changed.
-3. Open a new PowerShell window and run `freetvbox check <box-address>`.
-
-### Commands
-
-| Command                  | What it does                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| `find`                   | Lists the Fetch and Freetvbox boxes on your network                                         |
-| `check <address>`        | Checks a box                                                                                |
-| `install [address]`      | Installs, repairs or updates                                                                |
-| `bring-in <address>`     | Brings in recordings or settings that are still on the hard drive                           |
-| `import-fetch <address>` | Imports Fetch recordings and settings. Add `--dry-run` to see the list first                |
-| `reset-pin <address>`    | Turns the Settings lock off when you [forget the PIN](/troubleshooting#forgot-your-pin)     |
-| `doctor <address>`       | Prints details for a bug report, with no passwords                                          |
-| `uninstall [address]`    | [Uninstalls](/uninstall#uninstall-from-a-computer) Freetvbox                                |
-| `forget-kept <address>`  | Deletes recordings that an uninstall [kept](/uninstall#delete-kept-recordings)              |
-| `start-fetch [address]`  | Starts the Fetch software on a box with a [dead hard drive](/hard-drive#drive-already-dead) |
-| `update`                 | Updates the command itself                                                                  |
-
-There are [options for these](/building#installer-options), and a way to [install a particular version](/building#set-version).
+The `freetvbox` command does other jobs too, such as a check of the box or a report for a bug. The installer window doesn't put it on your computer. [Command line](/command-line) shows how to get it and what it can do.
 
 ## Box checks
 

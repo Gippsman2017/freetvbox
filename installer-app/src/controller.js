@@ -6,8 +6,8 @@ import path from 'node:path'
 import {createReach} from './reach-controller.js'
 import {createGuiUi} from './gui-ui.js'
 import {choiceWords, NO_RUN_LOG, withRunLog} from '../../installer/src/run-log.js'
-import {describeFailure, markExact} from './advice.js'
-import {drivePlan, installPlan, uninstallPlan, finishPlan, followPlan, bringInPlan, FOLLOW_LABEL,
+import {BUG_REPORT, describeFailure, markExact} from './advice.js'
+import {drivePlan, erasePlan, installPlan, uninstallPlan, finishPlan, followPlan, bringInPlan, FOLLOW_LABEL,
   FETCH_LABEL}
   from '../../installer/src/phases.js'
 import {UNINSTALL_LOST, NOT_RESTARTED} from '../../installer/src/uninstall.js'
@@ -16,10 +16,12 @@ import {anotherBox, sameMac} from '../../installer/src/same-box.js'
 import {withAdvice} from '../../installer/src/ui.js'
 import {READING_DRIVE, TRIAL_FAILED, TRIAL_REVERTED} from '../../installer/src/install.js'
 import {NO_CODE} from '../../installer/src/computer-pairing.js'
-import {DRIVE_GUIDE, shortProblemOf} from '../../installer/src/drive-setup.js'
+import {shortProblemOf} from '../../installer/src/drive-setup.js'
+import {DRIVE_GUIDE, dataLine, eraseAdvice, eraseWarning, eraseWordFor, isDoubtful} from '../../installer/src/drive-words.js'
 import {UNFINISHED} from '../../installer/src/uninstall-target.js'
 import {phoenixNotice} from '../../installer/src/phoenix-dvr.js'
 import {plainWords} from '../../installer/src/reach-words.js'
+import {SETTINGS_CHANGED} from '../../installer/src/fetch-return.js'
 import {NO_SOURCES, fileSource} from '../../installer/src/install-choices.js'
 import {readBackupFile} from '../../installer/src/backup-file.js'
 import {answersFor, answersOf, chosenInstall, installsIn, isInstallKey} from '../../installer/src/source-choice.js'
@@ -112,12 +114,19 @@ export const createController = ({core, appVersion, emit, platform = process.pla
         unfinished: await core.unfinishedInstall(facts.mac)}
     } catch (error) {
       runLog.note(`the box check stopped: ${withoutSecrets(error.message)}`)
-      return {error: {...describeFailure(error), boxProblem: shortProblemOf(error),
+      const failure = describeFailure(error)
+      noteBoxDetails(error)
+      return {error: {...failure, boxProblem: shortProblemOf(error), olderBox: error.olderBox ?? null,
+        hasLog: failure.advice.includes(BUG_REPORT),
+        hasDiscussion: /discussion on GitHub/.test(failure.advice),
         hasGuide: Boolean(error.advice?.includes(DRIVE_GUIDE))}}
     } finally {
       ui.closeShells()
     }
   }
+
+  const noteBoxDetails = (error) =>
+    error.boxDetails?.forEach((line) => runLog.note(withoutSecrets(line)))
 
   const setBackup = ({backup = null, file = null, mac = null}) =>
     Object.assign(state, {backup, backupFile: file, backupMac: mac})
@@ -174,7 +183,9 @@ export const createController = ({core, appVersion, emit, platform = process.pla
       return {}
     } catch (error) {
       state.last.failure = describeFailure(error)
-      return {error: state.last.failure}
+      noteBoxDetails(error)
+      return {error: {...state.last.failure, mustStayOn: codeOf(error) === SETTINGS_CHANGED,
+        hasLog: state.last.failure.advice.includes(BUG_REPORT)}}
     } finally {
       ui.closeShells()
       state.running = false
@@ -231,7 +242,7 @@ export const createController = ({core, appVersion, emit, platform = process.pla
     }})
   }
 
-  const runTask = async ({task, host, mac, action, keep, answers, level, checkAgain,
+  const runTask = async ({task, host, mac, action, keep, answers, level, typed, checkAgain,
     isCarryingOn = false}) => {
     Object.assign(state, {running: true, isWaitStopped: false})
     const ui = withRunLog({runLog, ui: createGuiUi({plan: task.plan, emit, prompt,
@@ -239,7 +250,7 @@ export const createController = ({core, appVersion, emit, platform = process.pla
     const failed = state.last
     state.last = {host, action, ui, failure: null}
     try {
-      if (!['follow', 'bring-in', 'drive'].includes(action)) {
+      if (!['follow', 'bring-in', 'drive', 'erase-drive'].includes(action)) {
         await noteInstall({action, mac, answers, isCarryingOn})
       }
       const target = task.staysPut ? host : await resolveHost({core, host, mac})
@@ -249,7 +260,7 @@ export const createController = ({core, appVersion, emit, platform = process.pla
         await readSourcesAgain({host: target, mac, action, answers})
       }
       const result = await task.work({core, ui, state, host: target, startedAt: host, mac, keep,
-        answers, level, checkAgain, isCarryingOn, appVersion,
+        answers, level, typed, checkAgain, isCarryingOn, appVersion,
         isStopped: () => state.isWaitStopped})
       if (result?.cancelled) {
         if (INSTALLS.includes(action) && !state.canCarryOn) await core.forgetUnfinishedInstall(mac)
@@ -265,6 +276,7 @@ export const createController = ({core, appVersion, emit, platform = process.pla
         return {cancelled: true}
       }
       const failure = describeFailure(error)
+      noteBoxDetails(error)
       state.last.failure = failure
       const isUntouched = INSTALLS.includes(action) && ui.phase() < 1 && !state.canCarryOn
       if (isUntouched) await core.forgetUnfinishedInstall(mac)
@@ -333,14 +345,14 @@ const installWith = async ({core, ui, state, host, mac, chosen}) => {
   return installedView({...result, autoPicks: ui.autoPicks()})
 }
 
-const setUpDriveInBox = async ({core, ui, state, host, mac}) => {
+const setUpDrive = async ({core, ui, state, host, mac, typed}) => {
   const {drive} = state
   if (!drive || !mac || drive.mac !== mac) {
     throw withAdvice(new Error('The hard drive was not checked yet.'),
       'Search for the box again and choose it.')
   }
   state.drive = null
-  return core.setUpEmptyDrive({host, mac, ui, drive})
+  return core.setUpDriveInBox({host, mac, ui, drive, typed})
 }
 
 const uninstallBox = async ({core, ui, host, startedAt, mac, keep, appVersion, isStopped}) => {
@@ -418,7 +430,8 @@ const bringIn = async ({core, ui, state, host, mac, answers, isCarryingOn}) => {
 const UPDATE_TASK = {plan: installPlan, work: updateBox, picksAlone: true}
 
 const TASKS = {
-  drive: {plan: drivePlan, work: setUpDriveInBox},
+  drive: {plan: drivePlan, work: setUpDrive},
+  'erase-drive': {plan: erasePlan, work: setUpDrive},
   install: {...UPDATE_TASK, work: installBox},
   update: UPDATE_TASK,
   repair: UPDATE_TASK,
@@ -487,7 +500,10 @@ const actionFor = ({found, appVersion}) => {
 }
 
 const driveView = ({mac, storage: {drive}}) => ({mac, name: drive.name, isBig: drive.isBig,
-  isUnfinished: drive.state === 'unfinished'})
+  isUnfinished: drive.state === 'unfinished',
+  ...(drive.state === 'used' && {erase: {word: eraseWordFor(drive), contents: dataLine(drive),
+    warning: eraseWarning(drive), advice: eraseAdvice(drive),
+    isDoubtful: isDoubtful(drive), isCut: drive.isCut}})})
 
 export const factsView = (facts) => ({
   model: `Fetch Mighty (${facts.identity?.model ?? facts.model ?? 'unknown'})`,

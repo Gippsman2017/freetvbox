@@ -16,6 +16,8 @@ main() {
   test_requested_address_of_another_network
   test_arp_probe
   test_automatic_again
+  test_port_restart_without_an_address
+  test_port_restart_with_a_dead_client
   [ $failures = 0 ] || { echo "fixed_address_network_test: $failures failures"; exit 1; }
   echo "fixed_address_network_test: all passed with udhcpc of BusyBox 1.21.1"
 }
@@ -111,6 +113,44 @@ test_automatic_again() {
   expect "$(cat /tmp/freetvbox-dhcp/eth0/choice)" automatic "Automatic again"
   expect "$(address)" "$(sed -n 's/^ip=//p' /tmp/freetvbox-dhcp/eth0/lease)" "the lease is back"
   expect "$(reaches_router)" yes "Automatic works"
+}
+
+test_port_restart_without_an_address() {
+  stop_client
+  killall udhcpd
+  ip addr flush dev eth0
+  ip addr add 169.254.7.7/16 dev eth0
+  rm -r /tmp/freetvbox-dhcp/eth0
+  : > /root/freetvbox/dhcp.log
+  udhcpc -i eth0 -b -t 2 -T 1 -A 600 -s $script -p /tmp/freetvbox-udhcpc.pid > /tmp/client.log 2>&1 &
+  sleep 4
+  FREETVBOX_ETHERNET_WAIT=5 sh $repo/freetvboxd/wifi-up.sh > /tmp/wifi-up.log 2>&1 &
+  local watcher=$! tries=0
+  until grep -q 'taking eth0 down and up' /tmp/wifi-up.log || [ $tries -ge 20 ]; do
+    tries=$((tries + 1))
+    sleep 1
+  done
+  ip netns exec home udhcpd -f /tmp/router/conf > /tmp/router/log 2>&1 &
+  wait_for_choice automatic
+  kill $watcher
+  expect "$(grep -c 'taking eth0 down and up' /tmp/wifi-up.log)" 1 "port restart: once"
+  expect "$(reaches_router)" yes "port restart: the network works"
+  expect "$(ip -4 addr show eth0 | grep -c 'inet 169.254.7.7/16')" 1 "port restart: fallback address kept"
+  expect "$(ip route | grep -c '^169.254.0.0/16 dev eth0')" 1 "port restart: fallback route kept"
+}
+
+test_port_restart_with_a_dead_client() {
+  kill "$(cat /tmp/freetvbox-udhcpc.pid)"
+  sleep 1
+  ip addr flush dev eth0
+  ip addr add 169.254.7.7/16 dev eth0
+  rm -r /tmp/freetvbox-dhcp/eth0
+  FREETVBOX_ETHERNET_WAIT=5 sh $repo/freetvboxd/wifi-up.sh > /tmp/wifi-up.log 2>&1 &
+  local watcher=$!
+  wait_for_choice automatic
+  kill $watcher
+  expect "$(reaches_router)" yes "dead client: the network works again"
+  expect "$(pidof udhcpc | wc -w | tr -d ' ')" 1 "dead client: one new client"
 }
 
 start_client() {

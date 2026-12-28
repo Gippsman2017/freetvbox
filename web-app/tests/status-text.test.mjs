@@ -18,6 +18,12 @@ test('a weak signal with errors marks the errors', () => {
   assert.equal(row.errors, '212 errors in the last hour')
 })
 
+test('a signal with many errors is not called strong', () => {
+  const seven = {...group, frequency: 571.5e6, names: '7', weak: false, strength: 56}
+  assert.equal(signalRow({...seven, unsteady: true, errors: 20}, 12).reading, 'Unsteady · 56%')
+  assert.equal(signalRow({...seven, unsteady: false, errors: 2}, 12).reading, 'Strong · 56%')
+})
+
 test('both addresses show, each with its type', () => {
   assert.deepEqual(addressRows({address: '192.168.1.60',
     ethernet: {address: '192.168.1.60', fixed: '192.168.1.60', uses_fixed: true},

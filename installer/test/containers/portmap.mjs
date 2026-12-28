@@ -1,3 +1,4 @@
+import './only-in-container.mjs'
 import dgram from 'node:dgram'
 
 const server = dgram.createSocket('udp4')

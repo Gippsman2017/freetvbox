@@ -34,6 +34,7 @@ export const signalRow = (group, clock, now = Date.now() / 1000) => ({
   reading: readingText(group),
   errors: group.checked && group.locked ? errorsText(group.errors) : '',
   weak: Boolean(group.checked && group.weak),
+  unsteady: Boolean(group.checked && group.unsteady),
   hasErrors: group.errors > 0,
   percent: group.checked && group.locked ? group.strength : 0,
 })
@@ -61,7 +62,12 @@ const checkedText = (group, clock, now) => {
 }
 
 const readingText = (group) => group.checked && group.locked
-  ? `${group.weak ? 'Weak' : 'Strong'} · ${group.strength}%`
+  ? `${signalWord(group)} · ${group.strength}%`
   : 'No reading'
+
+const signalWord = ({weak, unsteady}) => {
+  if (weak) return 'Weak'
+  return unsteady ? 'Unsteady' : 'Strong'
+}
 
 const errorsText = (errors) => errors ? `${countText(errors, 'error')} in the last hour` : 'No errors'

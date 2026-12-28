@@ -1,3 +1,4 @@
+import '../only-in-container.mjs'
 import {test, after} from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync, spawn} from 'node:child_process'

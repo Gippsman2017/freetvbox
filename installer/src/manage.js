@@ -10,7 +10,8 @@ import {snapshotFetchData, planFetchImport, showFetchPlan, applyFetchImport}
 import {deleteKeptSets, listKeptSets} from './kept.js'
 import {laterSources} from './install-choices.js'
 import {bringAcross} from './bring-across.js'
-import {ADMIN_USERNAME, askTvheadend, createClient} from './tvheadend.js'
+import {askOnce} from './http-reply.js'
+import {ADMIN_USERNAME, createClient} from './tvheadend.js'
 import {redactSecrets} from './redact.js'
 import {boxAdminLogin} from './admin-login.js'
 import {showLoginReport} from './login-report.js'
@@ -18,15 +19,18 @@ import {loadPayload, compatFiles} from './payload.js'
 import {assessCompatibility, checkLibrariesOnBox, readIdentity, FINGERPRINT_FILE}
   from './compat-check.js'
 import {buildFingerprint} from './compat.js'
+import {withHiddenValues} from './boot-facts.js'
 import {readBoxDetails} from './failure-report.js'
+import {readSignalReport} from './signal-report.js'
 import {runLibraryCheck} from './library-check.js'
 import {requireSameBox} from './same-box.js'
-import {canGoBackToFetch} from './back-to-fetch.js'
+import {canGoBackToFetch} from './fetch-return.js'
+import {isEraseAgreed} from './drive-words.js'
 import {withAdvice} from './ui.js'
 
 export const status = async ({host}) => {
   const freetvboxd = await freetvboxdStatus({host})
-  const tvheadend = await askTvheadend(`http://${host}:9981/api/serverinfo`,
+  const tvheadend = await askOnce(`http://${host}:9981/api/serverinfo`,
     {signal: AbortSignal.timeout(5000)}).then((r) => r.status).catch(() => null)
   const state = freetvboxd?.mac ? await loadBoxState(freetvboxd.mac) : null
   return {
@@ -45,12 +49,13 @@ export const doctor = async ({host, connect = connectToBox}) => {
   const report = {host, collected: new Date().toISOString()}
   report.box = await box.describeBox(shell)
   report.fingerprint = await box.fingerprint(shell)
-  report.environment = (await box.readEnvironment(shell)).values
+  report.environment = withHiddenValues((await box.readEnvironment(shell)).values)
   report.storage = await box.checkStorage(shell)
   for (const name of ['boot.log', 'boot.previous.log', 'dhcp.log']) {
     report[name] = (await shell.run(`tail -40 ${box.INSTALL_DIR}/${name} 2>/dev/null`)).output
   }
   report.details = await readBoxDetails(shell)
+  report.channels = await readSignalReport({shell})
   report.starts = await startLogs(shell)
   report.updateLog = (await shell.run(`tail -60 ${box.INSTALL_DIR}/update.log 2>/dev/null`)).output
   report.wifiLog = (await shell.run(`tail -40 ${box.DATA_DIR}/wifi.log 2>/dev/null`)).output
@@ -104,8 +109,12 @@ export const check = async ({host, ui, options = {}, onReadingDrive}) => {
   }
 }
 
-export const setUpEmptyDrive = async ({host, mac = null, drive, ui, connect = connectToBox,
-  look = checkBox, readPayload = loadPayload}) => {
+export const setUpDriveInBox = async ({host, mac = null, drive, typed = null, ui,
+  connect = connectToBox, look = checkBox, readPayload = loadPayload}) => {
+  if (drive?.state === 'used' && !isEraseAgreed({drive, typed})) {
+    throw withAdvice(new Error('The word to erase the hard drive wasn\'t typed.'),
+      'Search for the box again and choose it.')
+  }
   const shell = await ui.step(`Connect to the box at ${host}`, () => connect({host, ui}))
   try {
     const facts = await ui.step('Check the box', () => look({shell}))
@@ -113,7 +122,7 @@ export const setUpEmptyDrive = async ({host, mac = null, drive, ui, connect = co
     requireInstallable(await assessCompatibility({shell, facts, ui,
       compat: compatFiles(await readPayload().catch(() => null))}))
     if (!facts.storage.drive) return {freeGb: facts.storage.freeGb}
-    const isSame = ['model', 'sectors', 'state'].every((key) => facts.storage.drive[key] === drive?.[key])
+    const isSame = ['model', 'sectors', 'state', 'print'].every((key) => facts.storage.drive[key] === drive?.[key])
     if (!isSame) {
       throw withAdvice(new Error('The hard drive isn\'t the same as before.'),
         'Search for the box again and check the drive on the screen.')

@@ -158,15 +158,18 @@ export const computerWords = ({platform = process.platform, release = os.release
   if (platform === 'win32') return `${edition} (${release}) ${arch}`
   if (platform !== 'darwin') return `Linux ${release} ${arch}`
   const major = Number(release.split('.')[0])
-  const macOs = major < FIRST_DARWIN_NAMED_BY_YEAR ? major - 9 : major + 1
-  return `macOS ${macOs} (Darwin ${release}) ${arch}`
+  return `macOS ${macOsOf(major)} (Darwin ${release}) ${arch}`
+}
+
+const macOsOf = (darwin) => {
+  if (darwin < 25) return darwin - 9
+  return darwin === 25 ? 26 : darwin
 }
 
 const MAX_FILE_BYTES = 1024 * 1024
 const KEPT_FILES = 20
 const MAX_PENDING = 50
 const COPY_LIMIT = 18000
-const FIRST_DARWIN_NAMED_BY_YEAR = 25
 const OWN_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/
 const OWN_FILE = /^\d{4}-\d\d-\d\d-\d{6}-[a-z-]+\.log$/
 

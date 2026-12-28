@@ -78,7 +78,7 @@ The installer asks which remote you have, then shows the steps for that remote:
 > [!WARNING]<br>
 > Don't press the number keys on the Service Mode screen. They start factory tests, and some of those can erase data on the box.
 
-On a remote with a 123 button, the button sends a code that breaks the sequence, so cover the front of the remote with your hand each time you press it. After Right, cover the remote and press 123, then uncover it and press `6`, `9`, `1`, `5` straight away. The numbers work for about 4 seconds. Cover it again and press 123, then uncover it and press Red.
+On a remote with a 123 button, the button sends a code that breaks the sequence, so cup your hand over the top end of the remote each time you press it. That end is where its signal comes out. After Right, cup the top end and press 123, then take your hand away and press `6`, `9`, `1`, `5` straight away. The numbers work for about 4 seconds. Cup the top end again and press 123, then take your hand away and press Red.
 
 ## Other commands
 
@@ -142,7 +142,7 @@ cd installer && npm test
 
 `installer/test/containers/restore/run.sh` uninstalls with "Keep them", installs again and restores, with the real TVHeadend and the BusyBox version of the box, and compares the series, favourites and remote buttons.
 
-`installer/test/containers/drive/run.sh` tests the set-up of an empty hard drive on image files in a privileged Linux container: drives that must stay untouched, read errors, and a set-up that stops part way. It also mounts, starts from and uninstalls from Fetch drives with one partition and with no partition table. Add `linux/arm/v7` to run it as 32-bit ARM programs. This feature is currently untested on a real drive.
+`installer/test/containers/drive/run.sh` tests the set-up of a hard drive on image files in a privileged Linux container: drives that must stay untouched, read errors, and a set-up that stops part way. `erase.container.mjs` tests the erase of a used drive: Windows, Mac, Linux and network drives, a power cut at each write, a drive that changes after the look, and Fetch drives, which can't be erased. It also mounts, starts from and uninstalls from Fetch drives with one partition and with no partition table. Add `linux/arm/v7` to run it as 32-bit ARM programs. This feature is currently untested on a real drive.
 
 `installer/test/containers/copy/run.sh` builds the small ARM program that receives the files (`installer/receiver`) and sends files to it through the telnet server of BusyBox 1.21.1: broken and silent connections, changed bytes, a full drive, a slow link, and an installer that is stopped or killed. Set `PAYLOAD` to a payload folder to compare its time with the slower way.
 

@@ -4,7 +4,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {spawnSync} from 'node:child_process'
-import {startFetch, boxStateOf, factsCommand, parseFacts, originalOf} from '../src/failed-drive.js'
+import {startFetch, showOlderBoxSteps, boxStateOf, factsCommand, parseFacts, originalOf}
+  from '../src/failed-drive.js'
+import {returnStateCommand} from '../src/fetch-return.js'
 import {TelnetError} from '../src/telnet.js'
 
 const MAC = '0c:56:5c:00:00:01'
@@ -16,7 +18,8 @@ const DEAD_DRIVE = {mac: MAC, uptime: 90, hooked: 1, mounted: 0, running: 0, ret
   staysOn: 0, reachedData: 0, uninstalling: 0, uninstallFailures: '', diskReboots: 1,
   original: STOCK}
 
-const fakeBox = ({facts = {}, copies, flush = 'FLUSH_DONE', failedWrites = 0, dropAt} = {}) => {
+const fakeBox = ({facts = {}, copies, flush = 'FLUSH_DONE', failedWrites = 0, dropAt,
+  state = 'service-mode', model = 'M616T', tuners = 4} = {}) => {
   const box = {
     log: [], writes: [],
     facts: {...DEAD_DRIVE, ...facts},
@@ -28,6 +31,15 @@ const fakeBox = ({facts = {}, copies, flush = 'FLUSH_DONE', failedWrites = 0, dr
     box.log.push(command)
     if (command.startsWith('echo mac=')) {
       return {code: 0, output: Object.entries(box.facts).map(([k, v]) => `${k}=${v}`).join('\n')}
+    }
+    if (command.startsWith('dd if=/dev/mmcblk0p3')) {
+      return {code: 0, output: [model, 'brcm,bcm7439b0', '0000000 162 122 000 000', 'v1.29',
+        'Version 1.0.2077'].join('\n@@\n')}
+    }
+    if (command === returnStateCommand()) return {code: 0, output: `${state}\noriginal=\ncomplete`}
+    if (command.startsWith('cat /sys/class/net/eth0/address')) {
+      return {code: 0, output: [box.facts.mac, 'Version 1.0.2077', 'runlevel=4', String(tuners), '', '1',
+        'absent', 'current', 'current', '10.1.2.3/8'].join('\n@@\n')}
     }
     const partition = /^strings \/dev\/mmcblk0p(\d)/.exec(command)
     if (partition) {
@@ -231,7 +243,10 @@ test('no reply and a refused login each say what to do', async () => {
   await assert.rejects(run(box, {open: fails('connect')}), (error) =>
     /No reply/.test(error.message) && /network cable/.test(error.advice))
   await assert.rejects(run(box, {open: fails('auth')}), /did not accept the logins/)
-  await assert.rejects(run(box, {boxes: []}), /no saved login/)
+  await assert.rejects(run(box, {boxes: []}), (error) => /no saved login/.test(error.message) &&
+    error.advice === 'Nothing was changed. If the box is in Service Mode, add the address from the ' +
+      'top right of the TV: freetvbox start-fetch <address>. If Freetvbox was on the box, use the ' +
+      'computer that installed it.')
 })
 
 test('without an address, the fallback address and the password of that box are used', async () => {
@@ -337,4 +352,113 @@ retry_disk "/dev/sda1 missing" > '${bootLog}'
   assert.equal(boxStateOf(waiting), 'ready')
   assert.deepEqual([waiting.retrying, waiting.staysOn], [true, false])
   fs.rmSync(root, {recursive: true, force: true})
+})
+
+const OLDER = {facts: {hooked: 0, mounted: 1, retrying: 0, diskReboots: '', original: ''}, boxes: []}
+const olderBox = (setup = {}) => fakeBox({...OLDER, ...setup,
+  copies: setup.copies ?? [1, 2].map(() => ({RUNLEVEL: '4', BOLT_VERSION: '1.05.915'}))})
+const runOlder = (box, details) => run(box, {host: '10.1.2.3', boxes: [], ...details})
+const restartsOf = ({log}) => log.filter((command) => command.includes('sleep 2; reboot')).length
+
+test('a box with no memory setting gets one setting and a restart, and a second run only restarts', async () => {
+  const box = olderBox()
+  for (const times of [1, 2]) {
+    assert.deepEqual(await runOlder(box), {mac: MAC, serviceMode: false, isOlderBox: true})
+    assert.deepEqual([box.writes, restartsOf(box), box.closed], [[['RUNLEVEL', '1']], times, times])
+    assert.ok(box.copies.every((copy) => !('MEMCONFIG' in copy)))
+  }
+})
+
+test('--dry-run and a "no" change nothing on a box with no memory setting, twice', async () => {
+  const box = olderBox()
+  for (const _ of [1, 2]) {
+    assert.deepEqual(await runOlder(box, {options: {dryRun: true}}), {dryRun: true})
+    assert.deepEqual(await runOlder(box, {ui: quietUi({confirm: false})}), {cancelled: true})
+  }
+  changedNothing(box)
+  assert.equal(restartsOf(box), 0)
+})
+
+test('a box with no memory setting that is not safe to change is refused', async () => {
+  const BOLT = {BOLT_VERSION: '1.05.915'}
+  const cases = [
+    {copies: [{RUNLEVEL: '4', ...BOLT}, {RUNLEVEL: '1', KERNEL: '2', ...BOLT}]},
+    {copies: [{RUNLEVEL: '4', ...BOLT}, {RUNLEVEL: '4', MEMCONFIG: STOCK, ...BOLT}]},
+    {copies: [1, 2].map(() => ({RUNLEVEL: '4', MEMCONFIG: '', ...BOLT}))},
+    {state: 'service-mode\nours'}, {state: 'service-mode\nrunning'}, {state: ''},
+    {facts: {...OLDER.facts, original: STOCK}},
+  ]
+  for (const setup of cases) {
+    const box = olderBox(setup)
+    for (const _ of [1, 2]) {
+      await assert.rejects(runOlder(box), ({advice}) => /^Nothing was changed\./.test(advice))
+    }
+    changedNothing(box)
+    assert.equal(restartsOf(box), 0)
+  }
+})
+
+test('a box with no memory setting that is not a Fetch Mighty is refused before the plan', async () => {
+  for (const setup of [{model: 'X100T'}, {tuners: 2}, {model: ''}]) {
+    const box = olderBox(setup)
+    let questions = 0
+    const ui = {...quietUi({onConfirm: () => { questions += 1 }}), title: () => { questions += 1 }}
+    for (const options of [{}, {dryRun: true}]) {
+      await assert.rejects(runOlder(box, {ui, options}), ({message, advice}) =>
+        /cannot use this box/.test(message) && /Nothing was changed\./.test(advice))
+    }
+    changedNothing(box)
+    assert.deepEqual([questions, restartsOf(box)], [0, 0])
+  }
+})
+
+test('a write that stopped between the two copies is finished by the next run', async () => {
+  const box = olderBox({copies: ['1', '4'].map((RUNLEVEL) => ({RUNLEVEL, BOLT_VERSION: '1.05.915'}))})
+  assert.equal((await runOlder(box)).isOlderBox, true)
+  assert.deepEqual([box.writes, restartsOf(box)], [[['RUNLEVEL', '1']], 1])
+})
+
+test('a box that got a memory setting on the way back is left on, twice', async () => {
+  const box = olderBox({copies: [1, 2].map(() => ({RUNLEVEL: '1', MEMCONFIG: STOCK}))})
+  for (const _ of [1, 2]) {
+    await assert.rejects(runOlder(box), ({advice}) => /^Leave the box on\. Don't switch it off/.test(advice))
+  }
+  changedNothing(box)
+})
+
+test('the plan warns that an update can close Service Mode before the question', async () => {
+  const lines = []
+  const add = (text) => lines.push(text)
+  await runOlder(olderBox(), {ui: {...quietUi({confirm: false, onConfirm: () => add('QUESTION')}), info: add}})
+  const at = lines.findIndex((line) => /can also close Service Mode/.test(line))
+  assert.ok(at >= 0 && at < lines.indexOf('QUESTION'))
+})
+
+test('a saved original or --service-mode keeps the usual refusal', async () => {
+  for (const details of [{boxes: [KNOWN]}, {options: {serviceMode: true}}]) {
+    const box = olderBox()
+    await assert.rejects(runOlder(box, details), ({advice}) => /^Nothing was changed\./.test(advice))
+    changedNothing(box)
+  }
+})
+
+test('a write that does not stick, or a closed connection, never restarts a box with no memory setting', async () => {
+  for (const setup of [{failedWrites: 99}, {dropAt: 'RUNLEVEL'}]) {
+    const box = olderBox(setup)
+    for (const _ of [1, 2]) {
+      await assert.rejects(runOlder(box), ({advice}) => /^Switch the box off and on at the wall\./.test(advice))
+    }
+    assert.deepEqual([box.writes, restartsOf(box), box.closed], [[], 0, 2])
+  }
+})
+
+test('the steps after it end with the install, and name the report for a second stop', () => {
+  const lines = []
+  showOlderBoxSteps({ui: {info: (text) => lines.push(text), title: (text) => lines.push(text)}})
+  const steps = lines.filter((line) => /^\d\. /.test(line))
+  assert.match(steps[0], /network cable/)
+  assert.match(steps[1], /don’t switch the box off/)
+  assert.deepEqual(steps.slice(2), ['3. If you see no update, leave the box on for an hour.',
+    '4. Put the box in Service Mode again.', '5. Run "freetvbox install" again.'])
+  assert.match(lines.at(-1), /freetvbox doctor <address>/)
 })

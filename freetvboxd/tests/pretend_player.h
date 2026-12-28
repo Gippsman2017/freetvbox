@@ -66,7 +66,16 @@ struct pretend_growth {
   int other_library;
 };
 
+struct pretend_opening {
+  int64_t takes_ms;
+  int ends_at_once;
+};
+
 void pretend_grow(struct pretend_growth growth);
+void pretend_look_slowly(int64_t look_ms);
+void pretend_open(struct pretend_opening opening);
+void pretend_say_opening(int64_t for_ms);
+void pretend_say_opening_at_each_seek(int64_t for_ms);
 void pretend_player_begin(unsigned traits);
 void pretend_player_look(struct pretend_truth *truth);
 int64_t pretend_oldest_ms(void);

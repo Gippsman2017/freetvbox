@@ -6,6 +6,7 @@ import FilmPlayer from './FilmPlayer.vue'
 import GameController from './GameController.vue'
 import HeroGlow from './HeroGlow.vue'
 import NavWordmark from './NavWordmark.vue'
+import ServiceModeKeys from './ServiceModeKeys.vue'
 import SourceCard from './SourceCard.vue'
 import TvFrame from './TvFrame.vue'
 import { realignHashAfterReflow } from './hashRealign.js'
@@ -24,6 +25,7 @@ export default {
     app.component('Diagram', Diagram)
     app.component('FilmPlayer', FilmPlayer)
     app.component('GameController', GameController)
+    app.component('ServiceModeKeys', ServiceModeKeys)
     app.component('SourceCard', SourceCard)
     app.component('TvFrame', TvFrame)
   },

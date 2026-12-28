@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {createGuiUi, guiQuestion, promptCopy, PROGRESS_MS} from '../src/gui-ui.js'
 import {applyFetchImport} from '../../installer/src/fetch-import.js'
-import {drivePlan, installPlan, uninstallPlan, finishPlan, followPlan, bringInPlan, phaseOfLabel,
+import {drivePlan, erasePlan, installPlan, uninstallPlan, finishPlan, followPlan, bringInPlan, phaseOfLabel,
   LABELS_WITHOUT_PHASE, FOLLOW_LABEL, FETCH_LABEL} from '../../installer/src/phases.js'
 import {StepError} from '../../installer/src/ui.js'
 import {showProgress} from '../../installer/src/search-progress.js'
@@ -42,7 +42,7 @@ test('every step label that the app can show has a phase', () => {
   const labels = stepLabels()
   assert.ok(labels.length > 30, `found ${labels.length}`)
   const unmapped = labels.filter((label) =>
-    [drivePlan, installPlan, uninstallPlan, finishPlan, bringInPlan].every((plan) =>
+    [drivePlan, erasePlan, installPlan, uninstallPlan, finishPlan, bringInPlan].every((plan) =>
       phaseOfLabel({plan, label}) === null) &&
     !LABELS_WITHOUT_PHASE.some((pattern) => pattern.test(label)))
   assert.deepEqual(unmapped, [])

@@ -36,6 +36,7 @@ static struct wifi_scan latest;
 static pthread_mutex_t scan_lock = PTHREAD_MUTEX_INITIALIZER;
 static char scan_output[SCAN_OUTPUT_LIMIT];
 
+static int saved_setting(const char *label, char *out, size_t size);
 static void *scan_thread(void *argument);
 static void publish(const struct wifi_network *networks, int count);
 static int read_command(const char *command, char *out, size_t size);
@@ -113,15 +114,26 @@ int wifi_scan_parse(const char *text, struct wifi_network *networks, int limit) 
 }
 
 int wifi_saved_ssid(char *out, size_t size) {
+  return saved_setting("ssid=", out, size);
+}
+
+int wifi_saved_secured(void) {
+  char security[16];
+  saved_setting("security=", security, sizeof security);
+  return strcmp(security, "open") != 0;
+}
+
+static int saved_setting(const char *label, char *out, size_t size) {
+  const size_t label_length = strlen(label);
   out[0] = 0;
   FILE *file = fopen(CONF_FILE, "r");
   if (!file) return 1;
   char line[128];
   int found = 0;
   while (!found && fgets(line, sizeof line, file)) {
-    if (strncmp(line, "ssid=", 5)) continue;
+    if (strncmp(line, label, label_length)) continue;
     line[strcspn(line, "\r\n")] = 0;
-    snprintf(out, size, "%s", line + 5);
+    snprintf(out, size, "%s", line + label_length);
     found = 1;
   }
   fclose(file);

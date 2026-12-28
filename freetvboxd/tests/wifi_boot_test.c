@@ -12,6 +12,7 @@ struct box {
   char attempt[PATH_TEXT];
   char interface[PATH_TEXT];
   char started_this_boot[PATH_TEXT];
+  char retried[PATH_TEXT];
   struct wifi_boot_paths paths;
 };
 
@@ -25,6 +26,8 @@ static void test_restart_in_same_boot_never_loads_twice(void);
 static void test_restart_after_load_keeps_enabled(void);
 static void test_stuck_box_recovers(void);
 static void test_hang_every_time_alternates(void);
+static void test_retry_after_a_skipped_boot(void);
+static void test_unfinished_retry_waits_for_a_good_load(void);
 static void open_box(struct box *box);
 static void close_box(struct box *box);
 static void new_boot(struct box *box);
@@ -39,6 +42,8 @@ int main(void) {
   test_restart_after_load_keeps_enabled();
   test_stuck_box_recovers();
   test_hang_every_time_alternates();
+  test_retry_after_a_skipped_boot();
+  test_unfinished_retry_waits_for_a_good_load();
   if (failures) {
     printf("WIFI BOOT TEST FAILED %d\n", failures);
     return 1;
@@ -143,6 +148,41 @@ static void test_hang_every_time_alternates(void) {
   close_box(&box);
 }
 
+static void test_retry_after_a_skipped_boot(void) {
+  const char *test = "retry after a skipped boot";
+  struct box box;
+  open_box(&box);
+  make(box.attempt);
+  expect(wifi_boot_begin(&box.paths) == WIFI_BOOT_SKIP_AFTER_UNFINISHED_LOAD, test, "skipped");
+  expect(wifi_boot_retry(&box.paths) == WIFI_BOOT_LOAD, test, "loads in the same boot");
+  expect(exists(box.attempt) && exists(box.retried), test, "marked during the load");
+  make(box.interface);
+  wifi_boot_finish(&box.paths);
+  expect(exists(box.enabled) && !exists(box.attempt) && !exists(box.retried), test,
+    "marks gone after the load");
+  expect(wifi_boot_retry(&box.paths) == WIFI_BOOT_ALREADY_LOADED, test, "loads once");
+  close_box(&box);
+}
+
+static void test_unfinished_retry_waits_for_a_good_load(void) {
+  const char *test = "unfinished retry";
+  struct box box;
+  open_box(&box);
+  make(box.attempt);
+  wifi_boot_begin(&box.paths);
+  wifi_boot_retry(&box.paths);
+  new_boot(&box);
+  expect(wifi_boot_begin(&box.paths) == WIFI_BOOT_SKIP_AFTER_UNFINISHED_LOAD, test,
+    "the next boot skips");
+  expect(wifi_boot_retry(&box.paths) == WIFI_BOOT_SKIP_AFTER_UNFINISHED_LOAD, test,
+    "no second retry");
+  new_boot(&box);
+  expect(wifi_boot_begin(&box.paths) == WIFI_BOOT_LOAD, test, "the boot after loads as usual");
+  wifi_boot_finish(&box.paths);
+  expect(!exists(box.retried), test, "a finished load allows a retry again");
+  close_box(&box);
+}
+
 static void open_box(struct box *box) {
   snprintf(box->directory, sizeof box->directory, "/tmp/wifi-boot-test-XXXXXX");
   if (!mkdtemp(box->directory)) {
@@ -154,8 +194,10 @@ static void open_box(struct box *box) {
   snprintf(box->interface, sizeof box->interface, "%s/wlan0", box->directory);
   snprintf(box->started_this_boot, sizeof box->started_this_boot, "%s/started",
     box->directory);
+  snprintf(box->retried, sizeof box->retried, "%s/wifi.retried", box->directory);
   box->paths = (struct wifi_boot_paths){.enabled = box->enabled, .attempt = box->attempt,
-    .interface = box->interface, .started_this_boot = box->started_this_boot};
+    .interface = box->interface, .started_this_boot = box->started_this_boot,
+    .retried = box->retried};
 }
 
 static void close_box(struct box *box) {
@@ -163,6 +205,7 @@ static void close_box(struct box *box) {
   unlink(box->attempt);
   unlink(box->interface);
   unlink(box->started_this_boot);
+  unlink(box->retried);
   rmdir(box->directory);
 }
 

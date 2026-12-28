@@ -1,3 +1,4 @@
+import '../only-in-container.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -346,7 +347,7 @@ test('the format of the tool near the age of the one on the box is known as a wh
   fs.rmSync(image)
 })
 
-test('the set-up of an empty drive still refuses a whole drive with XFS', async () => {
+test('a whole drive with XFS has no set-up and no erase', async () => {
   const image = makeImage({build: wholeDisk})
   const before = hashOf(image)
   const drive = pluggedIn({image})
@@ -356,7 +357,7 @@ test('the set-up of an empty drive still refuses a whole drive with XFS', async 
       const {status, stdout} = spawnSync('/bin/sh', ['-c', command], {encoding: 'utf8', env: {PATH: BOX_PATH}})
       return {code: status, output: stdout.trim()}
     }, upload: async ({path: target}) => fs.writeFileSync(target, script)}
-    await assert.rejects(inspectDrive({shell, pollMs: 50}), {code: 'drive-not-empty'})
+    await assert.rejects(inspectDrive({shell, pollMs: 50}), {code: 'drive-keep-drive'})
   } finally {
     drive.pullOut()
   }

@@ -1,4 +1,5 @@
 import * as box from './box.js'
+import {withoutBody} from './http-reply.js'
 
 export const INSTALL_HOLD_FILE = `${box.DATA_DIR}/installing`
 export const HEARTBEAT_MS = 30000
@@ -57,4 +58,4 @@ export const createTvHold = ({shell, beatMs = HEARTBEAT_MS, call = callBox}) => 
 }
 
 const callBox = ({host, action}) => fetch(`http://${host}:9990/install-hold/${action}`,
-  {signal: AbortSignal.timeout(CALL_TIMEOUT_MS)}).catch(() => null)
+  {signal: AbortSignal.timeout(CALL_TIMEOUT_MS)}).then(withoutBody).catch(() => null)

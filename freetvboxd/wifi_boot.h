@@ -6,6 +6,7 @@ struct wifi_boot_paths {
   const char *attempt;
   const char *interface;
   const char *started_this_boot;
+  const char *retried;
 };
 
 enum wifi_boot_step {
@@ -17,6 +18,7 @@ enum wifi_boot_step {
 };
 
 enum wifi_boot_step wifi_boot_begin(const struct wifi_boot_paths *paths);
+enum wifi_boot_step wifi_boot_retry(const struct wifi_boot_paths *paths);
 void wifi_boot_finish(const struct wifi_boot_paths *paths);
 const char *wifi_boot_step_name(enum wifi_boot_step step);
 

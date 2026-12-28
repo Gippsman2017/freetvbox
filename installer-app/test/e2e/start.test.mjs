@@ -150,3 +150,80 @@ test('a page that stops during a run leaves the run alone, and the window loads 
     await app.close().catch(() => null)
   }
 })
+
+const throwInMain = (app, error) => app.evaluate((_electron, {message, code, stack}) => {
+  setTimeout(() => {
+    throw Object.assign(new Error(message), {code}, stack && {stack})
+  })
+}, error)
+
+const readClipboard = (app) => app.evaluate(({clipboard}) => clipboard.readText())
+
+test('a known harmless error in the main process is only in the log, and the app goes on', async (t) => {
+  const {userData, env} = await prepare(t)
+  const app = await electron.launch({executablePath: electronPath, args: [appDir], env})
+  try {
+    const page = await app.firstWindow()
+    await waitForLog({userData, text: HAS_DRAWN})
+    await throwInMain(app, {message: 'x', code: 'ERR_ASSERTION', stack: 'AssertionError\n' +
+      '    at Parser.finish (node:internal/deps/undici/undici:7433:9)'})
+    const log = await waitForLog({userData, text: /harmless/})
+    assert.match(log, /ERR_ASSERTION\n\s+at Parser\.finish/)
+    assert.doesNotMatch(log, /Dialog:/)
+    await page.click('[data-action="begin"]')
+    assert.equal(await page.textContent('h1'), 'Before you start')
+  } finally {
+    await app.close()
+  }
+})
+
+test('another error in the main process shows a plain message, and Copy the details copies the log', async (t) => {
+  const {userData, env} = await prepare(t, {FREETVBOX_DIALOG_ANSWER: '0'})
+  const app = await electron.launch({executablePath: electronPath, args: [appDir], env})
+  try {
+    const page = await app.firstWindow()
+    await waitForLog({userData, text: HAS_DRAWN})
+    const raw = await app.evaluate(({dialog}) => {
+      globalThis.rawDialogs = 0
+      dialog.showErrorBox = () => { globalThis.rawDialogs += 1 }
+      return process.listenerCount('uncaughtException')
+    })
+    assert.ok(raw > 1)
+    await throwInMain(app, {message: 'list is not iterable'})
+    const log = await waitForLog({userData, text: /Dialog answer: Copy the details/})
+    assert.match(log, /What happened: list is not iterable/)
+    assert.match(log, /Dialog: The installer had an error\. \[Copy the details \/ Close the installer \/ Continue\]/)
+    assert.equal(log.match(/Dialog:/g).length, 1)
+    assert.match(await readClipboard(app), /What happened: list is not iterable/)
+    assert.equal(await app.evaluate(() => globalThis.rawDialogs), 0)
+    await page.click('[data-action="begin"]')
+    assert.equal(await page.textContent('h1'), 'Before you start')
+  } finally {
+    await app.close()
+  }
+})
+
+test('Close the installer in that message closes the app', async (t) => {
+  const {userData, env} = await prepare(t, {FREETVBOX_DIALOG_ANSWER: '1'})
+  const app = await electron.launch({executablePath: electronPath, args: [appDir], env})
+  await waitForLog({userData, text: HAS_DRAWN})
+  const closed = app.waitForEvent('close')
+  await throwInMain(app, {message: 'list is not iterable'})
+  await closed
+  assert.match(await readLog(userData), /Dialog answer: Close the installer/)
+})
+
+test('during a run that message has no button that closes the app', async (t) => {
+  const {userData, env} = await prepare(t, {FREETVBOX_DIALOG_ANSWER: '1', FREETVBOX_FAKE_STEP_MS: '300'})
+  const app = await electron.launch({executablePath: electronPath, args: [appDir], env})
+  try {
+    const page = await app.firstWindow()
+    await waitForLog({userData, text: HAS_DRAWN})
+    await startInstall(page)
+    await throwInMain(app, {message: 'list is not iterable'})
+    const log = await waitForLog({userData, text: /Dialog answer: Continue/})
+    assert.match(log, /Dialog: The installer had an error\. \[Copy the details \/ Continue\]/)
+  } finally {
+    app.process().kill('SIGKILL')
+  }
+})

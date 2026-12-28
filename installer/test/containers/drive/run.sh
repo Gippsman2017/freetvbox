@@ -9,7 +9,8 @@ image=freetvbox-drive-$suffix
 
 docker build -q --platform "$platform" -t "$shell_image" "$repo/tools/box-shell" > /dev/null
 docker build -q --platform "$platform" --build-arg BOX_SHELL="$shell_image" -t "$image" "$here" > /dev/null
-docker run --rm --init --privileged --platform "$platform" -v "$repo:/v:ro" "$image" \
+docker run --rm --init -e FREETVBOX_TEST_CONTAINER=1 --privileged --platform "$platform" -v "$repo:/v:ro" "$image" \
   node --test --test-concurrency=1 --test-reporter=spec --test-name-pattern="${2:-.}" /v/installer/test/containers/drive/drive.container.mjs \
+  /v/installer/test/containers/drive/erase.container.mjs \
   /v/installer/test/containers/drive/whole-disk.container.mjs
-docker run --rm --init --privileged --platform "$platform" -v "$repo:/v:ro" "$image" sh /v/freetvboxd/tests/dead_disk_test.sh
+docker run --rm --init -e FREETVBOX_TEST_CONTAINER=1 --privileged --platform "$platform" -v "$repo:/v:ro" "$image" sh /v/freetvboxd/tests/dead_disk_test.sh

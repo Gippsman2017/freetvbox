@@ -170,7 +170,12 @@ static void test_stop_and_channel(void) {
 
 static void test_recording_after_its_end(void) {
   play_recording(PRETEND_LENGTH_MS - 5 * SECOND);
-  pass(20 * SECOND);
+  struct pretend_truth truth = {0};
+  for (int looks = 0; !truth.over && looks < 20 * SECOND / LOOK_MS; looks++) {
+    pass(LOOK_MS);
+    pretend_player_look(&truth);
+  }
+  expect(truth.over, "the recording reaches its last picture");
   player_skip(-60);
   pass(TOLD_LIMIT_MS);
   const int64_t wanted_ms = PRETEND_LENGTH_MS - 60 * SECOND;

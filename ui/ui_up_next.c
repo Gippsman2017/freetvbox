@@ -28,17 +28,22 @@ static lv_timer_t *timer;
 static char watching_uuid[UI_TEXT];
 static char next_uuid[UI_TEXT];
 static int armed;
+static int last_position;
+static int last_length;
 static int shown;
 static uint32_t shown_at;
 static int counting;
 static int locked;
 static int elapsed_ms;
+static int waited_ms;
 static int automatic = 1;
 static int played_in_row;
 static int playing_all;
 static int all_with_watched;
 static char expected_uuid[UI_TEXT];
 
+static int still_records(void);
+static int offer_next(void);
 static const struct ui_recording *next_episode(void);
 static void build_card(void);
 static lv_obj_t *single_line(const lv_font_t *font, uint32_t colour);
@@ -52,6 +57,7 @@ static void render_hints(void);
 static void fit(lv_obj_t *label, const char *text);
 static int next_locked(const struct ui_recording *next);
 static void tick(lv_timer_t *unused);
+static void wait_for_ok(void);
 static void stop_timer(void);
 static int covered(void);
 static void play_next(void);
@@ -78,17 +84,34 @@ void ui_up_next_watch(const char *uuid) {
   if (strcmp(uuid, expected_uuid)) playing_all = 0;
   snprintf(watching_uuid, sizeof watching_uuid, "%s", uuid);
   armed = 1;
+  last_position = 0;
+  last_length = 0;
 }
 
 int ui_up_next_progress(int position_seconds, int length_seconds) {
+  last_position = position_seconds;
+  last_length = length_seconds;
   if (!watching_uuid[0] || shown) return 0;
   if (!armed) {
     armed = ui_up_next_rearmed(position_seconds, length_seconds);
     return 0;
   }
-  if (!ui_up_next_at_end(position_seconds, length_seconds)) return 0;
+  return ui_up_next_at_end(position_seconds, length_seconds) && !still_records() && offer_next();
+}
+
+void ui_up_next_recording_ended(void) {
+  const int offers = watching_uuid[0] && armed && !shown &&
+    ui_up_next_ended_near(last_position, last_length);
+  if (offers) offer_next();
+}
+
+static int still_records(void) {
   const struct ui_recording *current = ui_recordings_find(watching_uuid);
-  if (!current || current->recording_now) return 0;
+  return current && current->recording_now;
+}
+
+static int offer_next(void) {
+  if (!ui_recordings_find(watching_uuid)) return 0;
   armed = 0;
   const struct ui_recording *next = next_episode();
   if (!next) return 0;
@@ -128,10 +151,7 @@ void ui_up_next_recordings_changed(void) {
     return;
   }
   locked = next_locked(next);
-  if (locked && counting) {
-    counting = 0;
-    stop_timer();
-  }
+  if (locked) counting = 0;
   render();
 }
 
@@ -202,11 +222,12 @@ static void offer(const struct ui_recording *next) {
   counting = ui_up_next_counts_down(automatic || playing_all, locked,
     playing_all ? 0 : played_in_row);
   elapsed_ms = 0;
+  waited_ms = 0;
   if (!shown) shown_at = lv_tick_get();
   shown = 1;
   render();
   lv_obj_remove_flag(tint, LV_OBJ_FLAG_HIDDEN);
-  if (counting) timer = lv_timer_create(tick, TICK_MS, NULL);
+  timer = lv_timer_create(tick, TICK_MS, NULL);
 }
 
 static void hide(void) {
@@ -270,7 +291,11 @@ static int next_locked(const struct ui_recording *next) {
 
 static void tick(lv_timer_t *unused) {
   (void)unused;
-  if (!shown || !counting || covered()) return;
+  if (!shown || covered()) return;
+  if (!counting) {
+    wait_for_ok();
+    return;
+  }
   elapsed_ms += TICK_MS;
   if (elapsed_ms < COUNTDOWN_MS) {
     render_countdown();
@@ -278,6 +303,14 @@ static void tick(lv_timer_t *unused) {
   }
   played_in_row++;
   play_next();
+}
+
+static void wait_for_ok(void) {
+  if (!ui_recording_over()) return;
+  waited_ms += TICK_MS;
+  if (waited_ms < UP_NEXT_WAIT_SECONDS * 1000) return;
+  hide();
+  ui_leave_ended_recording();
 }
 
 static void stop_timer(void) {

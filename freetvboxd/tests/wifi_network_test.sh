@@ -30,6 +30,24 @@ main() {
   test_self_check
   test_cable_out_and_in_with_a_fixed_address
   test_requested_address
+  test_join_waits_for_the_driver_load
+  test_join_with_a_finished_load_does_not_wait
+  test_join_after_a_load_that_never_finishes
+  test_cable_is_watched_without_wlan0
+  test_wlan0_that_comes_late_joins
+  test_cable_is_watched_without_wifi_settings
+  test_port_without_an_address_restarts_with_growing_gaps
+  test_port_with_an_address_is_left_alone
+  test_new_address_starts_the_gaps_again
+  test_port_is_left_alone_while_a_computer_uses_the_fallback_address
+  test_port_with_no_cable_is_left_alone_on_wifi
+  test_port_with_no_cable_and_no_wifi_is_left_alone
+  test_cable_that_comes_back_gets_an_address
+  test_port_that_is_down_comes_up
+  test_first_cable_on_a_wifi_box_gets_the_full_wait
+  test_port_waits_after_a_computer_stops_using_the_fallback_address
+  test_port_restart_starts_a_dead_dhcp_client
+  test_port_restart_keeps_a_running_dhcp_client
   [ $failures = 0 ] || { echo "wifi_network_test: $failures failures"; exit 1; }
   echo "wifi_network_test: all passed"
 }
@@ -323,7 +341,8 @@ test_requested_address() {
     sed -n '/^requested_address() {/,/^}/p' $starter > $part
     cmp -s $part $root/wanted.part
     expect $? 0 "$(basename $starter): the same requested_address"
-    expect "$(grep -c 'requested_address [ew]' $starter)" 1 "$(basename $starter): udhcpc asks for it"
+    expect "$(grep -c 'requested_address [ew]' $starter)" "$(grep -c 'udhcpc -i' $starter)" \
+      "$(basename $starter): udhcpc asks for it"
   done
   fixed "eth0=192.168.1.60\nwlan0=192.168.1.61"
   expect "$(. $root/wanted.part; requested_address eth0)" "-r 192.168.1.60" "Ethernet asks"
@@ -335,6 +354,272 @@ test_requested_address() {
   rm $root/fixed.conf
   expect "$(. $root/wanted.part; requested_address eth0)" "" "no setting: not asked for"
 }
+
+test_join_waits_for_the_driver_load() {
+  driver_setup 00:90:4c:d4:00:00
+  : > $root/data/wifi.attempt
+  at 106 "mv $root/data/wifi.attempt $root/data/wifi.enabled"
+  watch_until 112
+  expect "$(sort -u $root/wl.loads)" finished "load running: Wi-Fi left alone"
+  expect "$(joins)" 1 "load finished: joins"
+}
+
+test_join_with_a_finished_load_does_not_wait() {
+  driver_setup 00:90:4c:12:34:56
+  : > $root/data/wifi.enabled
+  watch_until 101
+  expect "$(joins)" 1 "real address with the start of the placeholder: joins at once"
+}
+
+test_join_after_a_load_that_never_finishes() {
+  driver_setup 00:90:4c:d4:00:00
+  : > $root/data/wifi.attempt
+  watch_until 119
+  expect "$(joins)" 0 "load never finishes: no join for 20 s"
+  watch_until 125
+  expect "$(joins)" 1 "load never finishes: joins after the wait"
+}
+
+test_cable_is_watched_without_wlan0() {
+  driver_setup 00:90:4c:d4:00:00
+  rm -r $root/wlan0
+  : > $root/data/wifi.enabled
+  carrier 1
+  lease eth0 192.168.1.41 192.168.1.1 "192.168.1.1"
+  at 400 "echo 0 > $root/carrier"
+  at 410 "echo 1 > $root/carrier"
+  watch_until 420 5
+  expect "$(grep -c 'NO wlan0 after 120 s' $root/out)" 1 "no wlan0: noted once"
+  expect "$(grep -c 'ETHERNET disconnected' $root/out)" 1 "no wlan0: cable out is seen"
+  expect "$(grep -c 'ETHERNET connected' $root/out)" 2 "no wlan0: cable in is seen"
+  expect "$(joins)" 0 "no wlan0: no join"
+}
+
+test_wlan0_that_comes_late_joins() {
+  driver_setup bc:14:ef:00:00:01
+  mv $root/wlan0 $root/later
+  : > $root/data/wifi.enabled
+  at 400 "mv $root/later $root/wlan0"
+  watch_until 410 5
+  expect "$(joins)" 1 "wlan0 after 300 s: joins"
+}
+
+test_cable_is_watched_without_wifi_settings() {
+  driver_setup bc:14:ef:00:00:01
+  rm $root/data/wifi.conf
+  : > $root/data/wifi.enabled
+  carrier 1
+  watch_until 130 5
+  expect "$(grep -c 'NO Wi-Fi settings yet' $root/out)" 1 "no settings: noted once"
+  expect "$(grep -c 'ETHERNET connected' $root/out)" 1 "no settings: cable seen"
+  wifi_conf "ssid=Home\npsk=secret99\nsecurity=wpa2\ncipher=\n"
+  watch_until 135
+  expect "$(joins)" 1 "settings saved: joins"
+}
+
+test_port_without_an_address_restarts_with_growing_gaps() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 1
+  watch_until 219
+  expect "$(port_restarts)" 0 "no address for 119 s: left alone"
+  watch_until 500 5
+  expect "$(port_restarts)" 2 "no address: down and up after 120 s and 240 s more"
+  expect "$(grep -A1 'eth0 down' $root/ip.calls | sed -n 2p)" "link set eth0 up" "port comes up again"
+  expect "$(grep -c 'ETHERNET connected' $root/out)" 3 "DHCP asks again after each"
+  watch_until 9400 20
+  expect "$(port_restarts)" 8 "no address: at most every 30 minutes later on"
+}
+
+test_port_with_an_address_is_left_alone() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 1
+  lease eth0 192.168.1.41 192.168.1.1 "192.168.1.1"
+  watch_until 2000 10
+  expect "$(port_restarts)" 0 "with an address: left alone"
+}
+
+test_new_address_starts_the_gaps_again() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 1
+  at 300 "mkdir -p $root/dhcp/eth0; echo 192.168.1.41/24 > $root/dhcp/eth0/address"
+  at 320 "rm $root/dhcp/eth0/address"
+  watch_until 445 5
+  expect "$(port_restarts)" 2 "address lost later: 120 s again, not 240 s"
+}
+
+test_port_is_left_alone_while_a_computer_uses_the_fallback_address() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 1
+  echo '   1: A252FEA9:0017 0100FEA9:C001 01 00000000:00000000' > $root/tcp
+  watch_until 400 5
+  expect "$(port_restarts)" 0 "telnet on the fallback address: left alone"
+  echo '   1: 0000000000000000FFFF0000A252FEA9:0016 0000000000000000FFFF00000100FEA9:C001 01 0' > $root/tcp
+  watch_until 400 5
+  expect "$(port_restarts)" 0 "SSH on the fallback address: left alone"
+  echo '   1: A252FEA9:0017 00000000:0000 0A 00000000:00000000' > $root/tcp
+  watch_until 400 5
+  expect "$(port_restarts)" 1 "only a listener on the fallback address: restarts the port"
+}
+
+test_port_with_no_cable_is_left_alone_on_wifi() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 0
+  lease wlan0 192.168.1.51 192.168.1.1 "192.168.1.1"
+  watch_until 2000 10
+  expect "$(port_restarts)" 0 "Wi-Fi only: Ethernet port left alone"
+}
+
+test_port_with_no_cable_and_no_wifi_is_left_alone() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 0
+  watch_until 9400 20
+  expect "$(port_restarts)" 0 "no cable and no Wi-Fi: Ethernet port left alone"
+  expect "$(ethernet_clients)" 0 "no cable and no Wi-Fi: no DHCP client started"
+}
+
+test_cable_that_comes_back_gets_an_address() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 0
+  sh -c "trap 'echo told > $root/told; exit' USR1; while :; do /bin/sleep 0.1; done" &
+  echo $! > $root/ethernet.pid
+  at 5000 "echo 1 > $root/carrier"
+  watch_until 5100 5
+  expect "$(grep -c 'ETHERNET connected' $root/out)" 1 "cable back: seen"
+  /bin/sleep 0.3
+  expect "$(cat $root/told 2>/dev/null)" told "cable back: the DHCP client asks again"
+  kill $! 2>/dev/null
+  expect "$(port_restarts)" 0 "cable back: the port gets 120 s first"
+  carrier 0
+  watch_until 5125 5
+  expect "$(port_restarts)" 1 "cable back with no address: down and up after 120 s"
+  expect "$(ethernet_clients)" 1 "cable back with no address: a dead DHCP client starts again"
+}
+
+test_port_that_is_down_comes_up() {
+  driver_setup bc:14:ef:00:00:01
+  rm -f $root/carrier
+  watch_until 240 5
+  expect "$(grep -c '^link set eth0 up' $root/ip.calls)" 1 "a port that is down: comes up"
+}
+
+test_first_cable_on_a_wifi_box_gets_the_full_wait() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 0
+  at 110 "mkdir -p $root/dhcp/wlan0; echo 192.168.1.51/24 > $root/dhcp/wlan0/address"
+  at 5000 "echo 1 > $root/carrier"
+  watch_until 5110 5
+  expect "$(port_restarts)" 0 "first cable on a Wi-Fi box: left alone for 120 s"
+  rm $root/dhcp/wlan0/address
+  carrier 0
+  watch_until 5135 5
+  expect "$(port_restarts)" 1 "first cable with no address: down and up after 120 s"
+}
+
+test_port_waits_after_a_computer_stops_using_the_fallback_address() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 1
+  at 1000 ": > $root/tcp"
+  fallback_connection
+  watch_until 1110 5
+  expect "$(port_restarts)" 0 "SSH closed: left alone for 120 s"
+  fallback_connection
+  watch_until 1135 5
+  expect "$(port_restarts)" 1 "SSH closed: down and up after 120 s"
+}
+
+test_port_restart_starts_a_dead_dhcp_client() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 1
+  watch_until 240 5
+  expect "$(ethernet_clients)" 1 "no DHCP client: started with the port"
+  echo 4242 > $root/ethernet.pid
+  mkdir -p $root/proc/4242
+  echo sleep > $root/proc/4242/cmdline
+  : > $root/clients
+  watch_until 240 5
+  expect "$(ethernet_clients)" 1 "pid now of another program: a client is started"
+}
+
+test_port_restart_keeps_a_running_dhcp_client() {
+  driver_setup bc:14:ef:00:00:01
+  carrier 1
+  echo 4242 > $root/ethernet.pid
+  mkdir -p $root/proc/4242
+  echo udhcpc > $root/proc/4242/cmdline
+  watch_until 240 5
+  expect "$(port_restarts)" 1 "running DHCP client: the port still goes down and up"
+  expect "$(ethernet_clients)" 0 "running DHCP client: no second one"
+}
+
+fallback_connection() {
+  echo '   1: A252FEA9:0016 0100FEA9:C001 01 00000000:00000000' > $root/tcp
+}
+
+ethernet_clients() {
+  /bin/sleep 0.3
+  grep -c -- '-i eth0' $root/clients
+}
+
+driver_setup() {
+  setup
+  mkdir $root/wlan0 $root/at
+  echo $1 > $root/wlan0/address
+  : > $root/tcp
+  : > $root/ip.calls
+  : > $root/clients
+  printf '#!/bin/sh\necho "$*" >> %s/clients\n' $root > $root/bin/udhcpc
+  chmod +x $root/bin/udhcpc
+  export FREETVBOX_ETHERNET_PID=$root/ethernet.pid FREETVBOX_PROC=$root/proc
+  export FREETVBOX_WLAN0=$root/wlan0 FREETVBOX_UPTIME=$root/uptime FREETVBOX_TCP=$root/tcp
+  wifi_conf "ssid=Home\npsk=secret99\nsecurity=wpa2\ncipher=\n"
+  printf '#!/bin/sh\nexit 0\n' > $root/bin/sleep
+  printf '[ -f %s/data/wifi.attempt ] && load=running || load=finished\necho $load >> %s/wl.loads\n' \
+    $root $root >> $root/bin/wl
+  printf 'case "$*" in *bssid) echo 11:22:33:44:55:66 ;; esac\n' >> $root/bin/wl
+  chmod +x $root/bin/sleep
+}
+
+at() { echo "$2" > $root/at/$1; }
+
+watch_until() {
+  echo "100.00 50.00" > $root/uptime
+  : > $root/ip.calls
+  : > $root/wl.calls
+  wifi_up_run "start_dhcp() { :; }; answer_arp_per_interface() { :; }; pass=100
+    pause_between_checks() {
+      pass=\$((pass + ${2:-1}))
+      [ \$pass -lt $1 ] || exit 0
+      echo \$pass.00 1 > $root/uptime
+      [ ! -f $root/at/\$pass ] || . $root/at/\$pass
+    }
+    main" > $root/out 2>&1
+}
+
+joins() { grep -c ' join ' $root/wl.calls; }
+port_restarts() { grep -c '^link set eth0 down' $root/ip.calls; }
+
+setup() {
+  setup
+  mkdir $root/wlan0
+  echo $1 > $root/wlan0/address
+  export FREETVBOX_WLAN0=$root/wlan0
+  wifi_conf "ssid=Home\npsk=secret99\nsecurity=wpa2\ncipher=\n"
+  printf '#!/bin/sh\necho "$1" >> %s/sleeps\n' $root > $root/bin/sleep
+  printf '[ -f %s/data/wifi.attempt ] && load=running || load=finished\necho $load >> %s/wl.loads\n' \
+    $root $root >> $root/bin/wl
+  chmod +x $root/bin/sleep
+}
+
+load_finishes_after() {
+  printf '[ $(wc -l < %s/sleeps) -lt %s ] || rm -f %s/data/wifi.attempt\n' $root $1 $root \
+    >> $root/bin/sleep
+}
+
+join_at_start() {
+  wifi_up_run "start_dhcp() { :; }; watch_links() { :; }; answer_arp_per_interface() { :; }; main"
+}
+
+joins() { cat $root/wl.calls 2>/dev/null | grep -c ' join ' || :; }
 
 setup() {
   root=$(mktemp -d)

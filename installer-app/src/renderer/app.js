@@ -1,4 +1,5 @@
-import {renderParts, isQuietSearch, searchLine, DRIVE_STEPS, INSTALL_STEPS, INSTALLED_STEPS} from './views.js'
+import {renderParts, isDriveRun, isQuietSearch, isWordTyped, searchLine, DRIVE_STEPS, GO_BACK_BUTTONS, INSTALL_STEPS,
+  INSTALLED_STEPS} from './views.js'
 import {fixtures} from './fixtures.js'
 import {DARK_TV, SEVERAL_BOXES, stayedAddress} from '../../../installer/src/reach-words.js'
 import {answersFor, firstSource, firstTicks, hasSourceToOffer, sourceNote, sourceRows}
@@ -394,16 +395,19 @@ const checkForInstall = async ({box: chosen, steps = INSTALL_STEPS, notice = nul
   update({checking: true, connecting: null, notice: null})
   const reply = await bridge.checkBox({host: box.host})
   if (visit !== state.visit) return
+  if (reply.error?.olderBox) return showOlderBox({box, error: reply.error})
   if (reply.error) {
     const {boxProblem = null} = reply.error
     return go('find-the-box', {checking: false, connecting: null, steps: INSTALL_STEPS, step: 2,
       boxes: state.boxes.map((known) => (known.host === box.host ? {...known, problem: boxProblem} : known)),
       notice: {kind: 'error', title: reply.error.message, hasGuide: reply.error.hasGuide,
+        hasLog: reply.error.hasLog, hasDiscussion: reply.error.hasDiscussion,
         text: nameButton({text: reply.error.advice,
           buttons: boxProblem ? ['Search again'] : ['Continue', 'Search again']})}})
   }
   if (reply.drive) {
-    return go('empty-drive', {checking: false, connecting: null, driveTicked: false, box,
+    return go(reply.drive.erase ? 'used-drive' : 'empty-drive', {checking: false, connecting: null,
+      driveTicked: false, typed: '', box,
       steps: DRIVE_STEPS, step: DRIVE_STEPS.indexOf('Set up the drive') + 1, drive: reply.drive})
   }
   const {facts, sources, unfinished} = reply
@@ -413,6 +417,13 @@ const checkForInstall = async ({box: chosen, steps = INSTALL_STEPS, notice = nul
   go('confirm', {checking: false, connecting: null, steps,
     step: steps.indexOf('Confirm') + 1, box, notice, facts, sources, spokenSource: null,
     ...choicesOn({place: 'confirm', mac: facts.mac, sources, ticks: {}})})
+}
+
+const showOlderBox = ({box: found, error}) => {
+  const box = {...found, mac: error.olderBox.mac, isOlder: true}
+  go('older-box', {checking: false, connecting: null, notice: null, box,
+    steps: INSTALL_STEPS, step: 2,
+    boxes: state.boxes.map((known) => (known.host === box.host ? box : known))})
 }
 
 const choicesOn = ({place, mac, sources, ticks}) => {
@@ -550,18 +561,18 @@ const toggleChoice = (key) => {
 
 const noteText = () => sourceNote({...state, ticks: state.answers}).lines.join(' ')
 
-const startRun = async ({action, keep, answers, level, isCarryingOn = false}) => {
+const startRun = async ({action, keep, answers, level, typed, isCarryingOn = false}) => {
   const box = state.box
   const installFlow = action === 'install'
   const stepOf = (name) => state.steps.indexOf(name) + 1
-  const runStep = action === 'drive' ? stepOf('Set up the drive') : installFlow ? stepOf('Install') : 3
+  const runStep = isDriveRun(action) ? stepOf('Set up the drive') : installFlow ? stepOf('Install') : 3
   state.lastRun = {action, keep, answers, level, isCarryingOn}
   resetLive()
   go('progress', {step: runStep, failed: false, running: true, action, phases: [], notice: null, trial: null,
     showSteps: false, isSlow: false})
-  const mac = action === 'drive' ? state.drive.mac : box.mac ?? state.facts?.mac ?? null
+  const mac = isDriveRun(action) ? state.drive.mac : box.mac ?? state.facts?.mac ?? null
   const reply = await bridge.startRun({host: box.host, mac,
-    action, keep, answers, level, isCarryingOn})
+    action, keep, answers, level, typed, isCarryingOn})
   if (reply.cancelled && isCarryingOn && state.box.unfinished) {
     update({running: false})
     return showUnfinishedInstall({box: state.box, notice: null})
@@ -573,9 +584,9 @@ const startRun = async ({action, keep, answers, level, isCarryingOn = false}) =>
     return update({running: false, failed: true, phases: withFailure(reply.error),
       trial: reply.trial ?? null})
   }
-  if (action === 'drive') {
+  if (isDriveRun(action)) {
     update({running: false})
-    return checkForInstall({box: state.box, steps: DRIVE_STEPS, notice: DRIVE_READY_NOTICE,
+    return checkForInstall({box: state.box, steps: DRIVE_STEPS, notice: driveReadyNotice(action),
       isOwnChoice: true})
   }
   const doneStep = installFlow ? stepOf('Done') : 4
@@ -586,8 +597,8 @@ const startRun = async ({action, keep, answers, level, isCarryingOn = false}) =>
   go('done', {running: false, step: doneStep, result: reply.result})
 }
 
-const DRIVE_READY_NOTICE = {kind: 'good', title: 'The hard drive is ready.',
-  text: 'A test file was written to it and read back.'}
+const driveReadyNotice = (action) => ({kind: 'good',
+  title: action === 'erase-drive' ? 'The hard drive is erased and ready.' : 'The hard drive is ready.'})
 
 const CANCELLED_SCREENS = {install: 'confirm', finish: 'unfinished', 'bring-in': 'bring-in'}
 
@@ -758,7 +769,9 @@ const ACTIONS = {
   'toggle-ownership': () => update({ownershipTicked: !state.ownershipTicked}),
   'toggle-drive': () => update({driveTicked: !state.driveTicked}),
   'set-up-drive': () => state.driveTicked && startRun({action: 'drive'}),
+  'erase-drive': () => isWordTyped(state) && startRun({action: 'erase-drive', typed: state.typed}),
   'open-drive-guide': () => bridge.openLink({name: 'drive'}),
+  'open-memory-guide': () => bridge.openLink({name: 'memorySetting'}),
   'open-ownership': () => bridge.openLink({name: 'ownership'}),
   'toggle-choice': (button) => toggleChoice(button.dataset.choice),
   'choose-file': () => chooseFile(),
@@ -809,6 +822,7 @@ const carryOn = async () => {
   update({checking: true, connecting: null, notice: null})
   const {error, facts, sources} = await bridge.checkBox({host: state.box.host})
   if (visit !== state.visit) return
+  if (error?.olderBox) return showOlderBox({box: state.box, error})
   if (error) {
     return update({checking: false, notice: {kind: 'error', title: error.message,
       text: nameButton({text: error.advice, buttons: [`Finish the ${state.box.unfinished.action}`]})}})
@@ -826,12 +840,13 @@ const UNREAD_NOTICE = {kind: 'error',
 
 const goBackToFetch = async () => {
   const visit = askingVisit()
-  const {box, facts} = state
-  const {cancelled, error} = await bridge.goBackToFetch({host: box.host, mac: facts.mac})
+  const {box} = state
+  const {cancelled, error} = await bridge.goBackToFetch({host: box.host, mac: box.mac})
   if (visit !== state.visit || cancelled) return
   if (!error) return go('back-to-fetch', {notice: null})
   update({goingBack: false, notice: {kind: 'error', title: error.message,
-    text: nameButton({text: error.advice, buttons: ['Cancel and go back to Fetch']})}})
+    hasLog: error.hasLog, mustStayOn: error.mustStayOn,
+    text: nameButton({text: error.advice, buttons: [GO_BACK_BUTTONS[state.screen]]})}})
 }
 
 const FRESH = {ownershipTicked: false, boxes: [], chosen: null, box: null, boxFacts: null, facts: null, notice: null,
@@ -881,6 +896,7 @@ const listen = () => {
   })
   document.addEventListener('input', ({target}) => {
     if (target.id === 'address') state.address = target.value
+    if (target.id === 'erase-word') update({typed: target.value})
   })
   document.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -888,6 +904,7 @@ const listen = () => {
     const form = event.target
     bridge.note({action: form.dataset.form === 'connect' ? 'connect' : 'answer'})
     if (form.dataset.form === 'connect') return connect(form.elements.address.value.trim())
+    if (form.dataset.form === 'erase') return
     if (form.dataset.form === 'prompt') answerPrompt(promptAnswer(form))
   })
   bridge.onRunEvent(onRunEvent)

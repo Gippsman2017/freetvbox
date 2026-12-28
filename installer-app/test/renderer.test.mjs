@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {renderParts} from '../src/renderer/views.js'
+import {GO_BACK_BUTTONS, renderParts} from '../src/renderer/views.js'
+import {nameButton} from '../src/advice.js'
 import {fixtures} from '../src/renderer/fixtures.js'
 
 const rendererDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'renderer')
@@ -41,6 +42,11 @@ const HEADINGS = {
   'unfinished-install-service-mode': 'Change my choices',
   'find-unfinished-install': 'The install didn’t finish',
   'back-to-fetch': 'The box is going back to Fetch',
+  'older-box': 'Freetvbox can’t go on this box yet',
+  'older-box-going-back': 'Going back to Fetch…',
+  'older-box-failed': 'confirm that the box will start the Fetch software.',
+  'older-box-changed': 'Leave the box on.',
+  'older-box-back': 'Put the box in Service Mode again.',
   'pairing-code': 'Type the code from the TV',
   'pairing-code-again': 'That code isn’t right. Try again.',
   done: 'Freetvbox is ready',
@@ -110,23 +116,32 @@ Object.assign(HEADINGS, {
   'uninstall-failed-delete': 'Your Fetch recordings are safe.',
   'done-reinstall': 'If you used these, set them up again',
   'done-reinstall-missing': 'Freetvbox is ready, but some things didn’t come back',
-  'drive-reading': 'Reading the hard drive to check that it',
+  'drive-reading': 'Reading the hard drive to see if anything is on it.',
   'empty-drive': 'Set up the empty hard drive',
   'empty-drive-big': 'This drive is bigger than 1 TB.',
   'empty-drive-unfinished': 'Finish setting up the hard drive',
-  'drive-not-empty': 'The hard drive in this box isn&#39;t empty, and the installer can&#39;t use it as it is.',
+  'used-drive': 'It’s formatted for Windows.',
+  'used-drive-typed': 'value="erase"',
+  'used-drive-unknown': 'There’s something on it in a format that isn’t known.',
+  'used-drive-fetch': 'Old TV recordings may still be on this drive.',
+  'used-drive-cut': 'An earlier erase of this drive didn’t finish.',
+  'used-drive-big': 'This drive is bigger than 1 TB.',
+  'drive-keep': 'There may be Fetch or Freetvbox recordings on this hard drive',
+  'erase-progress': 'Erasing and setting up the hard drive',
+  'erase-failed': 'The erase stopped',
   'drive-progress': 'Setting up the hard drive',
   'drive-failed': 'The set-up stopped',
   'drive-ready': 'The hard drive is ready.',
+  'erase-ready': 'The hard drive is erased and ready.',
   'find-searching': 'Type the IP address shown on the TV',
   'find-nothing': 'Settings › Privacy &amp; Security › Local Network.',
   'hidden-question': 'Let the installer find the box',
   'hidden-looking': 'Looking for the box…',
-  'hidden-no-reply': 'its address didn&#39;t show up.',
+  'hidden-no-reply': 'its address didn’t show up.',
   'hidden-not-here': 'no sign of the box on this network.',
   'hidden-in-use': 'Another device on your network uses 10.0.0.88.',
   'hidden-vpn': 'A VPN on this computer is in the way.',
-  'hidden-wide': 'The installer can&#39;t search this network',
+  'hidden-wide': 'The installer can’t search this network',
   'hidden-own-address': 'The installer needs that address to find the box.',
   'hidden-cancelled': 'Click Find it for me to try again.',
   'hidden-two-boxes': 'MAC ends in 00:3C:4D',
@@ -142,13 +157,13 @@ Object.assign(HEADINGS, {
   'installed-reading': 'Connecting to the box…',
   'reach-cancelled': 'Click Connect to try again.',
   'reach-no-reply': 'No reply from 10.204.236.90.',
-  'reach-not-here': 'The box isn&#39;t on this network.',
-  'reach-no-lease': 'Your router didn&#39;t give the box an address.',
-  'reach-overlaps': 'This computer can&#39;t use 10.204.236.90.',
+  'reach-not-here': 'The box isn’t on this network.',
+  'reach-no-lease': 'Your router didn’t give the box an address.',
+  'reach-overlaps': 'This computer can’t use 10.204.236.90.',
   'reach-own-address': 'This computer already has the address 10.0.0.77.',
   'reach-other-card': 'Another network on this computer uses the same addresses as the box.',
   'reach-address-taken': 'This computer already has an address in the range of the box.',
-  'reach-refused': 'The network change wasn&#39;t allowed.'
+  'reach-refused': 'The network change wasn’t allowed.'
 })
 
 const fullHtml = (parts) => [parts.steps, parts.view, parts.actions, parts.overlay].join('\n')
@@ -262,8 +277,8 @@ test('the way back to Fetch shows only when the box can take it, and a line tell
   assert.doesNotMatch(renderParts(fixtures.confirm).view, /finish the install first/)
 })
 
-test('while the box goes back to Fetch every button on the page is off', () => {
-  const {view, actions} = renderParts(fixtures['confirm-going-back'])
+for (const name of ['confirm-going-back', 'older-box-going-back']) test(`every button on ${name} is off`, () => {
+  const {view, actions} = renderParts(fixtures[name])
   assert.match(actions, /Going back to Fetch…/)
   for (const [button] of (view + actions).matchAll(/<button[^>]*>/g)) assert.match(button, / disabled/)
 })
@@ -485,7 +500,7 @@ const labelOf = (state) => renderParts(state).view.match(/<label for="address">(
 
 test('beside a list the address panel is one link, and it is open when no box is listed', () => {
   const plain = 'Type the IP address shown on the TV'
-  for (const name of ['find-the-box', 'find-freetvbox', 'find-checking', 'drive-not-empty']) {
+  for (const name of ['find-the-box', 'find-freetvbox', 'find-checking', 'drive-keep']) {
     assert.equal(labelOf(fixtures[name]), undefined, name)
     assert.match(renderParts(fixtures[name]).view, /data-action="show-address"[^>]*>My box isn’t in the list</, name)
   }
@@ -507,6 +522,14 @@ test('while the app works, every older hint on Find the box is hidden', () => {
   }
   assert.match(renderParts(fixtures['find-checking']).view, /data-action="show-address" disabled>/)
   assert.doesNotMatch(renderParts(fixtures['reach-no-reply']).view, /is-busy|placeholder"/)
+})
+
+test('a box that stops the check offers its details only when the advice asks for them', () => {
+  const viewWith = (hasLog) => renderParts({...fixtures['find-the-box'],
+    notice: {kind: 'error', title: 'Stopped.', text: 'Nothing was changed.', hasLog}}).view
+  assert.match(viewWith(true), /data-action="copy-details">Copy the details for a bug report</)
+  assert.doesNotMatch(viewWith(false), /data-action="copy-details"/)
+  assert.match(appSource, /hasLog: reply\.error\.hasLog/)
 })
 
 test('the way to find a box with a black TV is beside each address field, and not for a box with Freetvbox', () => {
@@ -668,8 +691,22 @@ test('Update and Repair buttons are never held back by the ownership box', () =>
   assert.doesNotMatch(installed.view + installed.overlay, /Is this box yours to change\?/)
 })
 
+test('the erase button works only with the right word', () => {
+  const isOff = (name, typed) => /data-action="erase-drive" disabled/.test(renderParts({...fixtures[name], typed}).actions)
+  for (const [name, word, other] of [['used-drive', 'erase', 'erase anyway'],
+    ['used-drive-fetch', 'erase anyway', 'erase'], ['used-drive-unknown', 'erase anyway', 'erase']]) {
+    assert.deepEqual([undefined, '', 'yes', other, word, ` ${word.toUpperCase()}`].map((typed) => isOff(name, typed)),
+      [true, true, true, true, false, false], name)
+    assert.match(renderParts(fixtures[name]).view, /<p class="facts-box">\S+ ?\S*, 1 TB</, name)
+  }
+  assert.match(renderParts(fixtures['used-drive']).actions, /class="btn danger"/)
+  const isRed = (name) => /notice is-error has-icon/.test(renderParts(fixtures[name]).view)
+  assert.deepEqual(['used-drive', 'used-drive-cut', 'used-drive-unknown', 'used-drive-fetch'].map(isRed),
+    [false, false, true, true])
+})
+
 test('a box with a problem drive is not ready, and only Search again goes on', () => {
-  const {view, actions} = renderParts(fixtures['drive-not-empty'])
+  const {view, actions} = renderParts(fixtures['drive-keep'])
   assert.match(view, /is-problem">Can’t use this hard drive</)
   assert.doesNotMatch(view, /Ready to install/)
   assert.match(actions, /data-action="continue" disabled/)
@@ -693,7 +730,7 @@ test('Find the box has one main button: Connect beside the field, or Continue be
   for (const name of ['reach-nearby', 'find-nothing', 'no-box', 'reach-no-reply', 'reach-another']) {
     assert.deepEqual(buttons(name), [true, false], name)
   }
-  for (const name of ['find-the-box', 'find-freetvbox', 'drive-not-empty']) {
+  for (const name of ['find-the-box', 'find-freetvbox', 'drive-keep']) {
     assert.deepEqual(buttons(name), [false, true], name)
   }
   assert.deepEqual(buttons('drive-reading'), [false, false])
@@ -770,4 +807,54 @@ test('a failed connection keeps the address, with the message in the same panel'
     assert.match(panel, /value="[\d.]+"\s+aria-describedby="address-notice">/, name)
     assert.match(panel, /id="address-notice"><div class="notice/, name)
   }
+})
+
+const wordsOf = (name) => renderParts(fixtures[name]).view.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
+
+test('a box with no memory setting has one main button, back to Fetch, and the details to copy', () => {
+  for (const name of ['older-box', 'older-box-failed']) {
+    assert.deepEqual(buttonsOf(name), ['quiet back', 'primary go-back-to-fetch'], name)
+    assert.match(renderParts(fixtures[name]).view, /data-action="copy-details"/)
+    assert.equal(/currently untested, so it may not help/.test(wordsOf(name)), name === 'older-box', name)
+    assert.equal(/Nothing was changed/.test(wordsOf(name)), name === 'older-box', name)
+    assert.doesNotMatch(wordsOf(name), /MEMCONFIG|RUNLEVEL=|freetvbox (doctor|start-fetch)/)
+  }
+})
+
+test('the notice after a failed way back names the button of its own page', () => {
+  for (const [name, label] of Object.entries(GO_BACK_BUTTONS)) {
+    const {actions} = renderParts(fixtures[name])
+    assert.equal(fixtures[name].screen, name)
+    assert.match(actions, new RegExp(`data-action="go-back-to-fetch"[^>]*>${label}<`), name)
+    assert.equal(nameButton({text: 'Then click Try again.', buttons: [label]}), `Then click ${label}.`)
+  }
+})
+
+test('a box whose settings changed on the way back keeps no way to restart it, on either page', () => {
+  const {notice} = fixtures['older-box-changed']
+  for (const name of ['older-box', 'confirm']) {
+    const {view, actions} = renderParts({...fixtures[name], notice})
+    assert.match(actions, /data-action="go-back-to-fetch" disabled/, name)
+    assert.doesNotMatch(actions, /data-action="back" disabled/, name)
+    assert.equal(view.match(/data-action="copy-details"/g).length, 1, name)
+    assert.doesNotMatch(view, /off and on at the wall/, name)
+  }
+})
+
+test('the page warns that an update can close Service Mode before the way back', () => {
+  assert.match(wordsOf('older-box'), /can also close Service Mode/)
+})
+
+test('after the way back, only a box with no memory setting gets the update steps', () => {
+  assert.match(wordsOf('older-box-back'), /don’t switch the box off.*Put the box in Service Mode again\..*install Freetvbox/)
+  assert.doesNotMatch(wordsOf('older-box-back'), /Cancel and go back/)
+  assert.doesNotMatch(wordsOf('back-to-fetch'), /System Update/)
+})
+
+test('a stopped erase has no Back, and a drive that may hold recordings has a way to ask', () => {
+  assert.doesNotMatch(renderParts(fixtures['erase-failed']).actions, />Back</)
+  assert.match(renderParts(fixtures['drive-failed']).actions, />Back</)
+  const {view} = renderParts(fixtures['drive-keep'])
+  assert.match(view, /Open the hard drive guide<[\s\S]*data-action="post-on-github">Start a discussion on GitHub</)
+  assert.doesNotMatch(view + renderParts(fixtures['erase-failed']).view, /&#39;/)
 })

@@ -5,6 +5,7 @@ version=${1:?usage: tools/release-build.sh <version>}
 out=build/release/v$version
 
 main() {
+  unset FREETVBOXD_TEST_FLAGS
   FREETVBOX_NEEDS_MAKER_LIBRARY=1 sh freetvboxd/tests/run.sh
   ./freetvbox-games/build.sh > /dev/null
   ./freetvbox-media/build.sh > /dev/null

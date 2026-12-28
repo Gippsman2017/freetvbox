@@ -1,4 +1,7 @@
 export const NOTHING_LOST = 'Nothing was changed on the box, and your recordings are safe.'
+export const ERASE_STOPPED = 'Some or all of the old files on the drive may be gone.'
+export const NOTHING_THIS_TIME = 'Nothing on the drive was changed this time.'
+export const SET_UP_STOPPED = 'You can start again.'
 export const DRIVE_WAS_EMPTY = 'The drive was empty, so nothing is lost.'
 
 export const uninstallStopped = (level) => ['a', 'c'].includes(level)

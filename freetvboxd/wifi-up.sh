@@ -4,9 +4,13 @@ conf=$base/wifi.conf
 unconfirmed_backup=$base/wifi.conf.previous
 fetch_conf=${FREETVBOX_FETCH_WIFI:-/root/hybroad_wifi.ini}
 wl=${FREETVBOX_WL:-/home/hybroad/bin/wl}
+wlan0=${FREETVBOX_WLAN0:-/sys/class/net/wlan0}
+driver_load=$base/wifi.attempt
 dhcp_script=/root/freetvbox/udhcpc.script
 dhcp_pid=/tmp/freetvbox-udhcpc-wlan0.pid
-ethernet_pid=/tmp/freetvbox-udhcpc.pid
+ethernet_pid=${FREETVBOX_ETHERNET_PID:-/tmp/freetvbox-udhcpc.pid}
+dhcp_log=${FREETVBOX_DHCP_LOG:-/root/freetvbox/dhcp.log}
+proc=${FREETVBOX_PROC:-/proc}
 vendor_dhcp_pid=/tmp/udhcpc.wlan0.pid
 dhcp_root=${FREETVBOX_DHCP_ROOT:-/tmp/freetvbox-dhcp}
 ethernet_state=$dhcp_root/eth0
@@ -17,8 +21,15 @@ eth0_carrier=${FREETVBOX_ETH0_CARRIER:-/sys/class/net/eth0/carrier}
 rejoin_request=/tmp/freetvbox-wifi-rejoin
 power_save_switch=/tmp/freetvbox-wifi-power-save
 power_save_applied=0
+uptime_file=${FREETVBOX_UPTIME:-/proc/uptime}
+tcp_connections=${FREETVBOX_TCP:-/proc/net/tcp /proc/net/tcp6}
+lan_address=${FREETVBOX_LAN_ADDRESS:-/tmp/freetvbox-lan-address}
+ethernet_first_wait=${FREETVBOX_ETHERNET_WAIT:-120}
+ethernet_longest_wait=1800
 check_seconds=3
 rejoin_after_checks=5
+interface_wait_seconds=120
+driver_wait_seconds=20
 
 log() { echo "$(date +%H:%M:%S) $*"; }
 setting() { sed -n "s/^$1=//p" "$2" | tr -d '\r' | head -n 1; }
@@ -183,7 +194,7 @@ release_ethernet() {
 
 preferred_address() {
   local carrier
-  carrier=$(cat /sys/class/net/eth0/carrier 2>/dev/null)
+  carrier=$(ethernet_carrier)
   if [ "$carrier" = 1 ] && [ -f $ethernet_state/address ]; then
     cat $ethernet_state/address
   elif [ -f $wifi_state/address ]; then
@@ -199,67 +210,155 @@ apply_power_save() {
   log "WI-FI POWER_SAVE PM=$wanted ETHERNET=$1 NOW=$($wl -i wlan0 PM 2>/dev/null)"
 }
 
-watch_links() {
-  local last_carrier="" carrier missed=0
-  while true; do
-    if [ -f $rejoin_request ]; then
-      rm -f $rejoin_request
-      log "REJOIN requested by settings"
-      join && start_dhcp
-      missed=0
-    fi
-    carrier=$(cat /sys/class/net/eth0/carrier 2>/dev/null)
-    if [ "$carrier" != "$last_carrier" ]; then
-      if [ "$carrier" = 1 ]; then
-        log "ETHERNET connected"
-        [ -f $ethernet_pid ] && kill -USR1 "$(cat $ethernet_pid)" 2>/dev/null
-      else
-        log "ETHERNET disconnected"
-        release_ethernet
-        announce_wifi_address
-      fi
-      last_carrier=$carrier
-    fi
-    apply_power_save "$carrier"
-    keep_wifi_dns_without_ethernet
-    address=$(preferred_address)
-    [ -n "$address" ] && [ "$address" != "$(cat /tmp/freetvbox-lan-address 2>/dev/null)" ] && \
-      echo "$address" > /tmp/freetvbox-lan-address
-    if associated; then
-      missed=0
+ethernet_carrier() { cat $eth0_carrier 2>/dev/null; }
+
+seconds_up() { cut -d. -f1 $uptime_file; }
+
+watch_ethernet() {
+  local carrier=$(ethernet_carrier)
+  if [ "$carrier" != "$last_carrier" ]; then
+    if [ "$carrier" = 1 ]; then
+      log "ETHERNET connected"
+      [ -f $ethernet_pid ] && kill -USR1 "$(cat $ethernet_pid)" 2>/dev/null
     else
-      missed=$((missed + 1))
-      [ $missed -ge $rejoin_after_checks ] && { join; missed=0; }
+      log "ETHERNET disconnected"
+      release_ethernet
+      announce_wifi_address
     fi
-    sleep $check_seconds
-  done
+    last_carrier=$carrier
+    ethernet_alone_since=
+  fi
+  rescue_ethernet "$carrier"
 }
 
-wait_for_settings() {
-  import_fetch_settings && return 0
+rescue_ethernet() {
+  if [ -f $ethernet_state/address ]; then
+    ethernet_alone_since=
+    ethernet_wait=$ethernet_first_wait
+    return 0
+  fi
+  if [ "$1" = 0 ] || fallback_address_in_use || { [ "$1" != 1 ] && [ -f $wifi_state/address ]; }; then
+    ethernet_alone_since=
+    return 0
+  fi
+  [ -n "$ethernet_alone_since" ] || ethernet_alone_since=$(seconds_up)
+  local alone=$(($(seconds_up) - ethernet_alone_since))
+  [ $alone -ge $ethernet_wait ] || return 0
+  restart_ethernet_port $alone
+}
+
+fallback_address_in_use() {
+  cat $tcp_connections 2>/dev/null |
+    grep -qE '^ *[0-9]+: ([0-9A-F]{24})?[0-9A-F]{4}FEA9:[0-9A-F]{4} [0-9A-F]+:[0-9A-F]{4} 01 '
+}
+
+restart_ethernet_port() {
+  log "ETHERNET no address for ${1}s CARRIER=$(ethernet_carrier); taking eth0 down and up"
+  ip link set eth0 down
+  sleep 2
+  ip link set eth0 up
+  ethernet_client_runs || start_ethernet_client
+  last_carrier=
+  ethernet_alone_since=$(seconds_up)
+  ethernet_wait=$((ethernet_wait * 2))
+  [ $ethernet_wait -le $ethernet_longest_wait ] || ethernet_wait=$ethernet_longest_wait
+}
+
+ethernet_client_runs() {
+  local pid=$(cat $ethernet_pid 2>/dev/null)
+  [ -n "$pid" ] && grep -q udhcpc $proc/$pid/cmdline 2>/dev/null
+}
+
+start_ethernet_client() {
+  log "ETHERNET no DHCP client; starting one"
+  udhcpc -i eth0 -b -t 5 -T 3 -A 30 -s $dhcp_script -x "hostname:$(hostname)" \
+    $(requested_address eth0) -p $ethernet_pid >> $dhcp_log 2>&1 &
+}
+
+start_wifi() {
+  [ $wifi_step != joined ] || return 0
+  [ -f $base/wifi.enabled ] || [ -f $driver_load ] || return 0
+  [ -e $wlan0 ] || { note_missing_interface; return 0; }
+  if [ $wifi_step = missing ]; then
+    driver_loaded || return 0
+    radio_up
+    wifi_step=on
+  fi
+  import_fetch_settings || { note_missing_settings; return 0; }
+  [ $settings_missing = 0 ] || rm -f $rejoin_request
+  join
+  start_dhcp
+  wifi_step=joined
+}
+
+driver_loaded() {
+  [ -f $driver_load ] || return 0
+  [ -n "$interface_since" ] || interface_since=$(seconds_up)
+  local waited=$(($(seconds_up) - interface_since))
+  [ $waited -ge $driver_wait_seconds ] || return 1
+  log "DRIVER load not finished after $waited s; joining with $(cat $wlan0/address)"
+}
+
+note_missing_interface() {
+  [ $interface_missing = 0 ] && [ $(($(seconds_up) - started_at)) -ge $interface_wait_seconds ] ||
+    return 0
+  interface_missing=1
+  log "NO wlan0 after $interface_wait_seconds s; still watching the cable"
+}
+
+note_missing_settings() {
+  [ $settings_missing = 0 ] || return 0
+  settings_missing=1
   log "NO Wi-Fi settings yet"
-  until import_fetch_settings; do sleep $check_seconds; done
-  rm -f $rejoin_request
 }
 
-wait_for_interface() {
-  local waited=0
-  while [ ! -e /sys/class/net/wlan0 ]; do
-    [ $waited -ge 120 ] && return 1
-    sleep 2
-    waited=$((waited + 2))
+watch_wifi() {
+  [ $wifi_step = joined ] || return 0
+  if [ -f $rejoin_request ]; then
+    rm -f $rejoin_request
+    log "REJOIN requested by settings"
+    join && start_dhcp
+    missed=0
+  fi
+  apply_power_save "$last_carrier"
+  if associated; then
+    missed=0
+    return 0
+  fi
+  missed=$((missed + 1))
+  [ $missed -ge $rejoin_after_checks ] && { join; missed=0; }
+}
+
+publish_address() {
+  local address=$(preferred_address)
+  [ -n "$address" ] && [ "$address" != "$(cat $lan_address 2>/dev/null)" ] &&
+    echo "$address" > $lan_address
+}
+
+pause_between_checks() {
+  local running=$(($(seconds_up) - started_at))
+  if [ $wifi_step != joined ] && [ $running -lt $interface_wait_seconds ]; then sleep 1
+  else sleep $check_seconds
+  fi
+}
+
+watch_links() {
+  local last_carrier= ethernet_alone_since= ethernet_wait=$ethernet_first_wait
+  local wifi_step=missing interface_since= interface_missing=0 settings_missing=0 missed=0
+  local started_at=$(seconds_up)
+  while true; do
+    start_wifi
+    watch_ethernet
+    watch_wifi
+    keep_wifi_dns_without_ethernet
+    publish_address
+    pause_between_checks
   done
 }
 
 main() {
   restore_unconfirmed_settings
-  [ -f $base/wifi.enabled ] || [ -f $base/wifi.attempt ] || exit 0
-  wait_for_interface || { log "NO wlan0 after 120 s"; exit 0; }
   answer_arp_per_interface
-  radio_up
-  wait_for_settings
-  join
-  start_dhcp
   watch_links
 }
 

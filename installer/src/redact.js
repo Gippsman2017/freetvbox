@@ -10,12 +10,12 @@ export const redactSecrets = (value, key = '') => {
 }
 
 const MASK = '********'
-const PRIVATE_KEY = /serial|macaddr|ethaddr|psk|passw|passphrase|secret|token|^mac$/i
+const PRIVATE_KEY = /serial|boardsn|macaddr|ethaddr|psk|passw|passphrase|secret|token|^mac$/i
 const WORD = String.raw`"(?:[^"\\]|\\.)*"|'[^']*'`
 const NAMED = new RegExp(String.raw`(["']?)\b(\w*(?:psk|passwd|password|passphrase|secret|token|` +
-  String.raw`serial|macaddr|ethaddr)\w*|pass|key|pin)\1(\s*=\s*)(${WORD}|\S*)`, 'gi')
+  String.raw`serial|boardsn|macaddr|ethaddr)\w*|pass|key|pin)\1(\s*=\s*)(${WORD}|\S*)`, 'gi')
 const JSON_NAMED = new RegExp(String.raw`(["'])(\w*(?:psk|passwd|password|passphrase|secret|token|` +
-  String.raw`serial|macaddr|ethaddr)\w*|pass|key|pin)\1(\s*:\s*)(${WORD}|[^\s,}]+)`, 'gi')
+  String.raw`serial|boardsn|macaddr|ethaddr)\w*|pass|key|pin)\1(\s*:\s*)(${WORD}|[^\s,}]+)`, 'gi')
 const PLAIN_NAMED = /\b(psk|passphrase|serial(?: ?(?:number|no))?)(\s*:\s*)("[^"]*"|\S+)/gi
 const MAC = /\b[0-9a-f]{2}([:-])[0-9a-f]{2}(\1[0-9a-f]{2}){4}\b/gi
 const BARE_MAC = /\b(?=\d*[a-f])[0-9a-f]{12}\b/gi

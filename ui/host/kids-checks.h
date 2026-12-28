@@ -937,6 +937,21 @@ static void check_kids_stop_under_pages(void) {
   }
 }
 
+static void check_kids_recording_end(void) {
+  for (int round = 0; round < 2; round++) {
+    kids_clock(SEVEN_PM, 1);
+    kids_host_open();
+    ui_watch_recording(0, UI_RECORDING_PLAY);
+    ui_player_update(UI_PLAYER_PLAYING, "");
+    run_for(300);
+    expect(ui_kids_where() == UI_KIDS_IN_RECORDING, "kids end: a recording plays in Kids");
+    ui_player_update(UI_PLAYER_IDLE, "");
+    ui_recording_ended();
+    expect(!ui_watching() && ui_kids_where() == UI_KIDS_IN_MENU,
+      "kids end: the kids menu shows after the end");
+  }
+}
+
 static void check_kids_pin(void) {
   to_kids_place(4);
   kids_type_pin("1111");
@@ -1272,6 +1287,7 @@ static void check_kids(lv_display_t *display, const char *directory) {
   check_still_there_in_kids();
   check_kids_without_guide(display, directory);
   check_kids_stop_under_pages();
+  check_kids_recording_end();
   check_kids_pin();
   check_kids_sheet_with_plain_on(display, directory);
   check_kids_picture_in_picture();

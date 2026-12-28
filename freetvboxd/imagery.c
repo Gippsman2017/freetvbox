@@ -18,17 +18,20 @@
 #include "ui_kids.h"
 #include "logo_cache.h"
 #include "picture.h"
+#include "region_lists.h"
+#include "stamped_file.h"
+#include "tvh.h"
 
+#ifndef IMAGERY_DIRECTORY
 #define IMAGERY_DIRECTORY "/tmp/sda1/freetvbox/imagery"
+#endif
 #define ALPINE_ROOT "/tmp/sda1/freetvbox/alpine"
 #define WORK_IN_ALPINE "/tmp/freetvbox-imagery"
 #define WORK_ON_HOST ALPINE_ROOT WORK_IN_ALPINE
 #define CHROOT_COMMAND "/sbin/chroot"
 #define CURL_COMMAND "/usr/bin/curl"
 #define DJPEG_COMMAND "/usr/bin/djpeg"
-#define CHANNELS_FILE IMAGERY_DIRECTORY "/channels.cache"
 #define FREEVIEW_API "https://fvau-api-prod.switch.tv/content/v1"
-#define FREEVIEW_REGION "region_nsw_sydney"
 #define LISTING_QUERY "&sort=start&related_entity_types=episodes.images,shows.images" \
   "&related_levels=2&include_related=1&expand_related=full&limit=100&offset=0"
 #define CHANNEL_QUERY "?limit=100&offset=0&related_entity_types=images&include_related=1" \
@@ -37,12 +40,13 @@
 #define WEEK_SECONDS (7 * 86400)
 #define PICTURE_KEEP_SECONDS (2 * 86400)
 #define PICTURE_CACHE_FILES 40
-#define STAMP_BYTES ((long)sizeof(int64_t))
 #define WINDOW_SECONDS (12 * 3600)
 #define WINDOW_FRESH_SECONDS (6 * 3600)
 #define WINDOW_SLOTS 4
 #define RETRY_SECONDS 120
 #define IDLE_SECONDS 60
+#define BOX_RETRY_SECONDS 10
+#define BOX_SETTLE_SECONDS 15
 #define FETCH_SECONDS "30"
 #define JSON_BYTES (4L * 1024 * 1024)
 #define PNG_BYTES (2L * 1024 * 1024)
@@ -102,6 +106,8 @@ static pthread_cond_t imagery_wake = PTHREAD_COND_INITIALIZER;
 static int logos_wanted;
 static int pictures_wanted;
 static time_t next_logo_check;
+static int box_unread = 1;
+static time_t next_box_read;
 static struct programme_request request;
 static int request_pending;
 static struct programme_request series_request;
@@ -124,9 +130,6 @@ static uint32_t shown_fallback[LARGE_LOGO_PIXELS_MAX];
 static struct ui_programme_details shown_details;
 static unsigned details_applied;
 
-static struct freeview_channel channels[FREEVIEW_CHANNEL_LIMIT];
-static int channel_count;
-static time_t channels_loaded;
 static struct logo_pixels worker_logos[LOGO_LIMIT];
 static struct listing_window windows[WINDOW_SLOTS];
 static uint32_t worker_picture[PICTURE_PIXELS_MAX];
@@ -134,6 +137,9 @@ static uint32_t worker_fallback[LARGE_LOGO_PIXELS_MAX];
 
 static void *imagery_thread(void *argument);
 static int work_due(void);
+static int box_read_due(void);
+static void read_box(void);
+static uint64_t signature_of(const struct ui_channel *channels, int count);
 static void answer_pending_request(void);
 static void refresh_logos(void);
 static int logos_still_wanted(void);
@@ -145,11 +151,11 @@ static void publish_details(uint32_t event_id, const char *episode, const uint32
   const uint32_t *fallback_logo, int finished);
 static const struct freeview_listing *listing_of(const struct programme_request *wanted,
   const struct freeview_channel **channel);
+static const struct freeview_listing *listing_on(const struct freeview_box_channel *own,
+  const struct freeview_channel *listed, const struct programme_request *wanted);
 static int fallback_logo_of(const struct freeview_channel *channel, uint32_t *out);
-static int load_channels(void);
-static int fetch_channels(void);
-static int read_channels_file(void);
-static int load_logo(const struct freeview_channel *channel, struct logo_pixels *out);
+static char *download_region_list(const char *region, size_t *size);
+static int load_logo(const struct freeview_channel *channel, int number, struct logo_pixels *out);
 static int download_logo(const char *url, struct picture *out);
 static void scale_logo(const struct picture *source, uint32_t *out);
 static const struct freeview_listing *find_listing(const char *triplet, int64_t start,
@@ -173,15 +179,12 @@ static int clock_set(void);
 static int valid_triplet(const char *triplet);
 static void cache_path(const char *kind, const char *url, char *out, size_t size);
 static void work_paths(const char *name, char *in_alpine, char *on_host);
-static unsigned char *read_file(const char *path, long limit, size_t *size);
-static int write_stamped(const char *path, int64_t stamp, const void *data, size_t size);
-static int read_stamped(const char *path, int64_t *stamp, void *out, size_t size);
-static int read_stamp(const char *path, int64_t *stamp);
-static void raise_stamp(const char *path, int64_t stamp);
 
 int imagery_start(int channel_logos, int programme_pictures) {
   mkdir(IMAGERY_DIRECTORY, 0755);
   mkdir(WORK_ON_HOST, 0755);
+  static const struct region_lists_hooks lists_hooks = {tvh_get_json, download_region_list};
+  region_lists_use(IMAGERY_DIRECTORY, &lists_hooks);
   logos_wanted = channel_logos != 0;
   pictures_wanted = programme_pictures != 0;
   pthread_t thread;
@@ -210,6 +213,18 @@ void imagery_set_programme_pictures(int enabled) {
     memset(&staged_details, 0, sizeof staged_details);
     details_generation++;
   }
+  pthread_mutex_unlock(&imagery_lock);
+}
+
+void imagery_note_channels(const struct ui_channel *channels, int count) {
+  static uint64_t noted;
+  const uint64_t signature = signature_of(channels, count);
+  if (signature == noted) return;
+  noted = signature;
+  pthread_mutex_lock(&imagery_lock);
+  box_unread = 1;
+  next_box_read = time(NULL) + BOX_SETTLE_SECONDS;
+  pthread_cond_signal(&imagery_wake);
   pthread_mutex_unlock(&imagery_lock);
 }
 
@@ -288,14 +303,16 @@ static void *imagery_thread(void *argument) {
     while (!work_due()) {
       struct timespec until;
       clock_gettime(CLOCK_REALTIME, &until);
-      until.tv_sec += IDLE_SECONDS;
+      until.tv_sec += box_unread ? BOX_RETRY_SECONDS : IDLE_SECONDS;
       pthread_cond_timedwait(&imagery_wake, &imagery_lock, &until);
     }
     const int logos_due = logos_wanted && time(NULL) >= next_logo_check;
+    const int box_due = box_read_due();
     pthread_mutex_unlock(&imagery_lock);
     answer_pending_request();
     answer_series_request();
     if (logos_due) refresh_logos();
+    if (box_due) read_box();
   }
   return NULL;
 }
@@ -311,24 +328,66 @@ static void answer_pending_request(void) {
 
 static int work_due(void) {
   return (pictures_wanted && (request_pending || series_request_pending)) ||
-    (logos_wanted && time(NULL) >= next_logo_check);
+    (logos_wanted && time(NULL) >= next_logo_check) || box_read_due();
+}
+
+static int box_read_due(void) {
+  return (logos_wanted || pictures_wanted) && box_unread && time(NULL) >= next_box_read;
+}
+
+static void read_box(void) {
+  pthread_mutex_lock(&imagery_lock);
+  box_unread = 0;
+  pthread_mutex_unlock(&imagery_lock);
+  const enum region_lists_box found = region_lists_read_box();
+  if (found == REGION_BOX_SAME) return;
+  pthread_mutex_lock(&imagery_lock);
+  if (found == REGION_BOX_CHANGED) {
+    next_logo_check = 0;
+  } else {
+    box_unread = 1;
+    next_box_read = time(NULL) + BOX_RETRY_SECONDS;
+  }
+  pthread_mutex_unlock(&imagery_lock);
+}
+
+static uint64_t signature_of(const struct ui_channel *channels, int count) {
+  uint64_t signature = 0;
+  for (int i = 0; i < count; i++) {
+    if (!channels[i].service[0]) continue;
+    signature = signature * 1099511628211ULL + (uint64_t)channels[i].number;
+    for (const char *at = channels[i].service; *at; at++) {
+      signature = signature * 1099511628211ULL + (unsigned char)*at;
+    }
+  }
+  return signature;
 }
 
 static void refresh_logos(void) {
   int count = 0;
-  int failed = load_channels();
-  if (!failed) logo_cache_remove_unlisted(IMAGERY_DIRECTORY, channels, channel_count);
-  for (int i = 0; !failed && i < channel_count && count < LOGO_LIMIT; i++) {
-    const struct freeview_channel *channel = &channels[i];
-    if (!channel->logo_url[0]) continue;
+  int channel_count = 0;
+  int box_count = 0;
+  int failed = region_lists_load();
+  const struct freeview_channel *channels = region_lists_channels(&channel_count);
+  const struct freeview_box_channel *box = region_lists_box(&box_count);
+  if (!failed && !region_lists_incomplete()) {
+    logo_cache_remove_unlisted(IMAGERY_DIRECTORY, channels, channel_count);
+  }
+  for (int i = 0; channel_count && i < box_count && count < LOGO_LIMIT; i++) {
+    const struct freeview_channel *found = region_lists_listed(&box[i]);
+    const int repeated = count && worker_logos[count - 1].number == box[i].number;
+    if (!found || !found->logo_url[0] || repeated) continue;
     if (!logos_still_wanted()) return;
+    const struct freeview_channel channel = *found;
     answer_pending_request();
-    if (load_logo(channel, &worker_logos[count])) failed = 1;
+    if (load_logo(&channel, box[i].number, &worker_logos[count])) failed = 1;
     else count++;
   }
-  publish_logos(worker_logos, count);
+  failed = failed || region_lists_incomplete();
+  if (channel_count && box_count) publish_logos(worker_logos, count);
   pthread_mutex_lock(&imagery_lock);
   next_logo_check = time(NULL) + (failed ? RETRY_SECONDS : WEEK_SECONDS);
+  if (!failed) box_unread = 1;
   pthread_mutex_unlock(&imagery_lock);
   printf("FREETVBOXD IMAGERY LOGOS=%d FAILED=%d\n", count, failed);
 }
@@ -402,9 +461,26 @@ static void save_series_picture(const struct programme_request *wanted) {
 
 static const struct freeview_listing *listing_of(const struct programme_request *wanted,
   const struct freeview_channel **channel) {
-  if (load_channels()) return NULL;
-  *channel = freeview_channel_numbered(channels, channel_count, wanted->channel_number);
-  return *channel ? find_listing((*channel)->triplet, wanted->start, wanted->title) : NULL;
+  if (region_lists_load()) return NULL;
+  const struct freeview_box_channel *own;
+  for (int turn = 0; (own = region_lists_numbered(wanted->channel_number, turn)); turn++) {
+    const struct freeview_channel *listed = region_lists_listed(own);
+    if (!listed) continue;
+    if (!*channel) *channel = listed;
+    const struct freeview_listing *found = listing_on(own, listed, wanted);
+    if (found) return found;
+  }
+  return NULL;
+}
+
+static const struct freeview_listing *listing_on(const struct freeview_box_channel *own,
+  const struct freeview_channel *listed, const struct programme_request *wanted) {
+  char triplet[FREEVIEW_TRIPLET_TEXT];
+  freeview_format_ids(&own->ids, triplet, sizeof triplet);
+  const struct freeview_listing *found = own->ids.onid
+    ? find_listing(triplet, wanted->start, wanted->title) : NULL;
+  if (found || freeview_has_ids(listed, &own->ids)) return found;
+  return find_listing(listed->triplet, wanted->start, wanted->title);
 }
 
 static int fallback_logo_of(const struct freeview_channel *channel, uint32_t *out) {
@@ -412,13 +488,13 @@ static int fallback_logo_of(const struct freeview_channel *channel, uint32_t *ou
   char path[PATH_TEXT];
   cache_path("logo-large", channel->logo_url, path, sizeof path);
   int64_t saved_at = 0;
-  const int cached = !read_stamped(path, &saved_at, out, LARGE_LOGO_BYTES);
+  const int cached = !stamped_file_read(path, &saved_at, out, LARGE_LOGO_BYTES);
   if (cached && time(NULL) - saved_at < WEEK_SECONDS) return 0;
   struct picture source;
   if (!clock_set() || download_logo(channel->logo_url, &source)) return !cached;
   picture_contain(&source, out, LARGE_LOGO_WIDTH, LARGE_LOGO_HEIGHT);
   picture_free(&source);
-  write_stamped(path, time(NULL), out, LARGE_LOGO_BYTES);
+  stamped_file_write(path, time(NULL), out, LARGE_LOGO_BYTES);
   return 0;
 }
 
@@ -438,64 +514,32 @@ static void publish_details(uint32_t event_id, const char *episode, const uint32
   pthread_mutex_unlock(&imagery_lock);
 }
 
-static int load_channels(void) {
-  const time_t now = time(NULL);
-  if (channel_count && now - channels_loaded < WEEK_SECONDS) return 0;
-  int64_t saved_at = 0;
-  const int fresh = !read_stamp(CHANNELS_FILE, &saved_at) && now - saved_at < WEEK_SECONDS;
-  if (fresh && !read_channels_file()) return 0;
-  if (!fetch_channels()) return read_channels_file();
-  const int failed = read_channels_file();
-  if (!failed) channels_loaded = now - WEEK_SECONDS + RETRY_SECONDS;
-  return failed;
-}
-
-static int fetch_channels(void) {
-  if (!clock_set()) return 1;
+static char *download_region_list(const char *region, size_t *size) {
+  if (!clock_set()) return NULL;
   char in_alpine[PATH_TEXT];
   char on_host[PATH_TEXT];
   work_paths("channels.json", in_alpine, on_host);
-  const char *url = FREEVIEW_API "/channels/region/" FREEVIEW_REGION CHANNEL_QUERY;
-  if (fetch(url, "channels.json", JSON_BYTES)) return 1;
-  size_t size = 0;
-  char *json = (char *)read_file(on_host, JSON_BYTES, &size);
+  char url[URL_TEXT];
+  snprintf(url, sizeof url, "%s/channels/region/%s%s", FREEVIEW_API, region, CHANNEL_QUERY);
+  if (fetch(url, "channels.json", REGION_LISTS_JSON_BYTES)) return NULL;
+  char *json = (char *)stamped_file_read_all(on_host, REGION_LISTS_JSON_BYTES, size);
   unlink(on_host);
-  static struct freeview_channel parsed[FREEVIEW_CHANNEL_LIMIT];
-  const int count = json ? freeview_parse_channels(json, parsed, FREEVIEW_CHANNEL_LIMIT) : 0;
-  const int saved = count > 0 && !write_stamped(CHANNELS_FILE, time(NULL), json, size);
-  free(json);
-  printf("FREETVBOXD IMAGERY CHANNELS=%d SAVED=%d\n", count, saved);
-  return !saved;
+  return json;
 }
 
-static int read_channels_file(void) {
-  size_t size = 0;
-  unsigned char *data = read_file(CHANNELS_FILE, JSON_BYTES + STAMP_BYTES, &size);
-  if (!data || size <= (size_t)STAMP_BYTES) {
-    free(data);
-    return 1;
-  }
-  int64_t saved_at = 0;
-  memcpy(&saved_at, data, sizeof saved_at);
-  channel_count = freeview_parse_channels((const char *)data + STAMP_BYTES, channels,
-    FREEVIEW_CHANNEL_LIMIT);
-  channels_loaded = saved_at < time(NULL) ? (time_t)saved_at : time(NULL);
-  free(data);
-  return channel_count == 0;
-}
-
-static int load_logo(const struct freeview_channel *channel, struct logo_pixels *out) {
+static int load_logo(const struct freeview_channel *channel, int number,
+  struct logo_pixels *out) {
   char path[PATH_TEXT];
   cache_path("logo", channel->logo_url, path, sizeof path);
-  out->number = channel->lcn;
+  out->number = number;
   int64_t saved_at = 0;
-  const int cached = !read_stamped(path, &saved_at, out->pixels, LOGO_BYTES);
+  const int cached = !stamped_file_read(path, &saved_at, out->pixels, LOGO_BYTES);
   if (cached && time(NULL) - saved_at < WEEK_SECONDS) return 0;
   struct picture source;
   if (!clock_set() || download_logo(channel->logo_url, &source)) return !cached;
   scale_logo(&source, out->pixels);
   picture_free(&source);
-  write_stamped(path, time(NULL), out->pixels, LOGO_BYTES);
+  stamped_file_write(path, time(NULL), out->pixels, LOGO_BYTES);
   return 0;
 }
 
@@ -505,7 +549,7 @@ static int download_logo(const char *url, struct picture *out) {
   work_paths("logo.png", in_alpine, on_host);
   if (fetch(url, "logo.png", PNG_BYTES)) return 1;
   size_t size = 0;
-  unsigned char *png = read_file(on_host, PNG_BYTES, &size);
+  unsigned char *png = stamped_file_read_all(on_host, PNG_BYTES, &size);
   unlink(on_host);
   struct png_picture logo = {0};
   const unsigned failed = png ? png_picture_decode(png, size, PNG_SIDE_LIMIT, &logo) : 1;
@@ -575,7 +619,7 @@ static int fetch_window(struct listing_window *window, const char *triplet, int6
   work_paths("listings.json", in_alpine, on_host);
   if (fetch(url, "listings.json", JSON_BYTES)) return 1;
   size_t size = 0;
-  char *json = (char *)read_file(on_host, JSON_BYTES, &size);
+  char *json = (char *)stamped_file_read_all(on_host, JSON_BYTES, &size);
   unlink(on_host);
   if (!json) return 1;
   window->count = freeview_parse_listings(json, window->listings, FREEVIEW_LISTING_LIMIT);
@@ -591,12 +635,12 @@ static int load_picture(const char *url, int64_t stop, uint32_t *out) {
   char path[PATH_TEXT];
   cache_path("picture", url, path, sizeof path);
   int64_t aired_until = 0;
-  if (!read_stamped(path, &aired_until, out, PICTURE_BYTES)) {
-    if (stop > aired_until) raise_stamp(path, stop);
+  if (!stamped_file_read(path, &aired_until, out, PICTURE_BYTES)) {
+    if (stop > aired_until) stamped_file_set_stamp(path, stop);
     return 0;
   }
   if (!clock_set() || download_picture(url, out)) return 1;
-  write_stamped(path, stop, out, PICTURE_BYTES);
+  stamped_file_write(path, stop, out, PICTURE_BYTES);
   prune_pictures();
   return 0;
 }
@@ -627,7 +671,7 @@ static int read_jpeg(const char *jpeg_path, int wanted_width, int wanted_height,
   work_paths("picture.ppm", ppm_in_alpine, ppm_on_host);
   snprintf(jpeg_on_host, sizeof jpeg_on_host, "%s%s", ALPINE_ROOT, jpeg_path);
   size_t size = 0;
-  unsigned char *jpeg = read_file(jpeg_on_host, JPEG_BYTES, &size);
+  unsigned char *jpeg = stamped_file_read_all(jpeg_on_host, JPEG_BYTES, &size);
   int width = 0;
   int height = 0;
   const int sized = jpeg && !picture_jpeg_size(jpeg, size, &width, &height);
@@ -645,7 +689,7 @@ static int read_jpeg(const char *jpeg_path, int wanted_width, int wanted_height,
     unlink(ppm_on_host);
     return 1;
   }
-  unsigned char *ppm = read_file(ppm_on_host, PPM_BYTES, &size);
+  unsigned char *ppm = stamped_file_read_all(ppm_on_host, PPM_BYTES, &size);
   unlink(ppm_on_host);
   const int parsed = ppm && !picture_parse_ppm(ppm, size, out);
   free(ppm);
@@ -674,7 +718,7 @@ int imagery_decode_jpeg(const unsigned char *jpeg, size_t size, struct picture *
   const int failed = run_in_alpine_for(arguments, GAME_ART_DECODE_SECONDS);
   unlink(jpeg_on_host);
   size_t ppm_size = 0;
-  unsigned char *ppm = failed ? NULL : read_file(ppm_on_host, PPM_BYTES, &ppm_size);
+  unsigned char *ppm = failed ? NULL : stamped_file_read_all(ppm_on_host, PPM_BYTES, &ppm_size);
   unlink(ppm_on_host);
   if (failed) printf("FREETVBOXD GAME_ART DJPEG FAILED\n");
   const int parsed = ppm && !picture_parse_ppm(ppm, ppm_size, out);
@@ -703,7 +747,7 @@ static int oldest_picture(char *out, size_t size, int *count) {
     char path[PATH_TEXT];
     snprintf(path, sizeof path, "%s/%s", IMAGERY_DIRECTORY, entry->d_name);
     int64_t stop = 0;
-    if (read_stamp(path, &stop) || (clock_set() && stop < expired_before)) {
+    if (stamped_file_read_stamp(path, &stop) || (clock_set() && stop < expired_before)) {
       unlink(path);
       continue;
     }
@@ -806,56 +850,4 @@ static void cache_path(const char *kind, const char *url, char *out, size_t size
 static void work_paths(const char *name, char *in_alpine, char *on_host) {
   snprintf(in_alpine, PATH_TEXT, "%s/%s", WORK_IN_ALPINE, name);
   snprintf(on_host, PATH_TEXT, "%s/%s", WORK_ON_HOST, name);
-}
-
-static unsigned char *read_file(const char *path, long limit, size_t *size) {
-  FILE *file = fopen(path, "rb");
-  if (!file) return NULL;
-  unsigned char *data = malloc((size_t)limit + 1);
-  *size = data ? fread(data, 1, (size_t)limit + 1, file) : 0;
-  fclose(file);
-  if (data && *size <= (size_t)limit) {
-    data[*size] = 0;
-    return data;
-  }
-  free(data);
-  return NULL;
-}
-
-static int write_stamped(const char *path, int64_t stamp, const void *data, size_t size) {
-  char temporary[PATH_TEXT + 8];
-  snprintf(temporary, sizeof temporary, "%s.new", path);
-  FILE *file = fopen(temporary, "wb");
-  if (!file) return 1;
-  const int written = fwrite(&stamp, sizeof stamp, 1, file) == 1 &&
-    fwrite(data, 1, size, file) == size;
-  if (fclose(file) || !written) {
-    unlink(temporary);
-    return 1;
-  }
-  return rename(temporary, path) != 0;
-}
-
-static int read_stamped(const char *path, int64_t *stamp, void *out, size_t size) {
-  FILE *file = fopen(path, "rb");
-  if (!file) return 1;
-  const int read = fread(stamp, sizeof *stamp, 1, file) == 1 && fread(out, 1, size, file) == size;
-  const int longer = fgetc(file) != EOF;
-  fclose(file);
-  return !read || longer;
-}
-
-static int read_stamp(const char *path, int64_t *stamp) {
-  FILE *file = fopen(path, "rb");
-  if (!file) return 1;
-  const int read = fread(stamp, sizeof *stamp, 1, file) == 1;
-  fclose(file);
-  return !read;
-}
-
-static void raise_stamp(const char *path, int64_t stamp) {
-  FILE *file = fopen(path, "r+b");
-  if (!file) return;
-  fwrite(&stamp, sizeof stamp, 1, file);
-  fclose(file);
 }

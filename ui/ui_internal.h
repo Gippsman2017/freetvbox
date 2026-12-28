@@ -926,6 +926,8 @@ enum ui_agent_answer ui_agent_skip(int seconds);
 int ui_parental_strict(struct ui_watch_subject subject, int rating_known);
 int ui_parental_strict_stream(int blocked, int radio);
 int ui_stop_watching(void);
+int ui_recording_over(void);
+void ui_leave_ended_recording(void);
 int ui_learning_showing(void);
 int ui_channel_hidden_at(int index);
 int ui_channels_hidden_count(void);
@@ -1070,6 +1072,7 @@ int ui_up_next_handle_key(enum ui_key key);
 void ui_up_next_note_key(void);
 void ui_up_next_recordings_changed(void);
 int ui_up_next_showing(void);
+void ui_up_next_recording_ended(void);
 int ui_up_next_counting(void);
 
 struct ui_recording_rules *ui_recording_rules_defaults(void);
