@@ -4,6 +4,11 @@
 
 #define HIGHEST_KIND 2
 #define HIGHEST_CODE 0xffff
+#define KIND_TV_CONNECTED 0x7e
+#define KIND_TV_REMOVED 0x7f
+#define KIND_SYSTEM 0x100
+#define CODE_TV_CABLE 0x64
+#define CODE_TV_HOTPLUG 0x2f
 #define REMOTE_FAMILY_MASK 0xffffu
 
 static int holds_a_digit(uint32_t word);
@@ -12,6 +17,19 @@ static uint32_t turned(uint32_t half);
 
 int input_shape_known(uint32_t kind, uint32_t code) {
   return kind <= HIGHEST_KIND && code <= HIGHEST_CODE;
+}
+
+int input_shape_of_tv(uint32_t kind, uint32_t code) {
+  const int is_cable = kind == KIND_TV_CONNECTED || kind == KIND_TV_REMOVED;
+  return (is_cable && code == CODE_TV_CABLE) || (kind == KIND_SYSTEM && code == CODE_TV_HOTPLUG);
+}
+
+int input_shape_correct_layout(const uint32_t *event, struct maker_event_layout *layout) {
+  static const struct maker_event_layout usual = {MAKER_CONFIRMED, 2, 3, 4};
+  if (input_shape_of_tv(event[layout->kind], event[layout->code])) return 0;
+  if (!input_shape_of_tv(event[usual.kind], event[usual.code])) return 0;
+  *layout = usual;
+  return 1;
 }
 
 void input_shape_text(const uint32_t *event, char *out, size_t size) {
@@ -39,6 +57,7 @@ int input_wants_raw_button(const struct input_notes *notes, int result, int inte
 }
 
 uint32_t input_read_unprinted(int (*read_button)(void), int *maker_prints) {
+  if (!read_button) return 0;
   if (!maker_prints) return (uint32_t)read_button();
   const int before = *maker_prints;
   *maker_prints = 0;

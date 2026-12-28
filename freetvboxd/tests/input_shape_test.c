@@ -75,7 +75,44 @@ static void test_read_without_print(void) {
     "a library without the switch is read too");
 }
 
+static void expect_places(const uint32_t *event, int kind, int is_of_tv, const char *what) {
+  expect(input_shape_of_tv(event[kind], event[kind + 1]) == is_of_tv, what);
+  expect(!is_of_tv || !input_shape_known(event[kind], event[kind + 1]),
+    "an event of the TV is no button");
+}
+
+static void expect_layout(const uint32_t *event, int kind, int corrected, int wanted_kind) {
+  struct maker_event_layout layout = {MAKER_MOVED, kind, kind + 1, kind + 2};
+  expect(input_shape_correct_layout(event, &layout) == corrected, "a wrong layout is corrected");
+  expect(layout.kind == wanted_kind && layout.code == wanted_kind + 1 &&
+    layout.raw == wanted_kind + 2, "the places are the ones that the event proves");
+}
+
+static void test_events_of_the_tv(void) {
+  static const uint32_t events[][INPUT_SHAPE_WORDS] = {
+    {0, 0, 0x7f, 0x64}, {0, 0, 0x7e, 0x64}, {0xb5f4fcb9, 0x64, 0x100, 0x2f},
+    {0xb5f4fcb9, 0x64, 0x100, 0x2f, 0x10000},
+  };
+  for (size_t i = 0; i < sizeof events / sizeof events[0]; i++) {
+    expect_places(events[i], 2, 1, "the words of the log fit the usual places");
+    expect_places(events[i], 3, 0, "the words of the log fit no places one word later");
+    expect_layout(events[i], 2, 0, 2);
+    expect_layout(events[i], 3, 1, 2);
+    uint32_t moved[INPUT_SHAPE_WORDS] = {0};
+    memcpy(moved + 1, events[i], sizeof moved - sizeof moved[0]);
+    expect_places(moved, 3, 1, "moved words fit the moved places");
+    expect_places(moved, 2, 0, "moved words do not fit the usual places");
+    expect_layout(moved, 3, 0, 3);
+  }
+  expect_layout((uint32_t[INPUT_SHAPE_WORDS]){0, 0, 0, 0xc200, 0x10c24664}, 2, 0, 2);
+  expect(!input_shape_of_tv(0, 0xc400) && !input_shape_of_tv(2, 0x2f), "a button is not of the TV");
+}
+
 int main(void) {
+  test_events_of_the_tv();
+  expect(input_read_unprinted(NULL, &maker_prints) == 0 && maker_prints == -1,
+    "a library without the function gives no button");
+
   test_no_answer();
   test_unknown_buttons();
   test_remote_without_its_button();

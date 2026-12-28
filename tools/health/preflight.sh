@@ -103,7 +103,8 @@ stop_build_mac() {
 }
 
 fetch_build_mac_results() {
-  [ -z "$build_mac" ] || FTB_SUFFIX=-preflight FTB_NO_SYNC=1 "$build_mac" "$PWD" true || :
+  [ -z "$build_mac" ] || FTB_SUFFIX=-preflight FTB_NO_SYNC=1 FTB_BACK_SKIP="host host-1080" \
+    "$build_mac" "$PWD" true || :
 }
 
 run_serial() {

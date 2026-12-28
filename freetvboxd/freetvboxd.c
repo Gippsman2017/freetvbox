@@ -38,6 +38,7 @@
 #include "tuner_sharing.h"
 #include "tvheadend_logins.h"
 #include "computer_pairing.h"
+#include "crash_note.h"
 #include "headphones_experiment.h"
 #include "pad_experiment.h"
 #include "deleted_api.h"
@@ -198,7 +199,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.11"
+#define FREETVBOXD_VERSION "1.0.12"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -485,6 +486,7 @@ int main(int argc, char **argv) {
   setvbuf(stdout, NULL, _IONBF, 0);
   setvbuf(stderr, NULL, _IONBF, 0);
   signal(SIGPIPE, SIG_IGN);
+  crash_note_start();
   saved_clock_trust_restored(boot_cause_note_box() == BOOT_CAUSE_PLANNED);
   chip_watchdog_note_boot();
   reset_settings_finish(DATA_DIRECTORY, FREETVBOXD_VERSION);

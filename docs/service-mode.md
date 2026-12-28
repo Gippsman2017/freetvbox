@@ -28,7 +28,7 @@ Before you can [install Freetvbox](/install), you have to put your Fetch Mighty 
 4. Wait a second or two for the box to restart.
 
 > [!NOTE]<br>
-> The sequence doesn't work on the "Setting up" or "Checking internet connection" screens. If yours says "Welcome. System is ready" instead of "Welcome to Fetch", try the keys there.
+> If yours says "Welcome. System is ready" instead of "Welcome to Fetch", try the keys there. If neither screen comes up, start the keys earlier. One person got in from the Fetch logo, and another while the box was checking the internet.
 
 ## Remotes with a 123 button
 
@@ -68,13 +68,14 @@ The installer looks for the address itself, so you don't have to type one. There
 
 ## No welcome screen
 
-On my box the keys only work on "Welcome to Fetch". Some boxes show something else when they start, such as "Your Account is Currently Suspended" or "This Fetch box has not been activated".
+On my box the keys work on "Welcome to Fetch". Some boxes show something else when they start, such as "Your Account is Currently Suspended" or "This Fetch box has not been activated".
 
 If yours doesn't show "Welcome to Fetch":
 
 1. Check that your Fetch account is [closed](/faq#does-my-fetch-account-have-to-be-closed), not just suspended. Freetvbox is only for boxes with a closed account.
 2. Switch the box off at the wall, then on again, and watch the whole start. The screen might only show for a moment.
-3. If it still doesn't come up, tell me what the TV shows in [Discussions](https://github.com/furey/freetvbox/discussions).
+3. Try the keys earlier: start at the Fetch logo, or while the box is checking the internet.
+4. If that doesn't work, tell me what the TV shows in [Discussions](https://github.com/furey/freetvbox/discussions).
 
 ## Reading the screen
 

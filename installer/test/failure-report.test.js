@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import {makeFailureReport, readBoxDetails, saveFailureReport} from '../src/failure-report.js'
+import {boxLogLines} from '../src/log-lines.js'
 import {doctor} from '../src/manage.js'
 
 const LIBRARY = '/home/hybroad/lib/libzebra.so'
@@ -67,6 +68,13 @@ test('a report holds the button presses, the unknown remotes and the keymap name
   const {remote, keymaps} = await readBoxDetails(crashedBox)
   assert.deepEqual(remote, REMOTE.split('\n'))
   assert.deepEqual(keymaps, ['keymap_one', 'keymap_two'])
+})
+
+test('a report keeps the lines that decide why a remote does nothing or a crash happens', () => {
+  const lines = ['FREETVBOXD INPUT FETCH_KEYMAP=added RAW_BUTTON=missing',
+    'FREETVBOXD INPUT LAYOUT=proven',
+    'FREETVBOXD CRASH SIGNAL=11 AT=0 FROM=program+3fc48']
+  assert.deepEqual(boxLogLines(lines.join('\n')), lines)
 })
 
 test('doctor holds the same box details as a report, with no secrets', async () => {

@@ -49,6 +49,8 @@
 #include "infrared_hold.h"
 #include "key_dedupe.h"
 #include "input_shape.h"
+#include "fetch_keymap.h"
+#include "raw_button.h"
 #include "library.h"
 #include "live_clash_notice.h"
 #include "live_takeback.h"
@@ -137,7 +139,6 @@ int ygp_layer_drawFilledRect(word layer, int x, int y, int width, int height, wo
 int ygp_layer_updateScreen(void);
 int ygp_layer_getMemory(word layer, void **buffer, word *pitch);
 int yhw_input_getEvent(word *event, int timeout_ms);
-int yhw_input_getIRkey_ori(void) __attribute__((weak));
 int yhw_board_enterFakeStandby(void);
 int yhw_board_exitFakeStandby(void);
 
@@ -163,6 +164,8 @@ int yhw_board_exitFakeStandby(void);
 #define DATA_FOLDER "/tmp/sda1/freetvbox"
 #define EVENT_REPEAT 2
 #define ODD_EVENTS_LOGGED 6
+#define MAKER_KEYMAPS "/home/hybroad/share/keymap"
+#define OWN_FETCH_KEYMAP "/tmp/freetvbox-fetch-keymap"
 #define EVENT_HOTPLUG_CODE 0x2f
 #define EVENT_HOTPLUG_RAW 0x10000
 #define REMOTE_KEYS_FILE "/tmp/sda1/freetvbox/remote-keys.txt"
@@ -364,6 +367,7 @@ static int open_layer_sized(int width, int height);
 static int resize_screen(int width, int height);
 static void restore_screen(void);
 static void *ui_thread(void *argument);
+static void prepare_infrared(void);
 static void *input_thread(void *argument);
 static void note_odd_event(const word *event, word kind, word code);
 static void note_odd_result(int result, word raw);
@@ -741,6 +745,7 @@ int display_start(const char *version, display_read_tuners_fn tuners) {
   ygp_layer_setShow(layer, 1);
   ygp_layer_drawFilledRect(layer, 0, 0, screen_width, screen_height, BACKGROUND);
   ygp_layer_updateScreen();
+  prepare_infrared();
   pthread_t thread;
   if (pthread_create(&thread, NULL, input_thread, NULL)) return 3;
   pthread_detach(thread);
@@ -1131,21 +1136,30 @@ static void *ui_thread(void *argument) {
   return NULL;
 }
 
-static word raw_button(void) {
-  if (!yhw_input_getIRkey_ori) return 0;
-  return input_read_unprinted(yhw_input_getIRkey_ori, maker_function("ENABLE_MESSAGE_PRINT"));
+static void prepare_infrared(void) {
+  const struct fetch_keymap_paths paths = {MAKER_KEYMAPS, OWN_FETCH_KEYMAP};
+  const char *keymap = fetch_keymap_add(&paths,
+    (int (*)(const char *))(uintptr_t)maker_function("yhw_input_setKeymap"));
+  printf("FREETVBOXD INPUT FETCH_KEYMAP=%s RAW_BUTTON=%s\n", keymap,
+    raw_button_found() ? "found" : "missing");
 }
 
 static void take_no_event(int result, int interrupted) {
   static struct input_notes notes;
   const int in_use = button_capture_active() || remote_buttons_use_other_remote();
-  const word raw = input_wants_raw_button(&notes, result, interrupted, in_use) ? raw_button() : 0;
+  const word raw = input_wants_raw_button(&notes, result, interrupted, in_use) ? raw_button_read()
+    : 0;
   if (raw && in_use) remote_push_other_remote(raw);
   if (input_result_is_new(&notes, result, interrupted)) note_odd_result(result, raw);
 }
 
 static void note_odd_event(const word *event, word kind, word code) {
   static int noted;
+  static int layout_noted;
+  if (input_shape_of_tv(kind, code)) {
+    if (!layout_noted++) printf("FREETVBOXD INPUT LAYOUT=proven\n");
+    return;
+  }
   if (input_shape_known(kind, code) || noted >= ODD_EVENTS_LOGGED) return;
   noted++;
   char text[INPUT_SHAPE_TEXT];
@@ -1165,7 +1179,7 @@ static void note_odd_result(int result, word raw) {
 
 static void *input_thread(void *argument) {
   (void)argument;
-  const struct maker_event_layout *layout = &maker_library_read()->places.event;
+  struct maker_event_layout layout = maker_library_read()->places.event;
   for (;;) {
     word event[MAKER_EVENT_ROOM] = {0};
     errno = 0;
@@ -1174,9 +1188,13 @@ static void *input_thread(void *argument) {
       take_no_event(result, errno == EINTR);
       continue;
     }
-    const word kind = event[layout->kind];
-    const word code = event[layout->code];
-    const word raw = event[layout->raw];
+    if (input_shape_correct_layout(event, &layout)) {
+      printf("FREETVBOXD INPUT LAYOUT=corrected KIND=%d CODE=%d RAW=%d\n", layout.kind, layout.code,
+        layout.raw);
+    }
+    const word kind = event[layout.kind];
+    const word code = event[layout.code];
+    const word raw = event[layout.raw];
     note_odd_event(event, kind, code);
     char input[REMOTE_INPUT_TEXT];
     remote_input_text(code, raw, input, sizeof input);
@@ -1187,6 +1205,7 @@ static void *input_thread(void *argument) {
       tv_cec_note_hotplug();
       display_output_note_hotplug();
     }
+    if (input_shape_of_tv(kind, code)) continue;
     remote_push_input(code, raw, kind == EVENT_REPEAT);
   }
   return NULL;

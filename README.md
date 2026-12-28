@@ -131,11 +131,11 @@ Prefer to read? The [guide](https://furey.github.io/freetvbox/overview) is on th
 
 This is the easy way on a Mac or a Windows PC:
 
-| Computer                             | Download                                                                                                                                           |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/latest/download/Freetvbox-Installer-Mac-Apple-silicon.dmg) |
-| Mac with an Intel processor          | [Freetvbox-Installer-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/latest/download/Freetvbox-Installer-Mac-Intel.dmg)                 |
-| Windows 10 or 11                     | [Freetvbox-Installer-Windows.exe](https://github.com/furey/freetvbox/releases/latest/download/Freetvbox-Installer-Windows.exe)                     |
+| Computer                             | Download                                                                                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.12-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Mac-Apple-silicon.dmg) |
+| Mac with an Intel processor          | [Freetvbox-Installer-1.0.12-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Mac-Intel.dmg)                 |
+| Windows 10 or 11                     | [Freetvbox-Installer-1.0.12-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.12/Freetvbox-Installer-1.0.12-Windows.exe)                     |
 
 The first time you open it, your computer warns you that it has no paid signing certificate. [First open](https://furey.github.io/freetvbox/install#first-open) shows how to get past that.
 

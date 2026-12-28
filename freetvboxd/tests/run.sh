@@ -74,6 +74,8 @@ compile_tests() {
     freetvboxd/copy_protection.c
   compile input_shape_test -Ifreetvboxd -Iui freetvboxd/tests/input_shape_test.c \
     freetvboxd/input_shape.c freetvboxd/remote.c freetvboxd/monotonic.c -lpthread
+  compile fetch_keymap_test -Ifreetvboxd -Iui freetvboxd/tests/fetch_keymap_test.c \
+    freetvboxd/fetch_keymap.c freetvboxd/remote.c freetvboxd/monotonic.c -lpthread
   compile maker_places_test -Ifreetvboxd freetvboxd/tests/maker_places_test.c \
     freetvboxd/maker_places.c freetvboxd/maker_code.c
   compile maker_features_test -Ifreetvboxd freetvboxd/tests/maker_features_test.c \
