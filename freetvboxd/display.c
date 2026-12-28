@@ -1437,8 +1437,8 @@ static void collect_status(struct ui_status *status) {
   speed_test_copy(&status->speed);
   status->recordings_in_progress = recordings_in_progress();
   status->recording_due = recording_due();
-  status->outside_in_app = outside_stream_channel(status->outside_stream,
-    sizeof status->outside_stream);
+  outside_stream_channels(0, status->outside_stream, sizeof status->outside_stream);
+  outside_stream_channels(1, status->outside_app_stream, sizeof status->outside_app_stream);
 }
 
 static int recordings_in_progress(void) {

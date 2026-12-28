@@ -50,6 +50,7 @@ const DETAILS = {
   libraries: {command: 'md5sum /home/hybroad/lib/*.so* /home/hybroad/lib/*.ko 2>/dev/null'},
   versions: {command: 'cat /etc/version; uname -r; strings -n 6 /home/hybroad/lib/libzebra.so | ' +
     "grep -m3 -E '^[0-9]+[.][0-9]+[.][0-9]{3,5}$'"},
+  drive: {command: "grep ' sd' /proc/partitions; readlink /sys/block/sda; grep '^/dev/sd' /proc/mounts"},
   tunerSettings: {command: `readlink ${TUNER_CONFIG}; grep -E ` +
     `'^(tunerName|tunerTag|I2Cport|inputBand|parserBand|DemodulatorAdd|TunerAdd)=' ${TUNER_CONFIG}`},
   found: {command: `grep -aE '${FOUND_LINES}' ${LOG} 2>/dev/null | sort -u | head -300`,

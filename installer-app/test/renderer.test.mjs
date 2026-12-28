@@ -114,7 +114,7 @@ Object.assign(HEADINGS, {
   'empty-drive': 'Set up the empty hard drive',
   'empty-drive-big': 'This drive is bigger than 1 TB.',
   'empty-drive-unfinished': 'Finish setting up the hard drive',
-  'drive-not-empty': 'The hard drive in this box isn&#39;t empty.',
+  'drive-not-empty': 'The hard drive in this box isn&#39;t empty, and the installer can&#39;t use it as it is.',
   'drive-progress': 'Setting up the hard drive',
   'drive-failed': 'The set-up stopped',
   'drive-ready': 'The hard drive is ready.',
@@ -127,6 +127,7 @@ Object.assign(HEADINGS, {
   'hidden-in-use': 'Another device on your network uses 10.0.0.88.',
   'hidden-vpn': 'A VPN on this computer is in the way.',
   'hidden-wide': 'The installer can&#39;t search this network',
+  'hidden-own-address': 'The installer needs that address to find the box.',
   'hidden-cancelled': 'Click Find it for me to try again.',
   'hidden-two-boxes': 'MAC ends in 00:3C:4D',
   'reach-another': 'Type the IP address shown on the TV',
@@ -144,6 +145,9 @@ Object.assign(HEADINGS, {
   'reach-not-here': 'The box isn&#39;t on this network.',
   'reach-no-lease': 'Your router didn&#39;t give the box an address.',
   'reach-overlaps': 'This computer can&#39;t use 10.204.236.90.',
+  'reach-own-address': 'This computer already has the address 10.0.0.77.',
+  'reach-other-card': 'Another network on this computer uses the same addresses as the box.',
+  'reach-address-taken': 'This computer already has an address in the range of the box.',
   'reach-refused': 'The network change wasn&#39;t allowed.'
 })
 
@@ -666,7 +670,7 @@ test('Update and Repair buttons are never held back by the ownership box', () =>
 
 test('a box with a problem drive is not ready, and only Search again goes on', () => {
   const {view, actions} = renderParts(fixtures['drive-not-empty'])
-  assert.match(view, /is-problem">Hard drive isn’t empty</)
+  assert.match(view, /is-problem">Can’t use this hard drive</)
   assert.doesNotMatch(view, /Ready to install/)
   assert.match(actions, /data-action="continue" disabled/)
   assert.doesNotMatch(actions, /data-action="search" disabled/)

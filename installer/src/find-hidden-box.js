@@ -1,7 +1,7 @@
 import {FACTORY_SERVER, FIXED_ADDRESS} from './reach-helper.js'
 import {coversAllOfTen, ipv4Of, isBoxMac, neighboursIn, sharesNetwork} from './reach-network.js'
-import {isOnCardNetwork, lookForBox, moveToHome, NO_CARDS, PROBE_MS, realSystem, settled,
-  withPresentAddress, withSecondAddress} from './reach-steps.js'
+import {addressesNow, isOnCardNetwork, lookForBox, moveToHome, NO_CARDS, PROBE_MS, realSystem,
+  settled, withPresentAddress, withSecondAddress} from './reach-steps.js'
 import {askInTerminal, inPlainWords, runLogged, stopOnCtrlC, tellLeftover, warnStayed}
   from './reach-terminal.js'
 import {withTrace} from './reach-trace.js'
@@ -15,15 +15,18 @@ export const findHiddenBoxes = ({ask, tell = () => {}, inWindow = false, trace, 
 const findWith = async ({system, ask, tell, inWindow}) => {
   const old = await system.note.current()
   if (old?.isBusy) throw hiddenFailure('busy')
-  const {cards, card, isSeen, macs} = (await settled(lookForBox(system))).value ?? NO_CARDS
+  const {cards, near, card, isSeen, macs} = (await settled(lookForBox(system))).value ?? NO_CARDS
   if (!card) throw hiddenFailure('hidden-not-here')
-  const isPresent = addressesOf(system.interfaces()).includes(FACTORY_SERVER)
+  const addresses = await addressesNow(system)
+  const present = addresses.find(({address}) => address === FACTORY_SERVER)
+  const isPresent = Boolean(present)
+  if (isPresent && !isUsable({present, near})) throw hiddenFailure('own-address', present)
   const interfaces = withoutWideAddress(system.interfaces())
   const isHome = (address) => isOnCardNetwork({address, cards, interfaces})
   const search = {system, isHome, isSeen, macs, tell}
   const explain = explainedHidden
   if (!isPresent) {
-    await requireFreeWay({cards, interfaces, system})
+    await requireFreeWay({cards, interfaces, addresses, system})
     if (!await ask()) throw hiddenFailure('cancelled')
   }
   if (isPresent && old?.address === FACTORY_SERVER) tell(USING_LAST_ADDRESS)
@@ -66,9 +69,17 @@ const INTERNET_ADDRESS = '203.0.113.1'
 const OWN_WAY_MS = 6000
 const FINAL_FAILURES = new Set(['no-lease', 'not-moved', 'other-network', 'auth'])
 
-const requireFreeWay = async ({cards, interfaces, system}) => {
-  const entries = cards.flatMap(({name}) => ipv4Of(interfaces[name]))
-  if (entries.some(coversAllOfTen)) throw hiddenFailure('wide-network')
+const isUsable = ({present, near}) => present.isConnected && coversAllOfTen(present) &&
+  near.some(({name}) => name === present.name)
+
+const requireFreeWay = async ({cards, interfaces, addresses, system}) => {
+  const entries = cards.flatMap(({name}) =>
+    ipv4Of(interfaces[name]).map((entry) => ({...entry, name})))
+  const unplugged = addresses.find((entry) =>
+    entry.isUp && !entry.isConnected && coversAllOfTen(entry))
+  if (unplugged) throw hiddenFailure('other-card', unplugged)
+  const wide = entries.find(coversAllOfTen)
+  if (wide) throw hiddenFailure('wide-network', wide)
   const [service, internet] = await Promise.all([FAR_SERVICE_ADDRESS, INTERNET_ADDRESS]
     .map((host) => system.sourceFor(host)))
   const isOwnCard = entries.some(({address}) => address === service)
@@ -108,19 +119,25 @@ const meetBoxes = async (search) => {
 const listenForBoxes = async ({system, isHome, isSeen, macs, tell, signal, heard}) => {
   tell(LOOKING)
   const deadline = Date.now() + system.listenMs
-  const state = {found: new Map(), failed: new Map(), settleAt: Infinity, isLastTry: false}
+  const state = {found: new Map(), failed: new Map(), ownMacs: new Map(), settleAt: Infinity,
+    isLastTry: false}
   const meet = (neighbour) => meetBox({...neighbour, state, system, isHome, tell, signal})
   while (!signal.aborted) {
-    await fillTable({system, heard})
-    const neighbours = await hiddenNeighbours({system, isHome, state})
-    await Promise.all(neighbours.map(meet))
+    const answering = await answeringHosts({system, heard})
+    const listed = await listedNeighbours(system)
+    await Promise.all([
+      ...hiddenNeighbours({listed, isHome, state}).map(meet),
+      ...unlistedHosts({hosts: answering, listed})
+        .map((host) => meetUnlisted({host, state, system, signal, meet})),
+    ])
     const settledCount = state.found.size + state.failed.size
     if (settledCount && state.settleAt === Infinity) state.settleAt = Date.now() + system.settleMs
     const hasMetAll = settledCount > 0 && macs.length > 0 && settledCount >= macs.length
     if (hasMetAll || Date.now() >= state.settleAt || state.isLastTry) break
     if (Date.now() >= deadline) {
       state.isLastTry = true
-      if (!isHome(FIXED_ADDRESS)) await system.probe({host: FIXED_ADDRESS, timeoutMs: PROBE_MS})
+      if (isHome(FIXED_ADDRESS)) await system.probe({host: FIXED_ADDRESS, timeoutMs: PROBE_MS})
+      else heard.add(FIXED_ADDRESS)
     } else {
       await pause(system.pauseMs)
     }
@@ -130,19 +147,36 @@ const listenForBoxes = async ({system, isHome, isSeen, macs, tell, signal, heard
     hiddenFailure(isSeen ? 'hidden-no-reply' : 'hidden-not-here')
 }
 
-const fillTable = async ({system, heard}) => {
-  if (!heard.size) return
+const answeringHosts = async ({system, heard}) => {
+  if (!heard.size) return []
   const hosts = [...heard]
   heard.clear()
-  const listed = neighboursIn(await system.readNeighbours().catch(() => ''))
-  await Promise.all(hosts.filter((host) => !listed.some((entry) => entry.host === host))
+  const unlisted = unlistedHosts({hosts, listed: await listedNeighbours(system)})
+  const answers = await Promise.all(unlisted
     .map((host) => system.probe({host, timeoutMs: PROBE_MS})))
+  return unlisted.filter((_host, index) => answers[index]?.kind === 'service-mode')
 }
 
-const hiddenNeighbours = async ({system, isHome, state}) =>
+const listedNeighbours = async (system) =>
   neighboursIn(await system.readNeighbours().catch(() => ''))
-    .filter(({host, mac}) => host.startsWith('10.') && isBoxMac(mac) && !isHome(host) &&
-      !state.found.has(mac) && !state.failed.has(mac))
+
+const unlistedHosts = ({hosts, listed}) =>
+  hosts.filter((host) => !listed.some((entry) => entry.host === host))
+
+const hiddenNeighbours = ({listed, isHome, state}) => listed.filter(({host, mac}) =>
+  host.startsWith('10.') && (host === FIXED_ADDRESS || !isHome(host)) && isNewBox({mac, state}))
+
+const isNewBox = ({mac, state}) => isBoxMac(mac) && !state.found.has(mac) && !state.failed.has(mac)
+
+const meetUnlisted = async ({host, state, system, signal, meet}) => {
+  if (!state.ownMacs.has(host)) {
+    const {value, error} = await settled(system.readMac({host, signal}))
+    if (error && error.code !== 'auth') return
+    state.ownMacs.set(host, value ?? null)
+  }
+  const mac = state.ownMacs.get(host)
+  if (mac && isNewBox({mac, state})) await meet({host, mac})
+}
 
 const meetBox = async ({host, mac, state, system, isHome, tell, signal}) => {
   const answer = await system.probe({host, timeoutMs: PROBE_MS})
@@ -161,10 +195,7 @@ const withoutWideAddress = (interfaces) => Object.fromEntries(Object.entries(int
   .map(([name, list]) => [name, (list ?? [])
     .filter((entry) => !(entry.address === FACTORY_SERVER && coversAllOfTen(entry)))]))
 
-const addressesOf = (interfaces) => Object.values(interfaces).flat()
-  .map((entry) => entry?.address)
-
-const hiddenFailure = (reason) => reachFailure({reason, isHidden: true})
+const hiddenFailure = (reason, details) => reachFailure({...details, reason, isHidden: true})
 
 const explainedHidden = (error) => {
   if (error.isHidden || error.code === 'stopped') return error

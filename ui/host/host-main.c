@@ -659,7 +659,8 @@ static void capture_status_health(lv_display_t *display, const char *directory) 
   watched_elsewhere.tuners[1].frequency_hz = 191625000;
   ui_update(&watched_elsewhere);
   capture_status_detail(display, directory, 0, "11ba-status-signal-another-screen");
-  watched_elsewhere.outside_in_app = 1;
+  snprintf(watched_elsewhere.outside_app_stream, sizeof watched_elsewhere.outside_app_stream,
+    "ABC TV, SBS ONE, 7HD Sydney");
   ui_update(&watched_elsewhere);
   capture_status_detail(display, directory, 0, "11bb-status-signal-plex-or-jellyfin");
   show_network(UI_NETWORK_ETHERNET, "192.168.1.50");
@@ -4135,6 +4136,7 @@ static void capture_computers(lv_display_t *display, const char *directory) {
 
 static int app_login_choice = -1;
 static int tuner_sharing_choice = -1;
+static int shared_channels_choice = -1;
 static int app_login_resets;
 
 static void note_app_login(int enabled) {
@@ -4185,14 +4187,58 @@ static void note_tuner_sharing(int enabled) {
   tuner_sharing_choice = enabled;
 }
 
+static void note_shared_channels(int count) {
+  shared_channels_choice = count;
+}
+
 static void show_app_channel(const char *address, const char *channel) {
   struct ui_status status = sample_status();
   status.network.kind = address[0] ? UI_NETWORK_ETHERNET : UI_NETWORK_NONE;
   snprintf(status.network.address, sizeof status.network.address, "%s", address);
   snprintf(status.address, sizeof status.address, "%s", address);
-  snprintf(status.outside_stream, sizeof status.outside_stream, "%s", channel);
-  status.outside_in_app = channel[0] != 0;
+  snprintf(status.outside_app_stream, sizeof status.outside_app_stream, "%s", channel);
   ui_update(&status);
+}
+
+static void choose_shared_channels(int from, int count) {
+  press(UI_KEY_OK, 1);
+  expect_page_title("Channels at the same time");
+  expect(ui_settings_row() == from - 1, "shared channels: the page opens on the saved number");
+  press(count > from ? UI_KEY_DOWN : UI_KEY_UP, count > from ? count - from : from - count);
+  press(UI_KEY_OK, 1);
+  expect_page_title("Let Plex and Jellyfin use the tuners");
+  expect(shared_channels_choice == count, "shared channels: the chosen number is saved");
+  expect(ui_settings_row() == 2, "shared channels: a choice returns to its row");
+}
+
+static void capture_shared_channels(lv_display_t *display, const char *directory) {
+  ui_set_shared_channels_handler(note_shared_channels);
+  press(UI_KEY_DOWN, 1);
+  press(UI_KEY_OK, 1);
+  expect(ui_settings_row() == 0, "shared channels: the page opens on 1 channel");
+  expect_hint("Back", "Let Plex and Jellyfin use the tuners");
+  capture(display, directory, "08ctba-shared-channels");
+  press(UI_KEY_BACK, 1);
+  expect(shared_channels_choice == -1, "shared channels: Back changes nothing");
+  choose_shared_channels(1, 4);
+  choose_shared_channels(4, 4);
+  choose_shared_channels(4, 1);
+  choose_shared_channels(1, 1);
+  choose_shared_channels(1, 3);
+  capture(display, directory, "08ctbb-tuner-sharing-three-channels");
+  press(UI_KEY_OK, 1);
+  ui_set_tuner_sharing(0);
+  expect_page_title("Let Plex and Jellyfin use the tuners");
+  tuner_sharing_choice = -1;
+  expect(ui_settings_row() == 1, "shared channels: the last row is On after sharing stops");
+  press(UI_KEY_DOWN, 2);
+  expect(ui_settings_row() == 1, "shared channels: with sharing off, the list has two rows");
+  press(UI_KEY_OK, 1);
+  expect(tuner_sharing_choice == 1, "shared channels: with sharing off, the last row is On");
+  press(UI_KEY_DOWN, 1);
+  choose_shared_channels(3, 2);
+  press(UI_KEY_UP, 1);
+  ui_set_shared_channels_handler(NULL);
 }
 
 static void capture_tuner_sharing(lv_display_t *display, const char *directory) {
@@ -4209,8 +4255,14 @@ static void capture_tuner_sharing(lv_display_t *display, const char *directory) 
   press(UI_KEY_OK, 1);
   expect(tuner_sharing_choice == 1, "tuner sharing: On lets the apps use the tuners");
   capture(display, directory, "08ctc-tuner-sharing-on");
-  show_app_channel("192.168.1.51", "9HD Sydney");
+  capture_shared_channels(display, directory);
+  show_app_channel("192.168.1.51", "9HD Sydney, ABC TV");
   capture(display, directory, "08ctd-tuner-sharing-in-use");
+  ui_set_shared_channels(4);
+  show_app_channel("192.168.1.51", "ABC Entertains HD, SBS World Movies, 10 Peach Comedy, "
+    "9HD Sydney");
+  capture(display, directory, "08ctda-tuner-sharing-four-in-use");
+  ui_set_shared_channels(2);
   show_app_channel("", "");
   capture(display, directory, "08cte-tuner-sharing-no-network");
   show_app_channel("192.168.1.51", "");

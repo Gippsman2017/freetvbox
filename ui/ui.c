@@ -745,7 +745,7 @@ void ui_update(const struct ui_status *status) {
   ui_settings_refresh_status();
   ui_settings_show_version(status->version);
   ui_settings_update_network(&status->network);
-  ui_settings_update_tuner_app(status->outside_in_app ? status->outside_stream : "");
+  ui_settings_update_tuner_app(status->outside_app_stream);
   ui_recordings_set_disk(status->disk_free_gb);
   disk_known = 1;
   disk_free_gb = status->disk_free_gb;

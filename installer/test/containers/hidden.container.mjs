@@ -253,6 +253,29 @@ test('silent: a box that calls nobody, with portmap open, is found', async () =>
   assert.deepEqual(await find({env: {LISTEN_MS: '10000'}}), one)
 })
 
+test('no neighbour table: the box is found through its portmap reply', async () => {
+  startRouter()
+  await answerPortmap('box')
+  assert.deepEqual(await find({env: {LISTEN_MS: '10000', NO_TABLE: '1'}}), one)
+})
+
+test('no neighbour table: two boxes each keep their own MAC', async () => {
+  startRouter('/run/udhcpd-two.conf')
+  plugIn('box2', '10.7.8.9/8')
+  await sleep(2500)
+  await answerPortmap('box')
+  await answerPortmap('box2')
+  const {boxes} = await find({env: {LISTEN_MS: '10000', NO_TABLE: '1'}})
+  assert.deepEqual(boxes.map(({mac}) => mac).sort(), [MAC, SECOND_MAC])
+  assert.equal(new Set(boxes.map(({host}) => host)).size, 2)
+})
+
+test('no neighbour table: a box at 10.0.0.77 that sends nothing is the last try', async () => {
+  startRouter()
+  setAddress('box', '10.0.0.77/8')
+  assert.deepEqual(await find({env: {LISTEN_MS: '2000', NO_TABLE: '1'}}), one)
+})
+
 test('silent: a firewall that drops each reply leaves the neighbour table as the way', async () => {
   startRouter()
   await answerPortmap('box')

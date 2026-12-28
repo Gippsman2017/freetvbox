@@ -86,11 +86,11 @@ The [radio screen](/your-streams#radio) goes dark on purpose, to protect your TV
 
 ### Sharing settings
 
-| Setting                              | What it's for                                                                                                        |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Share with other devices             | Lets smart TVs and apps on your home network [play your recordings](/other-screens), with no password. On by default |
-| Let other apps use recordings        | Makes a login for apps such as [Freetvarr](/freetvarr) and Kodi. Off by default                                      |
-| Let Plex and Jellyfin use the tuners | Shows live TV from the box in [Plex or Jellyfin](/other-screens). Off by default                                     |
+| Setting                              | What it's for                                                                                                           |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Share with other devices             | Lets smart TVs and apps on your home network [play your recordings](/other-screens), with no password. On by default    |
+| Let other apps use recordings        | Makes a login for apps such as [Freetvarr](/freetvarr) and Kodi. Off by default                                         |
+| Let Plex and Jellyfin use the tuners | Shows live TV from the box in [Plex or Jellyfin](/other-screens), one to four channels at the same time. Off by default |
 
 An app with the login can play everything, even what [parental controls](/parental-controls#other-devices) block.
 

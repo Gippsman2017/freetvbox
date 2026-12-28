@@ -24,7 +24,7 @@ Before you can [install Freetvbox](/install), you have to put your Fetch Mighty 
 
 1. Switch the box off at the wall, then on again.
 2. Wait for the "Welcome to Fetch" screen. The 14 seconds start here.
-3. Press Up, Down, Left, Right, `6`, `9`, `1`, `5`, then Red ●, in that order.
+3. Press Up, Down, Left, Right, `6`, `9`, `1`, `5`, then Red ●, in that order. Up, Down, Left and Right are on the ring around OK.
 4. Wait a second or two for the box to restart.
 
 > [!NOTE]<br>
@@ -35,10 +35,11 @@ Before you can [install Freetvbox](/install), you have to put your Fetch Mighty 
 > [!IMPORTANT]<br>
 > Some remotes have a 123 button instead of number keys. The 123 button sends a signal that breaks the sequence, so cover the remote each time you press it:
 >
-> 1. When you reach the numbers, cover the front of the remote with your hand and press 123.
-> 2. Uncover the remote and press `6`, `9`, `1`, `5` straight away. Number mode lasts about 4 seconds.
-> 3. Cover the remote again and press 123 to leave number mode.
-> 4. Uncover the remote and press Red ●.
+> 1. Press Up, Down, Left, Right on the ring around OK, before you touch 123. The small marks that light up on the corners of `1`, `3`, `7` and `9` aren't arrows.
+> 2. Cover the front of the remote with your hand and press 123.
+> 3. Uncover the remote and press `6`, `9`, `1`, `5` straight away. Number mode lasts about 4 seconds.
+> 4. Cover the remote again and press 123 to leave number mode.
+> 5. Uncover the remote and press Red ●.
 
 The installer shows the same keys when you choose **It has a 123 button**:
 

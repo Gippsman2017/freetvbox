@@ -1,6 +1,5 @@
 #!/bin/sh
 base=/tmp/sda1/freetvbox
-mount | grep -q /tmp/sda1 || { mkdir -p /tmp/sda1 && mount -t xfs /dev/sda1 /tmp/sda1; }
 if ls -l /proc/[0-9]*/exe 2>/dev/null | grep -q eWindow; then echo "STOP: eWindow running"; exit 1; fi
 box_hostname() {
   local mac=$(echo "${1:-$(cat /sys/class/net/eth0/address 2>/dev/null)}" | tr -d ':' |

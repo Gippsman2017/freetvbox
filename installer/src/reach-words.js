@@ -85,7 +85,25 @@ const restartAdvice = (platform) => platform === 'win32'
   ? 'To clear the second one, choose Restart in Windows, not Shut down.'
   : 'A restart clears the second one.'
 
-const exact = (text) => `\`${text}\``
+const exact = (text) => `\`${plainWords(text)}\``
+
+const removalAdvice = ({platform = globalThis.process?.platform, name, address, netmask}) => {
+  if (platform === 'win32') {
+    return 'To take it off, choose Restart in Windows, not Shut down. If it comes back, open ' +
+      `Settings › Network & internet, open ${exact(name)}, click Edit beside IP assignment and ` +
+      'choose Automatic (DHCP).'
+  }
+  if (platform === 'darwin') {
+    return 'To take it off, restart this Mac. If it comes back, open System Settings › Network, ' +
+      'open that connection, then Details › TCP/IP, and set Configure IPv4 to Using DHCP.'
+  }
+  const command = `sudo ip addr del ${address}/${prefixOf(netmask)} dev ${name}`
+  return `To take it off, enter ${exact(command)}. If it ` +
+    `comes back, set IPv4 for ${exact(name)} to Automatic in the network settings.`
+}
+
+const prefixOf = (netmask = '') => netmask.split('.')
+  .reduce((bits, part) => bits + Number(part).toString(2).replaceAll('0', '').length, 0)
 
 const COMPUTERS = {
   darwin: {computer: 'Mac', permission: 'You\'ll need your Mac password.'},
@@ -128,9 +146,29 @@ const FAILURES = {
       'which device has it. Switch that device off for now, then try again.'}),
   vpn: () => ({message: 'A VPN on this computer is in the way.',
     advice: 'Turn it off, then try again. You can turn it on again after the install.'}),
-  'wide-network': () => ({message: 'The installer can\'t search this network for the box.',
-    advice: 'Your home network uses the same addresses as Service Mode. Try the box on another ' +
-      'TV or HDMI input. If you then see the IP address, type it.'}),
+  'wide-network': ({name, address}) => ({
+    message: 'The installer can\'t search this network for the box.',
+    advice: `${exact(name)} on this computer has the address ${exact(address)}, and its network ` +
+      'uses the same addresses as Service Mode. If you typed that address in yourself, set it ' +
+      'back to automatic, then try again. If not, try the box on another TV or HDMI input. If ' +
+      'you then see the IP address, type it.'}),
+  'own-address': ({isHidden, ...entry}) => ({
+    message: `This computer already has the address ${exact(entry.address)}.`,
+    advice: (isHidden ? 'The installer needs that address to find the box. '
+      : 'Check the address on the TV. If the TV shows the same one, this computer can\'t keep ' +
+        'it. ') + `The address is on ${exact(entry.name)}. ${removalAdvice(entry)} Then try again.`}),
+  'other-card': ({isConnected, ...entry}) => ({
+    message: 'Another network on this computer uses the same addresses as the box.',
+    advice: isConnected
+      ? `${exact(entry.name)} has the address ${exact(entry.address)}. Pull out its cable, or ` +
+        'turn off that Wi-Fi or VPN, then try again. You can connect it again after the install.'
+      : `${exact(entry.name)} isn\'t connected, but it still has the address ` +
+        `${exact(entry.address)}. ${removalAdvice(entry)} Then try again.`}),
+  'address-taken': ({platform = globalThis.process?.platform}) => ({
+    message: 'This computer already has an address in the range of the box.',
+    advice: 'If the installer is open twice, close one and try again. If not, ' +
+      (platform === 'win32' ? 'choose Restart in Windows, not Shut down' : 'restart this computer') +
+      ', then try again.'}),
   cancelled: () => ({message: 'You cancelled, so nothing was changed on this computer.',
     advice: 'The installer needs the second network address to reach the box. Run the same ' +
       'command to try again.'}),

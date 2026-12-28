@@ -280,12 +280,13 @@ const pretendNetwork = ({env, pause}) => {
     },
     cards: async () => [{id: 'en0', name: 'en0', isMain: true}],
     interfaces: () => ({en0: [{family: 'IPv4', address: '192.0.2.10', netmask: '255.255.255.0'}]}),
+    listAddresses: async () => [],
     macsNear: async () => ['0c:56:5c:00:00:40'],
     cardKinds: async () => ['Wi-Fi'],
     telnetOverIpv6: async () => 'refused',
     addAddress: async (details) => {
       await pause()
-      failAt(['cancelled', 'refused', 'unavailable'], details)
+      failAt(['cancelled', 'refused', 'unavailable', 'address-taken'], details)
       state.isAdded = true
       return {release: async () => {
         state.isAdded = false
@@ -309,6 +310,7 @@ const pretendHidden = ({env}) => {
     macsNear: async () => hidden.map(({mac}) => mac),
     readNeighbours: async () => env.FREETVBOX_FAKE_HIDDEN === '0' ? ''
       : hidden.map(({host, mac}) => `? (${host}) at ${mac} on en0 ifscope [ethernet]`).join('\n'),
+    readMac: async ({host}) => hidden.find((box) => box.host === host)?.mac ?? null,
     sourceFor: async () => null,
     callPortmap: () => ({close: () => {}}),
     isUsed: async () => false,

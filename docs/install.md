@@ -15,7 +15,7 @@ Allow about half an hour. You're only busy for the first few minutes, and then i
 - A closed Fetch account. Paused or suspended [isn't enough](/faq#does-my-fetch-account-have-to-be-closed).
 - The Fetch remote.
 - A network (Ethernet) cable that reaches from the box to your router. [Wi-Fi won't work for the install](/faq#can-i-install-over-wi-fi), but you can switch to it afterwards.
-- The TV aerial cable, plugged into the box.
+- The TV aerial cable, plugged into the box. The install needs it to find your channels. Your computer can be in another room, as long as it's on the same home network.
 - A Mac (macOS 13 or later), a Windows 10 or 11 PC, or a [Linux PC](#via-the-command-line), on the same home network. It's fine if the computer is on Wi-Fi. You'll need an administrator account on it.
 - An internet connection, for about 160&nbsp;MB of downloads as well as the installer.
 
@@ -123,7 +123,7 @@ The box only lets the installer in while it's in Service Mode, a test mode that 
 
 1. Switch the box off at the wall, then on again.
 2. Wait for "Welcome to Fetch" on the TV. The 14 seconds start here.
-3. On the Fetch remote, press Up, Down, Left, Right, `6`, `9`, `1`, `5`, then Red ●.
+3. On the Fetch remote, press Up, Down, Left, Right on the ring around OK, then `6`, `9`, `1`, `5` and Red ●.
 4. Wait for the box to restart. The TV shows the Service Mode screen, which is in Chinese.
 
 ![The Service Mode page of the installer, with the keys for a remote that has number keys](/installer/installer-service-mode.png)

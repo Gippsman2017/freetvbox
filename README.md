@@ -166,7 +166,7 @@ This downloads the installer, checks its signature and starts it. It also leaves
 1. Plug the box into your router with a network cable.
 2. Switch the box off and on at the wall, and wait for "Welcome to Fetch" on the TV.
 3. Enter the Service Mode sequence on the Fetch remote. You have 14 seconds from "Welcome to Fetch", so read these steps first. If your remote has its own number keys, skip the two steps with <kbd>123</kbd>.
-   1. Press <kbd>Up</kbd> <kbd>Down</kbd> <kbd>Left</kbd> <kbd>Right</kbd>.
+   1. Press <kbd>Up</kbd> <kbd>Down</kbd> <kbd>Left</kbd> <kbd>Right</kbd> on the ring around <kbd>OK</kbd>, not on the number keys.
    2. Cover the IR transmitter at the front of the remote with your hand, and press <kbd>123</kbd> while it is covered.
    3. Uncover it, and press <kbd>6</kbd> <kbd>9</kbd> <kbd>1</kbd> <kbd>5</kbd> straight away.
    4. Cover it again, and press <kbd>123</kbd> to turn the numbers off.

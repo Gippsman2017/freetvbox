@@ -215,6 +215,8 @@ void settings_screen_start(void) {
   ui_set_four_three_handler(set_four_three);
   ui_set_tuner_sharing_handler(settings_set_share_tuners);
   ui_set_tuner_sharing(settings_share_tuners());
+  ui_set_shared_channels_handler(settings_set_share_tuner_count);
+  ui_set_shared_channels(settings_share_tuner_count());
   ui_set_four_three(settings_four_three());
   const struct ui_uninstall_handlers uninstall_handlers = {
     uninstall_open, uninstall_confirm, uninstall_close,
@@ -341,6 +343,7 @@ static void fill_recording_values(int *values) {
   values[SETTING_AUTO_DELETE_WATCHED] = settings_auto_delete_watched();
   values[SETTING_KEEP_DELETED] = settings_keep_deleted();
   values[SETTING_SHARE_TUNERS] = settings_share_tuners();
+  values[SETTING_SHARE_TUNER_COUNT] = settings_share_tuner_count();
   values[SETTING_WATCH_CHANNELS] = settings_watch_channels();
   values[SETTING_AD_BREAK_DETECTION] = settings_ad_break_detection();
   values[SETTING_SKIP_AD_BREAKS] = settings_skip_ad_breaks();
@@ -574,6 +577,10 @@ static void apply_recording_field(enum settings_field field, int value) {
   if (field == SETTING_SHARE_TUNERS) {
     settings_set_share_tuners(value);
     ui_set_tuner_sharing(value);
+  }
+  if (field == SETTING_SHARE_TUNER_COUNT) {
+    settings_set_share_tuner_count(value);
+    ui_set_shared_channels(value);
   }
   if (field == SETTING_WATCH_CHANNELS) settings_set_watch_channels(value);
   if (field == SETTING_PLAY_NEXT_EPISODE) {

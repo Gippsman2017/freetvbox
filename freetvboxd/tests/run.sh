@@ -127,7 +127,10 @@ compile_tests() {
   compile guide_grab_test -Ifreetvboxd freetvboxd/tests/guide_grab_test.c freetvboxd/guide_grab.c \
     freetvboxd/cjson/cJSON.c
   compile outside_stream_test -Ifreetvboxd freetvboxd/tests/outside_stream_test.c \
-    freetvboxd/outside_stream.c freetvboxd/recording_sharing.c -lpthread
+    freetvboxd/outside_stream.c freetvboxd/outside_stream_rules.c freetvboxd/guide_grab.c \
+    freetvboxd/recording_sharing.c freetvboxd/cjson/cJSON.c -lpthread
+  compile outside_stream_rules_test -Ifreetvboxd freetvboxd/tests/outside_stream_rules_test.c \
+    freetvboxd/outside_stream_rules.c freetvboxd/guide_grab.c freetvboxd/cjson/cJSON.c
   compile output_format_test -Ifreetvboxd -Iui freetvboxd/tests/output_format_test.c \
     freetvboxd/output_format.c
   compile display_output_test '-DPICTURE_REST_SWITCH="/dev/null"' -Ifreetvboxd -Iui freetvboxd/tests/display_output_test.c \

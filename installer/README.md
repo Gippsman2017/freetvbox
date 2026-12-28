@@ -140,7 +140,7 @@ cd installer && npm test
 
 `installer/test/containers/restore/run.sh` uninstalls with "Keep them", installs again and restores, with the real TVHeadend and the BusyBox version of the box, and compares the series, favourites and remote buttons.
 
-`installer/test/containers/drive/run.sh` tests the set-up of an empty hard drive on image files in a privileged Linux container: drives that must stay untouched, read errors, and a set-up that stops part way. Add `linux/arm/v7` to run it as 32-bit ARM programs. This feature is currently untested on a real drive.
+`installer/test/containers/drive/run.sh` tests the set-up of an empty hard drive on image files in a privileged Linux container: drives that must stay untouched, read errors, and a set-up that stops part way. It also mounts, starts from and uninstalls from Fetch drives with one partition and with no partition table. Add `linux/arm/v7` to run it as 32-bit ARM programs. This feature is currently untested on a real drive.
 
 `installer/test/containers/copy/run.sh` builds the small ARM program that receives the files (`installer/receiver`) and sends files to it through the telnet server of BusyBox 1.21.1: broken and silent connections, changed bytes, a full drive, a slow link, and an installer that is stopped or killed. Set `PAYLOAD` to a payload folder to compare its time with the slower way.
 

@@ -1,8 +1,8 @@
 import crypto from 'node:crypto'
 import {FACTORY_SERVER} from './reach-helper.js'
-import {ipv4Of, networkCards, sharesNetwork, sharesSmallNetwork} from './reach-network.js'
-import {answerFrom, isOnCardNetwork, lookForBox, moveToHome, nearCard, NO_CARDS, PROBE_MS,
-  realSystem, settled, withPresentAddress, withSecondAddress} from './reach-steps.js'
+import {networkCards, sharesNetwork, sharesSmallNetwork} from './reach-network.js'
+import {addressesNow, answerFrom, isOnCardNetwork, lookForBox, moveToHome, nearCard, NO_CARDS,
+  PROBE_MS, realSystem, settled, withPresentAddress, withSecondAddress} from './reach-steps.js'
 import {askInTerminal, inPlainWords, runLogged, stopOnCtrlC, tellLeftover, warnStayed}
   from './reach-terminal.js'
 import {withTrace} from './reach-trace.js'
@@ -22,15 +22,18 @@ const reachWith = async ({system, host, ask, tell, inWindow, isSilent}) => {
   if (isOldBeside && old.isBusy) throw reachFailure({reason: 'busy'})
   const direct = isSilent ? null : await system.probe({host, timeoutMs: PROBE_MS})
   if ((direct && !isOldBeside) || !isServiceMode) return {host, found: direct}
-  const {cards, card, isSeen} = (await looking).value ?? NO_CARDS
+  const {cards, near, card, isSeen} = (await looking).value ?? NO_CARDS
   const interfaces = withoutAddress({interfaces: system.interfaces(), address: old?.address})
   const isHome = (address) => isOnCardNetwork({address, cards, interfaces})
   const work = (signal) => moveHome({host, isSeen, isHome, tell, system, signal})
   const explain = (error) => explained({error, host})
   if (isOldBeside) return moveWithOld({tell, system, work, explain})
-  const plan = secondAddressPlan({host, cards, interfaces, pick: system.pick})
+  const addresses = (await addressesNow(system)).filter(({address}) => address !== old?.address)
+  const plan = secondAddressPlan({host, near, addresses, pick: system.pick})
+  if (plan.own) throw reachFailure({reason: 'own-address', ...plan.own})
   if (plan.isInside) return {host, found: null}
   if (plan.overlaps) throw reachFailure({reason: 'overlaps', host})
+  if (plan.other) throw reachFailure({reason: 'other-card', ...plan.other})
   if (!card) throw reachFailure({reason: 'not-here'})
   if (!await ask()) throw reachFailure({reason: 'cancelled'})
   const stop = system.listenForStop()
@@ -78,25 +81,29 @@ export const hasUnreachedBox = async ({boxes, cards = networkCards, macsNear = n
 
 export const nearbyBoxLine = `${NEARBY_BOX.message} ${NEARBY_BOX.advice}`
 
-export const secondAddressPlan = ({host, cards, interfaces, pick = crypto.randomInt}) => {
-  const names = new Set(cards.map(({name}) => name))
-  const entries = Object.entries(interfaces)
-    .flatMap(([name, list]) => ipv4Of(list).map((entry) => ({...entry, name})))
-  if (entries.some((entry) => names.has(entry.name) && sharesNetwork({host, entry}))) {
+export const secondAddressPlan = ({host, near, addresses, pick = crypto.randomInt}) => {
+  const names = new Set(near.map(({name}) => name))
+  const isBeside = ({name, isConnected}) => isConnected && names.has(name)
+  const own = addresses.find(({address}) => address === host)
+  if (own) return {own}
+  if (addresses.some((entry) => isBeside(entry) && sharesNetwork({host, entry}))) {
     return {isInside: true}
   }
-  const last = Number(host.split('.')[3])
-  const overlaps = [0, 255].includes(last) ||
-    entries.some((entry) => sharesSmallNetwork({host, entry}))
-  return overlaps ? {overlaps} : {address: addressBeside({host, pick})}
+  const inRange = addresses.filter((entry) => entry.isUp && sharesSmallNetwork({host, entry}))
+  const overlaps = [0, 255].includes(numberOf(host)) || inRange.some(isBeside)
+  if (overlaps) return {overlaps}
+  if (inRange.length) return {other: inRange[0]}
+  return {address: addressBeside({host, pick, taken: addresses.map(({address}) => address)})}
 }
 
-export const addressBeside = ({host, pick}) => {
-  const boxNumber = Number(host.split('.')[3])
-  const number = 2 + pick(251)
-  const address = `${firstThree(host)}.${number < boxNumber ? number : number + 1}`
-  return address === FACTORY_SERVER ? `${firstThree(host)}.${boxNumber === 90 ? 91 : 90}` : address
+export const addressBeside = ({host, pick, taken = []}) => {
+  const unusable = new Set([host, FACTORY_SERVER, ...taken])
+  const free = Array.from({length: 252}, (_, index) => `${firstThree(host)}.${index + 2}`)
+    .filter((address) => !unusable.has(address))
+  return free[pick(free.length)]
 }
+
+const numberOf = (address) => Number(address.split('.')[3])
 
 const firstThree = (address) => address.slice(0, address.lastIndexOf('.'))
 

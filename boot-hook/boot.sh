@@ -14,6 +14,8 @@ update_script_last_line='main "$@"'
 update_check_seconds=10
 update_boot_seconds=30
 disk_screen_shown=0
+data_disk=/dev/sda1
+disk_check=/tmp/freetvbox-disk-check.$$
 
 main() {
   [ -f $log ] && mv $log $home/boot.previous.log
@@ -330,7 +332,7 @@ restrict_telnet() {
 
 mount_data() {
   mkdir -p /tmp/sda1
-  grep -q ' /tmp/sda1 ' /proc/mounts || mount -t xfs /dev/sda1 /tmp/sda1
+  grep -q ' /tmp/sda1 ' /proc/mounts || mount -t xfs $data_disk /tmp/sda1
 }
 
 bring_up_ethernet() {
@@ -369,7 +371,50 @@ link_local_octet() {
 stage() { echo "STAGE $1 uptime=$(uptime_seconds)"; }
 uptime_seconds() { cut -d' ' -f1 /proc/uptime; }
 drivers_loaded() { grep -q wakeup_drv /proc/modules; }
-sata_present() { [ -b /dev/sda1 ]; }
+
+sata_present() {
+  data_disk=/dev/sda1
+  [ -b $data_disk ] && return 0
+  data_disk=/dev/sda
+  [ -b $data_disk ] && whole_disk_known
+}
+
+whole_disk_known() {
+  case "$(cat $disk_check 2>/dev/null)" in
+    whole) return 0 ;;
+    reading) return 1 ;;
+  esac
+  echo reading > $disk_check
+  (if whole_disk; then
+    echo "DISK /dev/sda holds XFS with no partition table"
+    echo whole > $disk_check
+  else
+    echo other > $disk_check
+  fi) &
+  return 1
+}
+
+whole_disk() {
+  internal_disk || return 1
+  dd if=/dev/sda bs=512 count=1 2> /dev/null | od -v -b | awk '
+    $1 == "0000000" { xfs = $2 $3 $4 $5 == "130106123102" }
+    $1 == "0000760" { table = $16 $17 == "125252" }
+    END { exit xfs && table == 0 ? 0 : 1 }'
+}
+
+internal_disk() {
+  local link=$(readlink /sys/block/sda) port
+  case "$link" in
+    */usb*) return 1 ;;
+    */ata[0-9]*/host*/block/sda) ;;
+    *) return 1 ;;
+  esac
+  port=$(echo "$link" | sed 's|.*/ata\([0-9]*\)/.*|\1|')
+  set -- $(ls "/sys/block/$(echo "$link" | sed 's|/ata[0-9].*||')" |
+    sed -n 's/^ata\([0-9]*\)$/\1/p' | sort -n)
+  [ $# -eq 2 ] && [ "$1" = "$port" ]
+}
+
 ewindow_running() { ls -l /proc/[0-9]*/exe 2>/dev/null | grep -q eWindow; }
 
 cmdline_runlevel() {

@@ -98,7 +98,7 @@ test('Cancel and each failure come back with a title and advice', async () => {
   assert.equal(stopped.reply.reason, 'cancelled')
   assert.deepEqual(stopped.reply.failure, {message: 'You cancelled, so nothing was changed on this computer.',
     advice: 'The installer needs the second network address to reach the box. Click Connect to try again.'})
-  for (const reason of ['cancelled', 'refused', 'unavailable', 'no-reply', 'no-lease', 'not-here',
+  for (const reason of ['cancelled', 'refused', 'unavailable', 'address-taken', 'no-reply', 'no-lease', 'not-here',
     'other-network']) {
     const {reply} = await connectToServiceMode({env: {FREETVBOX_FAKE_REACH_FAIL: reason}})
     assert.deepEqual([reply.error, reply.reason], ['not-reached', reason])
@@ -913,9 +913,10 @@ test('a drive with data is refused with a way to the guide', async () => {
   const {controller} = makeDriveController({FREETVBOX_FAKE_DRIVE: 'data'})
   const {error, drive} = await controller.checkBox({host: DRIVE_BOX.host})
   assert.equal(drive, undefined)
-  assert.equal(error.message, 'The hard drive in this box isn\'t empty.')
+  assert.equal(error.message, 'The hard drive in this box isn\'t empty, and the ' +
+    'installer can\'t use it as it is.')
   assert.equal(error.hasGuide, true)
-  assert.equal(error.boxProblem, 'Hard drive isn’t empty')
+  assert.equal(error.boxProblem, 'Can’t use this hard drive')
   assert.doesNotMatch(error.advice, /https:/)
 })
 

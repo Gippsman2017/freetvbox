@@ -2,7 +2,7 @@ import dgram from 'node:dgram'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import {execFile} from 'node:child_process'
-import {arpTable, portState} from './discover.js'
+import {arpTable, PORT, portState} from './discover.js'
 import {windowsProgram, withoutModulePath} from './reach-helper.js'
 
 export const BOX_MAC_PREFIX = '0c:56:5c:'
@@ -22,6 +22,27 @@ export const networkCards = async ({platform = process.platform,
     .filter(([name, entries]) => isReal(name) && ipv4Of(entries).length)
     .map(([name]) => ({id: name, name, isMain: name === main}))
     .sort(mainFirst)
+}
+
+export const listedAddresses = async ({platform = process.platform, run = runProgram} = {}) => {
+  if (platform === 'win32') {
+    return windowsAddresses(await run(windowsProgram('WindowsPowerShell\\v1.0\\powershell.exe'),
+      ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_ADDRESSES_SCRIPT], 15000))
+  }
+  return platform === 'darwin' ? macAddresses(await run('/sbin/ifconfig', ['-a']))
+    : linuxAddresses(await run('ip', ['-4', 'addr', 'show']))
+}
+
+export const everyAddress = ({interfaces, listed}) => {
+  const same = (entry) => (other) => other.name === entry.name && other.address === entry.address
+  const seen = Object.entries(interfaces)
+    .flatMap(([name, list]) => ipv4Of(list).map((entry) => ({...entry, name})))
+  return [
+    ...seen.map((entry) => ({...entry, isUp: true,
+      isConnected: !listed.find(same(entry))?.isInactive})),
+    ...listed.filter((entry) => !seen.some(same(entry)))
+      .map((entry) => ({...entry, isConnected: false})),
+  ]
 }
 
 export const boxMacsNear = async ({card, platform = process.platform, run = runProgram}) => {
@@ -64,8 +85,9 @@ export const cardKinds = async ({cards, platform = process.platform, run = runPr
 export const isBoxMac = (mac) => mac.startsWith(BOX_MAC_PREFIX)
 
 export const isUsedByAnother = async ({host, readNeighbours = arpTable, knock = portState}) => {
-  await knock({host, port: DISCARD_PORT, timeoutMs: 1500})
-  return neighboursIn(await readNeighbours().catch(() => '')).some((entry) => entry.host === host)
+  const answer = await knock({host, port: DISCARD_PORT, timeoutMs: 1500})
+  const listed = neighboursIn(await readNeighbours().catch(() => ''))
+  return listed.length ? listed.some((entry) => entry.host === host) : answer !== PORT.silent
 }
 
 export const sourceAddressFor = (host) => new Promise((resolve) => {
@@ -132,6 +154,41 @@ const windowsCards = (text) => String(text).split(/\r?\n/)
   .filter(({isMain, description}) => isMain || !VIRTUAL_WINDOWS_CARD.test(description))
   .map(({id, type, name, isMain}) => ({id, name, isMain, isWifi: type === 'Wireless80211'}))
   .sort(mainFirst)
+
+const WINDOWS_ADDRESSES_SCRIPT = [
+  '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+  'foreach ($item in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) { ' +
+    'foreach ($entry in $item.GetIPProperties().UnicastAddresses) { ' +
+    'if ($entry.Address.AddressFamily -ne \'InterNetwork\') { continue }; ' +
+    '[Console]::Out.WriteLine([string]::Join([char]9, @(\'ADDRESS\', $entry.Address, ' +
+    '$entry.IPv4Mask, ($item.OperationalStatus -eq \'Up\'), $item.Name))) } }',
+].join('; ')
+
+const windowsAddresses = (text) => String(text).split(/\r?\n/)
+  .map((line) => line.split('\t'))
+  .filter(([mark, address]) => mark === 'ADDRESS' && !address.startsWith('127.'))
+  .map(([, address, netmask, up, name]) => ({name, address, netmask, isUp: up === 'True'}))
+
+const macAddresses = (text) => cardBlocks(text, /^([^\s:]+): flags=\w+<([^>]*)>/)
+  .flatMap(({name, isUp, body}) =>
+    [...body.matchAll(/\binet (\S+) (?:--> \S+ )?netmask 0x([0-9a-f]{8})/g)]
+      .map(([, address, mask]) => ({name, address, isUp,
+        netmask: mask.match(/../g).map((part) => parseInt(part, 16)).join('.'),
+        isInactive: /\bstatus: inactive\b/.test(body)})))
+
+const linuxAddresses = (text) => cardBlocks(text, /^\d+: ([^\s:@]+)[^\s:]*: <([^>]*)>/)
+  .flatMap(({name, isUp, body}) =>
+    [...body.matchAll(/\binet ([\d.]+)(?: peer [\d.]+)?\/(\d+)/g)]
+      .map(([, address, bits]) => ({name, address, isUp, netmask: maskOf(Number(bits))})))
+
+const cardBlocks = (text, heading) => String(text).split(/\n(?=\S)/).flatMap((body) => {
+  const [, name, flags] = heading.exec(body) ?? []
+  const words = flags?.split(',') ?? []
+  return name && !words.includes('LOOPBACK') ? [{name, body, isUp: words.includes('UP')}] : []
+})
+
+const maskOf = (bits) => [0, 8, 16, 24]
+  .map((before) => 256 - 2 ** (8 - Math.min(Math.max(bits - before, 0), 8))).join('.')
 
 const mainFirst = (a, b) => Number(b.isMain) - Number(a.isMain)
 

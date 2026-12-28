@@ -17,7 +17,7 @@ const ipv4 = (address, netmask = '255.255.255.0') =>
   ({family: 'IPv4', address, netmask, internal: false})
 
 const pretend = ({interfaces = {en0: [ipv4('192.168.1.20')]}, table = () => macLine('10.245.252.66'),
-  answering = ['10.245.252.66'], macs = [MAC], old = null, addFailure, giveAddress, ...more} = {}) => {
+  answering = ['10.245.252.66'], ownMacs = {}, macs = [MAC], old = null, listed = [], addFailure, giveAddress, ...more} = {}) => {
   const calls = []
   const state = {isAdded: false, reads: 0}
   return {calls, listenMs: 30, settleMs: 5, pauseMs: 1, answerMs: 0, ...more,
@@ -25,6 +25,7 @@ const pretend = ({interfaces = {en0: [ipv4('192.168.1.20')]}, table = () => macL
       forget: async () => { calls.push('forget') }, keep: async () => {}, current: async () => old},
     ask: more.ask ?? (async () => { calls.push('ask'); return true }),
     interfaces: () => interfaces,
+    listAddresses: async () => listed,
     cards: more.cards ?? (async () => [EN0]),
     macsNear: more.macsNear ?? (async () => macs),
     sourceFor: more.sourceFor ?? (async (host) => host.startsWith('10.') && state.isAdded
@@ -36,6 +37,12 @@ const pretend = ({interfaces = {en0: [ipv4('192.168.1.20')]}, table = () => macL
       calls.push(`probe ${host}`)
       return answering.includes(host) || !host.startsWith('10.') ? {host, kind: 'service-mode'} : null
     },
+    readMac: async ({host}) => {
+      calls.push(`sign in ${host}`)
+      const own = ownMacs[host] ?? null
+      if (own instanceof Error) throw own
+      return own
+    },
     giveAddress: giveAddress ?? (async () => HOME),
     addAddress: async ({card, address}) => {
       calls.push(`add ${card} ${address}`)
@@ -45,7 +52,7 @@ const pretend = ({interfaces = {en0: [ipv4('192.168.1.20')]}, table = () => macL
     }}
 }
 
-const without = (calls) => calls.filter((call) => !/^(probe|quiet)/.test(call))
+const without = (calls) => calls.filter((call) => !/^(probe|quiet|sign in)/.test(call))
 
 test('each system prints a neighbour on one line, and only a full MAC counts', () => {
   assert.deepEqual(neighboursIn([macLine('10.245.252.66'),
@@ -71,12 +78,14 @@ test('a box with a black TV is found, moved home, and the address goes', async (
     ['ask', 'note 10.0.0.88', 'add en0 10.0.0.88', 'remove', 'forget'])
 })
 
+const replying = (...hosts) => ({from, onReply}) => {
+  assert.equal(from, '10.0.0.88')
+  const timer = setInterval(() => hosts.forEach(onReply), 1)
+  hosts.forEach(onReply)
+  return {close: () => clearInterval(timer)}
+}
+
 test('a portmap reply fills the table, and the MAC still decides', async () => {
-  const replying = (...hosts) => ({from, onReply}) => {
-    assert.equal(from, '10.0.0.88')
-    hosts.forEach(onReply)
-    return {close: () => {}}
-  }
   const table = (mac) => () => network.calls.includes('probe 10.4.5.6') ? macLine('10.4.5.6', mac) : ''
   let network = pretend({answering: ['10.4.5.6'], callPortmap: replying('10.4.5.6'), table: table()})
   assert.equal((await findHiddenBoxes(network)).boxes[0].host, HOME)
@@ -86,6 +95,79 @@ test('a portmap reply fills the table, and the MAC still decides', async () => {
   await assert.rejects(findHiddenBoxes(network), (error) => /unplug the HDMI cable/.test(error.advice))
   assert.deepEqual(given, [])
   assert.ok(!network.calls.includes('probe 192.168.1.9'))
+  assert.ok(!network.calls.includes('sign in 10.4.5.6'))
+})
+
+const signInsTo = ({calls}, host) => calls.filter((call) => call === `sign in ${host}`).length
+
+const NO_TABLES = {
+  empty: () => '',
+  unreadable: () => { throw new Error('no arp') },
+  'without the MAC of the box': () => '? (10.4.5.6) at (incomplete) on en0 ifscope [ethernet]',
+}
+
+for (const [name, table] of Object.entries(NO_TABLES)) {
+  test(`a neighbour table that is ${name}: the portmap reply is enough`, async () => {
+    const given = []
+    const network = pretend({table, answering: ['10.4.5.6'], ownMacs: {'10.4.5.6': MAC},
+      macs: [], settleMs: 20, callPortmap: replying('10.4.5.6'),
+      giveAddress: async ({host}) => { given.push(host); return HOME }})
+    assert.deepEqual((await findHiddenBoxes(network)).boxes,
+      [{host: HOME, kind: 'service-mode', mac: MAC}])
+    assert.deepEqual(given, ['10.4.5.6'])
+    assert.equal(signInsTo(network, '10.4.5.6'), 1)
+  })
+}
+
+test('a box in the table that also replies is one box, and is moved once', async () => {
+  const given = []
+  const network = pretend({macs: [MAC, OTHER_MAC], settleMs: 20,
+    table: (reads) => reads < 6 ? macLine('10.245.252.66') : '',
+    ownMacs: {'10.245.252.66': MAC}, callPortmap: replying('10.245.252.66'),
+    giveAddress: async ({host}) => { given.push(host); return HOME }})
+  assert.deepEqual((await findHiddenBoxes(network)).boxes.map(({mac}) => mac), [MAC])
+  assert.deepEqual(given, ['10.245.252.66'])
+})
+
+test('two boxes with no neighbour table are both moved, each with its own MAC', async () => {
+  const network = pretend({table: () => '', macs: [MAC, OTHER_MAC],
+    answering: ['10.1.1.1', '10.2.2.2'], ownMacs: {'10.1.1.1': MAC, '10.2.2.2': OTHER_MAC},
+    callPortmap: replying('10.1.1.1', '10.2.2.2'),
+    giveAddress: async ({host}) => `192.168.1.5${host.at(-1)}`})
+  assert.deepEqual((await findHiddenBoxes(network)).boxes.map(({host, mac}) => [host, mac]),
+    [['192.168.1.51', MAC], ['192.168.1.52', OTHER_MAC]])
+})
+
+test('with no neighbour table, a device that is not a box is never moved', async () => {
+  const given = []
+  const asksPassword = Object.assign(new Error('x'), {code: 'auth'})
+  const network = pretend({table: () => '', answering: ['10.2.2.2', '10.3.3.3', '10.4.4.4'],
+    ownMacs: {'10.2.2.2': 'b0:e4:d5:84:62:95', '10.3.3.3': asksPassword},
+    callPortmap: replying('10.1.1.1', '10.2.2.2', '10.3.3.3', '10.4.4.4'),
+    giveAddress: async ({host}) => { given.push(host); return HOME }})
+  await assert.rejects(findHiddenBoxes(network), {code: 'hidden-no-reply'})
+  assert.deepEqual(given, [])
+  assert.deepEqual(['10.1.1.1', '10.2.2.2', '10.3.3.3', '10.4.4.4']
+    .map((host) => signInsTo(network, host)), [0, 1, 1, 1])
+})
+
+test('a sign-in that breaks is tried again at the next reply', async () => {
+  const replies = [Object.assign(new Error('x'), {code: 'closed'})]
+  const ownMacs = {get '10.4.5.6'() { return replies.shift() ?? MAC }}
+  const network = pretend({table: () => '', answering: ['10.4.5.6'], ownMacs,
+    callPortmap: replying('10.4.5.6')})
+  assert.equal((await findHiddenBoxes(network)).boxes[0].host, HOME)
+  assert.equal(signInsTo(network, '10.4.5.6'), 2)
+})
+
+test('a home network in 10.x: the box is met, and the devices at home are left alone', async () => {
+  const network = pretend({interfaces: {en0: [ipv4('10.0.0.5')]}, table: () => '',
+    answering: ['10.0.0.31', '10.0.0.57', '10.4.5.6'],
+    ownMacs: {'10.0.0.31': MAC, '10.4.5.6': MAC},
+    callPortmap: replying('10.0.0.31', '10.4.5.6'), giveAddress: async () => '10.0.0.57'})
+  assert.deepEqual((await findHiddenBoxes(network)).boxes.map(({host}) => host), ['10.0.0.57'])
+  assert.ok(!network.calls.includes('probe 10.0.0.31'))
+  assert.equal(signInsTo(network, '10.0.0.31'), 0)
 })
 
 test('the portmap call has its ten words, and only a reply with the same number counts', () => {
@@ -164,6 +246,8 @@ test('10.0.0.77 comes last, and only when nothing else answers', async () => {
   const found = pretend()
   await findHiddenBoxes(found)
   assert.ok(!found.calls.includes('probe 10.0.0.77'))
+  const untabled = pretend({answering: ['10.0.0.77'], table: () => '', ownMacs: {'10.0.0.77': MAC}})
+  assert.equal((await findHiddenBoxes(untabled)).boxes[0].host, HOME)
 })
 
 test('a box that restarts is met at its new address, also when the first sign-in broke', async () => {
@@ -228,4 +312,49 @@ test('the terminal asks once and tells each address by MAC when there are two', 
     giveAddress: async ({host}) => `192.168.1.5${host.at(-1)}`})
   await findHiddenFromTerminal({ui, ...network})
   assert.match(ui.said.join('\n'), /ends in 6F:4C:B1 is now at 192\.168\.1\.51/)
+})
+
+const EN7 = {id: 'en7', name: 'en7'}
+const unplugged = (address, netmask, isUp = false) => [{name: 'en7', address, netmask, isUp}]
+
+test('10.0.0.88 where the box cannot use it is named before the question', async () => {
+  const onEn7 = {en0: [ipv4('192.168.1.20')], en7: [ipv4('10.0.0.88', '255.0.0.0')]}
+  const settings = [{listed: unplugged('10.0.0.88', '255.0.0.0')},
+    {listed: unplugged('10.0.0.88', '255.255.255.0', true)},
+    {interfaces: {en0: [ipv4('192.168.1.20'), ipv4('10.0.0.88')]}},
+    {interfaces: onEn7, cards: async () => [EN0, EN7],
+      macsNear: async ({id}) => id === 'en0' ? [MAC] : []}]
+  for (const setting of settings) {
+    const network = pretend(setting)
+    await assert.rejects(findHiddenBoxes(network), (error) => error.code === 'own-address' &&
+      /The installer needs that address to find the box\./.test(error.advice))
+    assert.deepEqual(network.calls, [])
+  }
+})
+
+test('another 10.x address on an unplugged card does not stop the search', async () => {
+  for (const netmask of ['255.255.255.0', '255.0.0.0']) {
+    const network = pretend({listed: unplugged('10.0.0.5', netmask)})
+    assert.equal((await findHiddenBoxes(network)).boxes[0].host, HOME)
+  }
+  const inWay = pretend({listed: unplugged('10.0.0.5', '255.0.0.0', true)})
+  await assert.rejects(findHiddenBoxes(inWay), {code: 'other-card'})
+  assert.deepEqual(inWay.calls, [])
+})
+
+test('a box at 10.0.0.77 is found beside a 10.0.0.x address of this computer', async () => {
+  const interfaces = {en0: [ipv4('192.168.1.20'), ipv4('10.0.0.5')]}
+  const network = pretend({interfaces, answering: ['10.0.0.77'],
+    table: () => network.calls.includes('probe 10.0.0.77') ? macLine('10.0.0.77') : ''})
+  assert.equal((await findHiddenBoxes(network)).boxes[0].host, HOME)
+  const other = pretend({interfaces, answering: ['10.0.0.77'],
+    table: () => macLine('10.0.0.77', 'b0:e4:d5:84:62:95')})
+  await assert.rejects(findHiddenBoxes(other), {code: 'hidden-no-reply'})
+  assert.equal(signInsTo(other, '10.0.0.77'), 0)
+})
+
+test('a network that covers all of 10.x is named', async () => {
+  const network = pretend({interfaces: {en0: [ipv4('10.0.0.5', '255.0.0.0')]}})
+  await assert.rejects(findHiddenBoxes(network), ({advice}) =>
+    /`en0` on this computer has the address `10\.0\.0\.5`/.test(advice))
 })

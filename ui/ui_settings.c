@@ -122,7 +122,8 @@ enum level {
   LEVEL_FAVOURITES, LEVEL_FAVOURITE_STATIONS, LEVEL_SHOWN_CHANNELS, LEVEL_SHOWN_STATIONS,
   LEVEL_SHARING, LEVEL_WEB_APP,
   LEVEL_AWAY,
-  LEVEL_AWAY_SIGN_IN, LEVEL_AWAY_SIGN_OUT, LEVEL_APP_LOGIN, LEVEL_TUNER_SHARING, LEVEL_COMPUTERS,
+  LEVEL_AWAY_SIGN_IN, LEVEL_AWAY_SIGN_OUT, LEVEL_APP_LOGIN, LEVEL_TUNER_SHARING,
+  LEVEL_SHARED_CHANNELS, LEVEL_COMPUTERS,
   LEVEL_COMPUTER_REMOVE, LEVEL_SLEEP_TIMER,
   LEVEL_GAMES_SETTINGS, LEVEL_PLAY_GAME, LEVEL_YOUR_GAMES, LEVEL_ADD_GAMES, LEVEL_DELETE_GAME,
   LEVEL_START_OVER,
@@ -161,6 +162,9 @@ enum favourite_column { COLUMN_CHANNELS, COLUMN_FAVOURITES };
 #define SCROLL_BARS_CHOICE_COUNT 2
 #define SCROLL_BARS_ENDS_ROW SCROLL_BARS_CHOICE_COUNT
 #define SCROLL_BARS_PAGE_ROWS (SCROLL_BARS_CHOICE_COUNT + 1)
+#define SHARED_CHANNELS_ROW 2
+#define TUNER_SHARING_ROWS (SHARED_CHANNELS_ROW + 1)
+#define SHARED_CHANNEL_CHOICES 4
 #define SETTING_BELOW_CHOICES_GAP ui_px(24)
 enum online_row { ONLINE_LOGOS, ONLINE_PICTURES, ONLINE_COUNT };
 enum ad_break_row { AD_BREAK_ROW_DETECTION, AD_BREAK_ROW_SKIP, AD_BREAK_ROW_COUNT };
@@ -261,6 +265,12 @@ static const char keep_note[] = "For each series. When a new episode finishes re
   "ones are deleted. Partly watched episodes are kept. Change it for one series in Scheduled.";
 static const char watch_channels_note[] = "For shows added to the " UI_WATCHLIST_NAME
   " from now on. To change one show, open it in Scheduled.";
+static const char *const shared_channels_title = "Channels at the same time";
+static const char *const shared_channel_titles[SHARED_CHANNEL_CHOICES] = {
+  "1 channel", "2 channels", "3 channels", "4 channels",
+};
+static const char *const shared_channels_note = "Each channel can use one of the 4 tuners. The TV "
+  "and your recordings always come first, so channels in Plex and Jellyfin can stop.";
 static const char *const screensaver_titles[SCREENSAVER_ROW_COUNT] = {
   "Screensaver", "Start after", "Corner goals", "Preview screensaver",
 };
@@ -656,10 +666,13 @@ static int ad_break_values[AD_BREAK_ROW_COUNT];
 static struct ui_developer developer;
 static struct ui_away away;
 static struct ui_app_login app_login;
-static lv_obj_t *tuner_sharing_rows[2];
+static lv_obj_t *tuner_sharing_rows[TUNER_SHARING_ROWS];
+static lv_obj_t *shared_channel_rows[SHARED_CHANNEL_CHOICES];
 static int tuner_sharing;
-static char tuner_app_channel[UI_TEXT];
+static int shared_channels = 1;
+static char tuner_app_channel[UI_LONG_TEXT];
 static void (*choose_tuner_sharing)(int enabled);
+static void (*choose_shared_channels)(int count);
 static struct ui_computer computers[UI_COMPUTERS_LIMIT];
 static int computer_count;
 static char box_address[UI_TEXT];
@@ -1115,7 +1128,11 @@ static void refresh_away(void);
 static void add_away_hints(void);
 static void build_app_login_page(lv_obj_t *panel);
 static void build_tuner_sharing_page(lv_obj_t *panel);
+static void build_shared_channels_page(lv_obj_t *panel);
 static void refresh_tuner_sharing(void);
+static int tuner_sharing_row_count(void);
+static void choose_tuner_sharing_row(int row);
+static void choose_shared_channels_row(int row);
 static int handle_app_login_key(enum ui_key key);
 static void choose_app_login_row(int row);
 static void refresh_app_login(void);
@@ -1309,6 +1326,7 @@ lv_obj_t *ui_settings_create(lv_obj_t *screen) {
   build_away_pages(panel);
   build_app_login_page(panel);
   build_tuner_sharing_page(panel);
+  build_shared_channels_page(panel);
   build_computer_pages(panel);
   ui_status_create(build_page(panel, LEVEL_STATUS, NULL));
   wayfinding_bar = ui_hint_bar(panel, ROW_WIDTH, CONTENT_HEIGHT - ui_px(26));
@@ -1403,7 +1421,8 @@ int ui_settings_handle_key(enum ui_key key) {
   else if (level == LEVEL_HIDDEN_CHANNELS) handled = handle_list_key(key, ui_channel_total());
   else if (level == LEVEL_AWAY) handled = handle_away_key(key);
   else if (level == LEVEL_APP_LOGIN) handled = handle_app_login_key(key);
-  else if (level == LEVEL_TUNER_SHARING) handled = handle_list_key(key, 2);
+  else if (level == LEVEL_TUNER_SHARING) handled = handle_list_key(key, tuner_sharing_row_count());
+  else if (level == LEVEL_SHARED_CHANNELS) handled = handle_list_key(key, SHARED_CHANNEL_CHOICES);
   else if (level == LEVEL_COMPUTERS) handled = handle_computers_key(key);
   else if (level == LEVEL_COMPUTER_REMOVE) handled = handle_list_key(key, 2);
   else if (level == LEVEL_AWAY_SIGN_OUT) handled = handle_list_key(key, 2);
@@ -1819,11 +1838,22 @@ static void find_asked_computer(const char *id) {
 
 void ui_set_tuner_sharing(int enabled) {
   tuner_sharing = enabled != 0;
+  if (!tuner_sharing && level == LEVEL_SHARED_CHANNELS) open_level(LEVEL_TUNER_SHARING);
+  rows[LEVEL_TUNER_SHARING] = LV_MIN(rows[LEVEL_TUNER_SHARING], tuner_sharing_row_count() - 1);
   refresh();
 }
 
 void ui_set_tuner_sharing_handler(void (*choose)(int enabled)) {
   choose_tuner_sharing = choose;
+}
+
+void ui_set_shared_channels(int count) {
+  shared_channels = LV_CLAMP(1, count, SHARED_CHANNEL_CHOICES);
+  refresh();
+}
+
+void ui_set_shared_channels_handler(void (*choose)(int count)) {
+  choose_shared_channels = choose;
 }
 
 void ui_settings_update_tuner_app(const char *channel) {
@@ -4695,17 +4725,58 @@ static void build_app_login_page(lv_obj_t *panel) {
 static void build_tuner_sharing_page(lv_obj_t *panel) {
   lv_obj_t *page = build_page(panel, LEVEL_TUNER_SHARING, "Let Plex and Jellyfin use the tuners");
   lv_obj_t *list = build_rows(page, HEADED_ROWS_Y);
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < SHARED_CHANNELS_ROW; i++) {
     tuner_sharing_rows[i] = build_row(list, on_off[i]);
     build_dot(tuner_sharing_rows[i]);
   }
-  ui_tuner_sharing_create(page, TV_NOTE_Y);
+  tuner_sharing_rows[SHARED_CHANNELS_ROW] =
+    build_setting_below_choices(page, SHARED_CHANNELS_ROW, shared_channels_title);
+  ui_tuner_sharing_create(page, TV_NOTE_Y, note_below_setting_y(SHARED_CHANNELS_ROW));
+}
+
+static void build_shared_channels_page(lv_obj_t *panel) {
+  lv_obj_t *page = build_page(panel, LEVEL_SHARED_CHANNELS, shared_channels_title);
+  lv_obj_t *list = build_rows(page, HEADED_ROWS_Y);
+  for (int i = 0; i < SHARED_CHANNEL_CHOICES; i++) {
+    shared_channel_rows[i] = build_row(list, shared_channel_titles[i]);
+    build_dot(shared_channel_rows[i]);
+  }
+  lv_obj_t *note = build_message(page, ui_fonts.body, COLOUR_TEXT_2,
+    NOTE_BELOW_ROWS_Y(SHARED_CHANNEL_CHOICES));
+  ui_set_wrapped_text(note, shared_channels_note);
 }
 
 static void refresh_tuner_sharing(void) {
-  refresh_choice_dots(tuner_sharing_rows, 2, tuner_sharing);
-  style_rows(tuner_sharing_rows, 2, level == LEVEL_TUNER_SHARING ? rows[LEVEL_TUNER_SHARING] : -1);
-  ui_tuner_sharing_show(tuner_sharing, box_address, tuner_app_channel);
+  lv_obj_t *count_row = tuner_sharing_rows[SHARED_CHANNELS_ROW];
+  lv_label_set_text(lv_obj_get_child(count_row, 1), shared_channel_titles[shared_channels - 1]);
+  if (tuner_sharing) lv_obj_remove_flag(count_row, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(count_row, LV_OBJ_FLAG_HIDDEN);
+  refresh_choice_dots(tuner_sharing_rows, SHARED_CHANNELS_ROW, tuner_sharing);
+  style_rows(tuner_sharing_rows, TUNER_SHARING_ROWS,
+    level == LEVEL_TUNER_SHARING ? rows[LEVEL_TUNER_SHARING] : -1);
+  refresh_choice_dots(shared_channel_rows, SHARED_CHANNEL_CHOICES, shared_channels - 1);
+  style_rows(shared_channel_rows, SHARED_CHANNEL_CHOICES,
+    level == LEVEL_SHARED_CHANNELS ? rows[LEVEL_SHARED_CHANNELS] : -1);
+  ui_tuner_sharing_show(&(struct ui_tuner_sharing){tuner_sharing, box_address, tuner_app_channel});
+}
+
+static int tuner_sharing_row_count(void) {
+  return tuner_sharing ? TUNER_SHARING_ROWS : SHARED_CHANNELS_ROW;
+}
+
+static void choose_tuner_sharing_row(int row) {
+  if (row == SHARED_CHANNELS_ROW) {
+    enter(LEVEL_SHARED_CHANNELS);
+    return;
+  }
+  tuner_sharing = row;
+  if (choose_tuner_sharing) choose_tuner_sharing(tuner_sharing);
+}
+
+static void choose_shared_channels_row(int row) {
+  shared_channels = row + 1;
+  if (choose_shared_channels) choose_shared_channels(shared_channels);
+  close_page();
 }
 
 static int handle_app_login_key(enum ui_key key) {
@@ -5091,6 +5162,7 @@ static int row_opens_page(void) {
   if (level == LEVEL_SUBTITLES) return row == SUBTITLES_ROW_STYLE;
   if (level == LEVEL_MENU_TITLE) return row == MENU_TITLE_FADE_ROW;
   if (level == LEVEL_SCROLL_BARS) return row == SCROLL_BARS_ENDS_ROW;
+  if (level == LEVEL_TUNER_SHARING) return row == SHARED_CHANNELS_ROW;
   if (level == LEVEL_REMOTE_BUTTONS) return 1;
   if (level == LEVEL_PIN_WHEN) return row == UI_PIN_WHEN_ROWS - 1;
   if (level == LEVEL_BUTTON_PLACE) return row == UI_BUTTON_CHANNEL;
@@ -5130,6 +5202,7 @@ static void enter(enum level next) {
   if (next == LEVEL_SKIP_LENGTH) rows[LEVEL_SKIP_LENGTH] = 0;
   if (next == LEVEL_MENU_TITLE) rows[LEVEL_MENU_TITLE] = ui_menu_title();
   if (next == LEVEL_SCROLL_BARS) rows[LEVEL_SCROLL_BARS] = hide_scroll_bars;
+  if (next == LEVEL_TUNER_SHARING) rows[LEVEL_TUNER_SHARING] = tuner_sharing;
   open_level(next);
   if (next == LEVEL_WIFI) start_scan();
 }
@@ -5198,7 +5271,7 @@ static void open_level(enum level next) {
   if (level == LEVEL_SETTINGS_LOCK) rows[LEVEL_SETTINGS_LOCK] = tv_row(ui_settings_lock_on());
   if (level == LEVEL_AWAY) rows[LEVEL_AWAY] = away.state != UI_AWAY_OFF;
   if (level == LEVEL_APP_LOGIN) rows[LEVEL_APP_LOGIN] = app_login.state != UI_APP_LOGIN_OFF;
-  if (level == LEVEL_TUNER_SHARING) rows[LEVEL_TUNER_SHARING] = tuner_sharing;
+  if (level == LEVEL_SHARED_CHANNELS) rows[LEVEL_SHARED_CHANNELS] = shared_channels - 1;
   if (level == LEVEL_COMPUTER_REMOVE) rows[LEVEL_COMPUTER_REMOVE] = 0;
   if (level == LEVEL_BUTTON_REMOVE) rows[LEVEL_BUTTON_REMOVE] = 0;
   if (level == LEVEL_AWAY_SIGN_OUT) rows[LEVEL_AWAY_SIGN_OUT] = 0;
@@ -5233,6 +5306,7 @@ static enum level parent_of(enum level shown) {
   if (shown == LEVEL_AWAY_SIGN_IN || shown == LEVEL_AWAY_SIGN_OUT) return LEVEL_AWAY;
   if (shown == LEVEL_MENU_TITLE_NAME || shown == LEVEL_MENU_TITLE_FADE) return LEVEL_MENU_TITLE;
   if (shown == LEVEL_SCROLL_BAR_INSET) return LEVEL_SCROLL_BARS;
+  if (shown == LEVEL_SHARED_CHANNELS) return LEVEL_TUNER_SHARING;
   if (shown == LEVEL_SUBTITLE_STYLE) return LEVEL_SUBTITLES;
   if (shown == LEVEL_SCREENSAVER_START || shown == LEVEL_CORNER_GOALS) return LEVEL_SCREENSAVER;
   if (shown == LEVEL_DELETE_GAME || shown == LEVEL_START_OVER) return LEVEL_YOUR_GAMES;
@@ -5374,6 +5448,7 @@ static int row_opening(enum level parent, enum level child) {
   if (parent == LEVEL_SUBTITLES) return SUBTITLES_ROW_STYLE;
   if (parent == LEVEL_MENU_TITLE) return MENU_TITLE_FADE_ROW;
   if (parent == LEVEL_SCROLL_BARS) return SCROLL_BARS_ENDS_ROW;
+  if (parent == LEVEL_TUNER_SHARING) return SHARED_CHANNELS_ROW;
   if (parent == LEVEL_SCREENSAVER) {
     return child == LEVEL_CORNER_GOALS ? SCREENSAVER_ROW_GOALS : SCREENSAVER_ROW_START;
   }
@@ -5450,10 +5525,8 @@ static void activate(void) {
   else if (level == LEVEL_HIDDEN_CHANNELS) toggle_hidden_channel(row);
   else if (level == LEVEL_AWAY) choose_away_row(row);
   else if (level == LEVEL_APP_LOGIN) choose_app_login_row(row);
-  else if (level == LEVEL_TUNER_SHARING) {
-    tuner_sharing = row;
-    if (choose_tuner_sharing) choose_tuner_sharing(tuner_sharing);
-  }
+  else if (level == LEVEL_TUNER_SHARING) choose_tuner_sharing_row(row);
+  else if (level == LEVEL_SHARED_CHANNELS) choose_shared_channels_row(row);
   else if (level == LEVEL_COMPUTER_REMOVE) choose_computer_remove_row(row);
   else if (level == LEVEL_BLUETOOTH) choose_bluetooth_row(row);
   else if (level == LEVEL_DELETE_GAME) {

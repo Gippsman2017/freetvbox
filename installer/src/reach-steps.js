@@ -2,11 +2,11 @@ import crypto from 'node:crypto'
 import net from 'node:net'
 import os from 'node:os'
 import {arpTable, probeHost} from './discover.js'
-import {giveHomeAddress} from './home-address.js'
+import {giveHomeAddress, readBoxMac} from './home-address.js'
 import {addSecondAddress} from './reach-helper.js'
 import {createNote} from './reach-note.js'
-import {boxMacsNear, cardKinds, ipv4Of, isUsedByAnother, networkCards, programRunner, sharesNetwork,
-  sourceAddressFor} from './reach-network.js'
+import {boxMacsNear, cardKinds, everyAddress, ipv4Of, isUsedByAnother, listedAddresses,
+  networkCards, programRunner, sharesNetwork, sourceAddressFor} from './reach-network.js'
 import {callPortmap} from './portmap-call.js'
 import {reachFailure, stayedAddress} from './reach-words.js'
 import {openShell} from './telnet.js'
@@ -30,9 +30,11 @@ export const realSystem = {
   cards: ({onError} = {}) => networkCards({run: programRunner(onError)}),
   cardKinds: (cards) => cardKinds({cards}),
   interfaces: () => os.networkInterfaces(),
+  listAddresses: ({onError} = {}) => listedAddresses({run: programRunner(onError)}),
   macsNear: nearCard,
   addAddress: addSecondAddress,
   giveAddress: ({host, signal}) => giveHomeAddress({host, connect: openShell, signal}),
+  readMac: ({host, signal}) => readBoxMac({host, connect: openShell, signal}),
   listenForStop: neverStops,
   pick: crypto.randomInt,
   note: createNote(),
@@ -96,14 +98,21 @@ export const answerFrom = async ({host, system, signal}) => {
   }
 }
 
-export const NO_CARDS = {cards: [], card: null, isSeen: false, macs: []}
+export const NO_CARDS = {cards: [], near: [], card: null, isSeen: false, macs: []}
 
 export const lookForBox = async (system) => {
   const cards = await system.cards()
   const seen = await Promise.all(cards.map((card) => system.macsNear(card)))
-  const index = seen.findIndex((macs) => macs.length > 0)
-  return {cards, card: cards[Math.max(index, 0)], isSeen: index >= 0,
+  const seeing = cards.filter((_card, index) => seen[index].length > 0)
+  const isSeen = seeing.length > 0
+  const near = isSeen ? seeing : cards
+  return {cards, near, card: near[0], isSeen,
     macs: [...new Set(seen.flat())]}
+}
+
+export const addressesNow = async (system) => {
+  const {value: listed = []} = await settled(system.listAddresses())
+  return everyAddress({interfaces: system.interfaces(), listed})
 }
 
 export const isOnCardNetwork = ({address, cards, interfaces}) => net.isIPv4(address) &&

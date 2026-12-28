@@ -34,7 +34,7 @@ const pretend = ({usual = ipv4(OWN), table = `${homeRows}\n${boxRow}`, macs = [M
     cardKinds: async () => ['Wi-Fi'], macsNear: async () => macs,
     interfaces: () => ({en0: [usual, ...(state.second ? [ipv4(state.second, '255.0.0.0')] : [])]}),
     sourceFor: async (host) => host.startsWith('10.') && state.second ? state.second : usual.address,
-    isUsed: async () => false, readNeighbours: async () => table,
+    listAddresses: async () => [], isUsed: async () => false, readNeighbours: async () => table,
     callPortmap: ({onSent}) => {
       onSent(null)
       onSent(Object.assign(new Error(), {code: 'EHOSTUNREACH'}))
@@ -71,6 +71,26 @@ test('a search that finds the box has each step in the trace', async () => {
   isIn(lines, /DHCP step: the router gave an address in 192\.168\.x /)
   isIn(lines, /the second address was removed\./)
   isIn(lines, /reason: found\.$/)
+})
+
+test('the trace says which way the box was found, with no address or MAC in it', async () => {
+  const listed = pretend()
+  await search(listed)
+  isIn(listed.lines, /moving 10\.x address 1, found through the neighbour table\./)
+  const heard = pretend({table: '', readMac: async () => MAC, callPortmap: ({onReply}) => {
+    onReply(BOX)
+    return {close: () => {}}
+  }})
+  await search(heard)
+  isIn(heard.lines, /10\.x address 1 is not in the neighbour table\. Its own MAC: a box \(/)
+  isIn(heard.lines, /moving 10\.x address 1, found through its own answer\./)
+  assert.doesNotMatch(heard.lines.join('\n'), /(\d{1,3}\.){3}\d|([0-9a-f]{1,2}:){3}/i)
+  const refused = pretend({...heard, lines: [], readMac: async () => {
+    throw Object.assign(new Error('x'), {code: 'auth'})
+  }})
+  refused.trace = (line) => { refused.lines.push(line) }
+  await failsWith('hidden-no-reply')(refused)
+  isIn(refused.lines, /Its own MAC: not read, auth \(/)
 })
 
 test('a box with no address has the counts that name the cause', async () => {

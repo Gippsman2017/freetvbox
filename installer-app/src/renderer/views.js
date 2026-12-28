@@ -114,8 +114,10 @@ const serviceModeSteps = (remote) => `
     </div>`
 
 const KEY_WORDS = {
-  numbers: 'Press these keys on the Fetch remote, in this order:',
-  'button-123': `Press these keys in this order. Cover the front of the remote with your hand
+  numbers: `Press these keys on the Fetch remote, in this order. The arrows are on the ring around
+        OK.`,
+  'button-123': `Press these keys in this order. The arrows are on the ring around OK, not on the
+        number keys. Cover the front of the remote with your hand
         each time you press 123, then uncover it. Go straight on to 6: the numbers work for about
         4 seconds.`
 }

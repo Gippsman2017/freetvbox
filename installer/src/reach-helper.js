@@ -11,7 +11,7 @@ export const FIXED_ADDRESS = '10.0.0.77'
 export const addSecondAddress = async ({card, address, host, old = null,
   seconds = LONGEST_SECONDS, inWindow = false, platform = process.platform,
   stopped = new Promise(() => {}), hasAddress = addressOnComputer, startHelper = startElevated, removeWaitMs = 12000}) => {
-  if (hasAddress(address)) throw reachFailure({reason: 'busy'})
+  if (hasAddress(address)) throw reachFailure({reason: 'address-taken'})
   const watched = startWatched(platform)
   const ended = new Promise((resolve) => watched.on('close', resolve).on('error', resolve))
   const release = async () => {
@@ -113,8 +113,8 @@ export const unixHelper = (platform) => [
     '*) mask=255.255.255.0 bits=24 ;; esac',
   'has_card || exit 20',
   'kill -0 "$watched" 2>/dev/null || exit 21',
-  'if [ "$bits" = 8 ]; then has_address; else ' +
-    'addresses | grep -F "inet $network." >/dev/null; fi && exit 22',
+  'has_address && exit 22',
+  '[ "$bits" = 8 ] || ! card_addresses | grep -F "inet $network." >/dev/null || exit 22',
   'remove_address() {',
   '  for try in 1 2 3 4 5; do',
   '    has_address || return 0',
@@ -158,12 +158,13 @@ export const windowsHelper = ({card, address, pid, seconds, oldCard, oldAddress}
   '$hasCard = $false',
   `$isWide = $address -eq '${FACTORY_SERVER}'`,
   'foreach ($item in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) { ' +
-    '$details = $item.GetIPProperties(); ' +
+    '$details = $item.GetIPProperties(); $isCard = $false; ' +
+    'try { $isCard = $details.GetIPv4Properties().Index -eq [int]$card } catch { }; ' +
+    'if ($isCard) { $hasCard = $true }; ' +
     'foreach ($entry in $details.UnicastAddresses) { ' +
     '$used = $entry.Address.ToString(); ' +
-    'if ($used -eq $address -or (-not $isWide -and $used.StartsWith($network))) { exit 22 } }; ' +
-    'try { if ($details.GetIPv4Properties().Index -eq [int]$card) { $hasCard = $true } } ' +
-    'catch { } }',
+    'if ($used -eq $address -or ' +
+    '($isCard -and -not $isWide -and $used.StartsWith($network))) { exit 22 } } }',
   'if (-not $hasCard) { exit 20 }',
   ...windowsRemoveOld({oldCard, oldAddress}),
   'try { $process = [Diagnostics.Process]::GetProcessById([int]$watched) } catch { exit 21 }',
@@ -231,7 +232,7 @@ export const windowsProgram = (name) =>
 export const withoutModulePath = (env) => Object.fromEntries(Object.entries(env)
   .filter(([name]) => name.toLowerCase() !== 'psmodulepath'))
 
-const REASONS = {20: 'unavailable', 21: 'unavailable', 22: 'busy', 23: 'unavailable',
+const REASONS = {20: 'unavailable', 21: 'unavailable', 22: 'address-taken', 23: 'unavailable',
   30: 'cancelled', 31: 'refused', [-128]: 'cancelled'}
 
 const SECOND_ADDRESS = new RegExp('^10(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){2}' +
@@ -248,6 +249,7 @@ const UNIX_NETWORK = {
     'case "$card" in en[0-9]|en[0-9][0-9]|en[0-9][0-9][0-9]) ;; *) exit 20 ;; esac',
     'has_card() { /sbin/ifconfig "$card" >/dev/null 2>&1; }',
     'addresses() { /sbin/ifconfig -a; }',
+    'card_addresses() { /sbin/ifconfig "$card"; }',
     'add_address() { /sbin/ifconfig "$card" inet "$address" netmask "$mask" alias; }',
     'has_address() { addresses | grep -F "inet $address " >/dev/null; }',
     'delete_address() { /sbin/ifconfig "$card" inet "$address" -alias; }',
@@ -266,6 +268,7 @@ const UNIX_NETWORK = {
     '[ "${#card}" -le 15 ] || exit 20',
     'has_card() { [ -d "/sys/class/net/$card" ]; }',
     'addresses() { ip -4 addr show; }',
+    'card_addresses() { ip -4 addr show dev "$card"; }',
     'add_address() { ip addr add "$address/$bits" dev "$card" valid_lft "$seconds" ' +
       'preferred_lft "$seconds"; }',
     'has_address() { addresses | grep -F "inet $address/" >/dev/null; }',

@@ -1,6 +1,6 @@
 import {describeError, quietWriter} from './safe-text.js'
 import {FACTORY_SERVER, FIXED_ADDRESS} from './reach-helper.js'
-import {ipv4Of, isBoxMac, neighboursIn} from './reach-network.js'
+import {everyAddress, ipv4Of, isBoxMac, neighboursIn} from './reach-network.js'
 
 export const withTrace = async ({system, trace, readsTable = false, work}) => {
   if (!trace) return work(system)
@@ -20,8 +20,8 @@ const READ_MS = 5000
 
 const watchReach = ({system, readsTable, write}) => {
   const state = {second: FACTORY_SERVER, cards: [], hosts: [], last: new Map(),
-    summaryAt: -Infinity, readAt: -Infinity, isReading: false, isOver: false, table: null,
-    portmap: null, probes: 0, silentProbes: 0, boxes: 0}
+    unlisted: new Set(), summaryAt: -Infinity, readAt: -Infinity, isReading: false,
+    isOver: false, table: null, portmap: null, probes: 0, silentProbes: 0, boxes: 0}
 
   const say = (describe) => {
     if (state.isOver) return
@@ -62,6 +62,17 @@ const watchReach = ({system, readsTable, write}) => {
       tellKinds(value)
       return cardsLine(value)
     }})
+
+  const listAddresses = async () => {
+    const listed = await system.listAddresses({onError: programFault('The list of addresses')})
+    say(() => {
+      const inTen = everyAddress({interfaces: system.interfaces(), listed})
+        .filter(({address}) => address.startsWith('10.') && address !== state.second)
+      return `own addresses in 10.x: ${inTen.length}, on cards that are not connected: ` +
+        `${inTen.filter(({isConnected}) => !isConnected).length}.`
+    })
+    return listed
+  }
 
   const cardsLine = (found) => {
     const names = new Set(found.map((card) => card.name))
@@ -124,10 +135,23 @@ const watchReach = ({system, readsTable, write}) => {
       onEnd: ({value}) => `the second address ${value ? 'was removed' : 'is still there'}.`})}
   }
 
-  const giveAddress = (args) => watched({work: () => system.giveAddress(args),
-    onEnd: ({value, error, took}) => error
-      ? `DHCP step failed after ${took}: ${faultWords(error)}.`
-      : `DHCP step: the router gave an address in ${rangeOf(value)} after ${took}.`})
+  const readMac = (args) => watched({work: () => system.readMac(args),
+    onEnd: ({value, error, took}) => {
+      if (value && isBoxMac(value)) state.unlisted.add(args.host)
+      return `${hostWords(args.host)} is not in the neighbour table. Its own MAC: ` +
+        `${ownMacWords({value, error})} (${took}).`
+    }})
+
+  const giveAddress = (args) => {
+    if (!readsTable) {
+      say(() => `moving ${hostWords(args.host)}, found through ` +
+        `${state.unlisted.has(args.host) ? 'its own answer' : 'the neighbour table'}.`)
+    }
+    return watched({work: () => system.giveAddress(args),
+      onEnd: ({value, error, took}) => error
+        ? `DHCP step failed after ${took}: ${faultWords(error)}.`
+        : `DHCP step: the router gave an address in ${rangeOf(value)} after ${took}.`})
+  }
 
   const hostWords = (host) => {
     if (!host.startsWith('10.')) return 'the home address'
@@ -208,8 +232,8 @@ const watchReach = ({system, readsTable, write}) => {
 
   say(() => `second address at the start: ${placeOfSecond()}.`)
 
-  return {end, system: {...system, cards, macsNear, sourceFor, addAddress, giveAddress, probe,
-    readNeighbours, callPortmap}}
+  return {end, system: {...system, cards, listAddresses, macsNear, sourceFor, addAddress, readMac,
+    giveAddress, probe, readNeighbours, callPortmap}}
 }
 
 const tableCounts = ({text, second}) => {
@@ -248,6 +272,12 @@ const faultWords = (error) => {
   if (error?.killed) return 'time limit'
   return typeof error?.code === 'number' ? `exit code ${error.code}`
     : error?.code ?? error?.name ?? 'unknown'
+}
+
+const ownMacWords = ({value, error}) => {
+  if (error) return `not read, ${faultWords(error)}`
+  if (!value) return 'none'
+  return isBoxMac(value) ? 'a box' : 'another maker'
 }
 
 const rangeWords = ({address, netmask}) => `${rangeOf(address)}/${prefixOf(netmask)}`

@@ -493,8 +493,14 @@ void ui_web_app_create(lv_obj_t *page, int top);
 void ui_away_create(lv_obj_t *away_page, int note_y, lv_obj_t *sign_in_page, int top);
 void ui_away_show(const struct ui_away *away);
 const char *ui_away_summary(const struct ui_away *away);
-void ui_tuner_sharing_create(lv_obj_t *page, int note_y);
-void ui_tuner_sharing_show(int on, const char *address, const char *watching);
+struct ui_tuner_sharing {
+  int on;
+  const char *address;
+  const char *watching;
+};
+
+void ui_tuner_sharing_create(lv_obj_t *page, int off_y, int on_y);
+void ui_tuner_sharing_show(const struct ui_tuner_sharing *sharing);
 void ui_settings_update_tuner_app(const char *channel);
 void ui_app_login_create(lv_obj_t *page, int note_y);
 void ui_app_login_show(const struct ui_app_login *login);

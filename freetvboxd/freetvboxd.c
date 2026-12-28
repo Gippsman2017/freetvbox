@@ -61,6 +61,7 @@
 #include "network.h"
 #include "next_airing.h"
 #include "outside_stream.h"
+#include "outside_stream_rules.h"
 #include "picture_shape.h"
 #include "box_restart.h"
 #include "player.h"
@@ -193,12 +194,11 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LOCAL_CONNECTION_RESERVE 16
 #define SEND_TIMEOUT_S 10
 #define CLAIM_WAIT_MS 3000
-#define OUTSIDE_STREAM_HANDBACK_MS 6000
 #define GUIDE_GRAB_HANDOVER_MS 10000
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.10"
+#define FREETVBOXD_VERSION "1.0.11"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -376,8 +376,11 @@ static void note_stream_errors(uint32_t frequency_hz, struct ts_errors *errors, 
 static int reply_signal_groups(int client, const char *method, const char *path);
 static int reply_speed_test(int client, const char *method, const char *path);
 static struct slot *take_slot_from_guide_grab(const struct request *request);
-static int take_tuner_from_outside_stream(const struct request *request, int client);
-static int recording_waits_for_tuner(uint32_t frequency_hz);
+static int64_t take_tuner_from_outside_stream(const struct request *request, int client,
+  struct outside_stream_wait *wait);
+static int64_t stop_outside_streams_for_tv(struct outside_stream_wait *wait);
+static int64_t stop_outside_streams(enum outside_stream_reason reason, const cJSON *subscriptions,
+  struct outside_stream_wait *wait);
 static int take_tuner_from_live_tv(const struct request *request, int client);
 static void keep_live_slots_for_recording(void);
 static int mux_busy_elsewhere(uint32_t frequency_hz);
@@ -1154,7 +1157,7 @@ static void reply_tuner_sharing(int client, const char *path) {
   box_name_network(name, sizeof name);
   const unsigned peer = tuner_sharing_peer_of(path);
   const struct tuner_sharing_state state = {settings_share_tuners(),
-    computer_pairing_allowed_peer(peer, 0), name, box_mac};
+    settings_share_tuner_count(), computer_pairing_allowed_peer(peer, 0), name, box_mac};
   char *json = tuner_sharing_json(&state);
   if (json) reply(client, 200, "application/json", json);
   else reply_json_error(client, 503, "Out of memory");
@@ -2734,8 +2737,8 @@ static struct slot *claim_slot(const struct request *request, int client) {
   const int64_t started = monotonic_ms();
   struct live_takeback_wait wait = live_takeback_wait_start(started, started + CLAIM_WAIT_MS);
   const int for_recording = client >= 0 && !request->lock_only;
-  int outside_stream_asked = 0;
-  int outside_stream_stopped = 0;
+  struct outside_stream_wait outside = outside_stream_wait_start(
+    started + OUTSIDE_STREAM_GRACE_MS, for_recording && outside_stream_active());
   for (;;) {
     if (nobody_waits(client, request->lock_only)) return NULL;
     struct slot *slot = try_claim_slot(request, client);
@@ -2747,17 +2750,16 @@ static struct slot *claim_slot(const struct request *request, int client) {
       pause_ms(50);
       continue;
     }
-    if (slot && outside_stream_stopped) outside_stream_note(OUTSIDE_STREAM_FOR_RECORDING);
+    if (slot && outside.stopped) outside_stream_note(OUTSIDE_STREAM_FOR_RECORDING);
     if (slot || monotonic_ms() >= wait.deadline) {
       if (wait.asked) end_live_tv_ask();
       return slot;
     }
-    if (!outside_stream_asked && take_tuner_from_outside_stream(request, client)) {
-      outside_stream_stopped = 1;
-      wait.deadline = monotonic_ms() + OUTSIDE_STREAM_HANDBACK_MS;
+    if (outside_stream_wait_turn(&outside, monotonic_ms())) {
+      const int64_t deadline = take_tuner_from_outside_stream(request, client, &outside);
+      if (deadline > wait.deadline) wait.deadline = deadline;
     }
-    outside_stream_asked = 1;
-    const int can_take = for_recording && !outside_stream_stopped;
+    const int can_take = for_recording && outside.done;
     if (live_takeback_wait_turn(&wait, monotonic_ms(), live_takeback_hold_off_end(), can_take)) {
       live_takeback_wait_answer(&wait, monotonic_ms(), take_tuner_from_live_tv(request, client));
     }
@@ -2891,17 +2893,39 @@ static void note_stream_errors(uint32_t frequency_hz, struct ts_errors *errors, 
   if (found) signal_check_note_errors(frequency_hz, found);
 }
 
-static int take_tuner_from_outside_stream(const struct request *request, int client) {
-  if (client < 0 || request->lock_only || !outside_stream_active()) return 0;
-  return recording_waits_for_tuner(request->frequency_hz) &&
-    outside_stream_evict(OUTSIDE_STREAM_FOR_RECORDING);
+static int64_t take_tuner_from_outside_stream(const struct request *request, int client,
+  struct outside_stream_wait *wait) {
+  cJSON *subscriptions = tvh_get_json("/api/status/subscriptions");
+  const int recording_waits = subscriptions && !client_gone(client) &&
+    subscriptions_record_on(subscriptions, request->frequency_hz);
+  int64_t deadline = 0;
+  const uint32_t grab_hz = recording_waits && !wait->grab_cut
+    ? subscriptions_grab_only_frequency(subscriptions)
+    : 0;
+  if (grab_hz && cut_guide_grab_on(grab_hz)) {
+    deadline = outside_stream_wait_grab_cut(wait, monotonic_ms());
+  } else if (recording_waits) {
+    deadline = stop_outside_streams(OUTSIDE_STREAM_FOR_RECORDING, subscriptions, wait);
+  } else {
+    outside_stream_wait_later(wait, monotonic_ms());
+  }
+  cJSON_Delete(subscriptions);
+  return deadline;
 }
 
-static int recording_waits_for_tuner(uint32_t frequency_hz) {
+static int64_t stop_outside_streams_for_tv(struct outside_stream_wait *wait) {
   cJSON *subscriptions = tvh_get_json("/api/status/subscriptions");
-  const int waits = subscriptions && subscriptions_record_on(subscriptions, frequency_hz);
+  const int64_t deadline = stop_outside_streams(OUTSIDE_STREAM_FOR_TV, subscriptions, wait);
   cJSON_Delete(subscriptions);
-  return waits;
+  return deadline;
+}
+
+static int64_t stop_outside_streams(enum outside_stream_reason reason, const cJSON *subscriptions,
+  struct outside_stream_wait *wait) {
+  const int stops_all = outside_stream_wait_stops_all(wait);
+  int stopped = outside_stream_evict(reason, stops_all ? NULL : subscriptions);
+  if (!stopped && wait->stopped) stopped = outside_stream_evict(reason, NULL);
+  return outside_stream_wait_answer(wait, monotonic_ms(), stopped);
 }
 
 static int take_tuner_from_live_tv(const struct request *request, int client) {
@@ -3744,12 +3768,18 @@ int freetvboxd_live_claim_from_guide_grab(uint32_t frequency_hz, uint32_t **modu
 }
 
 int freetvboxd_live_claim_from_outside_stream(uint32_t frequency_hz, uint32_t **module) {
-  if (!outside_stream_evict(OUTSIDE_STREAM_FOR_TV)) return FREETVBOXD_LIVE_BUSY;
+  if (!outside_stream_active()) return FREETVBOXD_LIVE_BUSY;
+  struct outside_stream_wait outside = outside_stream_wait_start(monotonic_ms(), 1);
+  int64_t deadline = stop_outside_streams_for_tv(&outside);
+  if (!outside.stopped) return FREETVBOXD_LIVE_BUSY;
   const struct request request = {0, 0, frequency_hz, DEFAULT_BANDWIDTH_MHZ};
-  const int64_t deadline = monotonic_ms() + OUTSIDE_STREAM_HANDBACK_MS;
   struct slot *slot = try_claim_slot(&request, -1);
   while (!slot && monotonic_ms() < deadline && !nobody_waits(-1, 0)) {
     take_back_signal_check_slot();
+    if (outside_stream_wait_turn(&outside, monotonic_ms())) {
+      const int64_t later = stop_outside_streams_for_tv(&outside);
+      if (later > deadline) deadline = later;
+    }
     pause_ms(100);
     slot = try_claim_slot(&request, -1);
   }

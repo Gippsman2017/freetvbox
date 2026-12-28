@@ -10,8 +10,8 @@ import {withAdvice} from './ui.js'
 export const BACKUP_FORMAT = 'freetvbox-backup'
 export const BACKUP_VERSION = 1
 export const BACKUP_BYTES_LIMIT = 256 * 1024
-export const LEFT_OUT_SETTINGS = ['away_from_home', 'share_tuners', 'resolution', 'picture_rate',
-  'intro_hold_ms']
+export const LEFT_OUT_SETTINGS = ['away_from_home', 'share_tuners', 'share_tuner_count',
+  'resolution', 'picture_rate', 'intro_hold_ms']
 
 const CHANNELS_LIMIT = 400
 const SERIES_LIMIT = 200

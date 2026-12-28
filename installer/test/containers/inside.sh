@@ -36,7 +36,8 @@ chmod 755 /box/login.sh
 cp -a /box /box2
 for root in box box2; do
   for folder in proc sys dev; do mount --rbind /$folder /$root/$folder; done
-  in_space $root chroot /$root /bin/busybox telnetd -p 23 -l /login.sh
+  in_space $root sh -c "mount -t sysfs sysfs /$root/sys &&
+    chroot /$root /bin/busybox telnetd -p 23 -l /login.sh"
 done
 
 mkdir -p /var/lib/misc /run

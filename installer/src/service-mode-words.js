@@ -16,10 +16,10 @@ export const REMOTE_QUESTION = 'Which remote do you have?'
 
 export const REMOTES = [
   {id: 'numbers', title: 'It has number keys', steps: [
-    'Press Up, Down, Left, Right, 6, 9, 1, 5, Red.',
+    'Press Up, Down, Left, Right, 6, 9, 1, 5, Red. The arrows are on the ring around OK.',
   ]},
   {id: 'button-123', title: 'It has a 123 button', steps: [
-    'Press Up, Down, Left, Right.',
+    'Press Up, Down, Left, Right on the ring around OK, before you press 123.',
     'Cover the front of the remote with your hand and press 123.',
     'Uncover it and press 6, 9, 1, 5 straight away. The numbers work for about 4 seconds.',
     'Cover it again and press 123.',
