@@ -37,7 +37,9 @@ If the power goes off during a recording, the box starts recording again when th
 
 If the ads bug you, go to Settings › Recordings › Playback › Ad break detection and turn on Find ad breaks. It's off until you do.
 
-The box detects the ad breaks once a recording has finished and the box is in standby, so they won't be marked if you watch it straight away. When a break comes up, press OK to skip it. If you'd rather not press anything, turn on Skip ad breaks automatically on the same page.
+The box finds the ad breaks once a recording has finished, and only while the box is in standby. If you leave the box on all day, or watch a recording straight away, the breaks won't be marked. To get them marked, put the box in standby with the Power button when you've finished watching. It still records in standby.
+
+When a break comes up, press OK to skip it. If you'd rather not press anything, turn on Skip ad breaks automatically on the same page.
 
 ## Scheduled recordings
 
