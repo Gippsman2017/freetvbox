@@ -1,9 +1,10 @@
-import {renderParts, isDriveRun, isQuietSearch, isWordTyped, searchLine, DRIVE_STEPS, GO_BACK_BUTTONS, INSTALL_STEPS,
+import {renderParts, reportTitle, isDriveRun, isQuietSearch, isWordTyped, searchLine, DRIVE_STEPS, GO_BACK_BUTTONS, INSTALL_STEPS,
   INSTALLED_STEPS} from './views.js'
 import {fixtures} from './fixtures.js'
 import {DARK_TV, SEVERAL_BOXES, stayedAddress} from '../../../installer/src/reach-words.js'
-import {answersFor, firstSource, firstTicks, hasSourceToOffer, sourceNote, sourceRows}
+import {answersFor, choicesOfLastTime, firstSource, firstTicks, hasSourceToOffer, sourceNote, sourceRows}
   from '../../../installer/src/source-choice.js'
+import {isClearAgreed} from '../../../installer/src/clear-fetch-words.js'
 import {nameButton} from '../advice.js'
 import {spokenNote} from './settings-source.js'
 import {createNameQueue, isSlow, liveWords, planOf, progressAt, quietWords, timeWords}
@@ -104,7 +105,7 @@ const focusOverlay = (mark) => {
 const closeOverlay = () => {
   if (state.ownershipOpen || state.prompt) bridge.note({action: 'escape'})
   if (state.ownershipOpen) return update({ownershipOpen: false})
-  if (!state.prompt || state.prompt.kind === 'choose') return
+  if (!state.prompt || ['choose', 'ssh-stop'].includes(state.prompt.kind)) return
   answerPrompt(state.prompt.kind === 'confirm' ? false : null)
 }
 
@@ -143,6 +144,7 @@ const busyText = () => {
   if (screen === 'progress' && running) {
     return phases.find(({status}) => status === 'running')?.title ?? ''
   }
+  if (screen === 'report') return reportTitle(state.report)
   const isBusy = screen === 'find-the-box' && (checking || searching) && !isQuietSearch(state)
   return isBusy ? searchLine({...state, count: boxes.length}) : ''
 }
@@ -181,7 +183,7 @@ const go = (screen, changes = {}) => {
   if (screen === 'start') nextVisit()
   if (state.prompt) dismiss(state.prompt)
   if (screen !== state.screen) bridge.note({screen})
-  update({prompt: null, ownershipOpen: false, stopping: false, goingBack: false, ...changes, screen})
+  update({prompt: null, sshStop: null, ownershipOpen: false, stopping: false, goingBack: false, ...changes, screen})
   document.querySelector('#view').scrollTop = 0
   flashScrollBar()
 }
@@ -416,7 +418,8 @@ const checkForInstall = async ({box: chosen, steps = INSTALL_STEPS, notice = nul
   if (unfinished && !isOwnChoice) return showUnfinishedInstall({box, notice})
   go('confirm', {checking: false, connecting: null, steps,
     step: steps.indexOf('Confirm') + 1, box, notice, facts, sources, spokenSource: null,
-    ...choicesOn({place: 'confirm', mac: facts.mac, sources, ticks: {}})})
+    ...choicesOn({place: 'confirm', mac: facts.mac, sources,
+      ...choicesOfLastTime({sources, unfinished})})})
 }
 
 const showOlderBox = ({box: found, error}) => {
@@ -426,13 +429,13 @@ const showOlderBox = ({box: found, error}) => {
     boxes: state.boxes.map((known) => (known.host === box.host ? box : known))})
 }
 
-const choicesOn = ({place, mac, sources, ticks}) => {
+const choicesOn = ({place, mac, sources, ticks, source = null}) => {
   const choicesFor = `${place} ${mac}`.toLowerCase()
   const isSame = state.choicesFor === choicesFor
   const isPicked = isSame && state.source !== state.offeredSource &&
     sourceRows(sources).some(({id}) => id === state.source)
   const offeredSource = firstSource(sources)
-  return {choicesFor, offeredSource, source: isPicked ? state.source : offeredSource,
+  return {choicesFor, offeredSource, source: isPicked ? state.source : (!isSame && source) || offeredSource,
     answers: isSame ? state.answers : ticks}
 }
 
@@ -477,6 +480,34 @@ const chooseBringIn = async () => {
 }
 
 const NOTHING_LEFT_NOTICE = {kind: 'plain', title: 'There’s nothing left to bring in.'}
+
+const readReport = async () => {
+  const visit = nextVisit()
+  const {host, mac} = state.box
+  go('report', {step: 3, notice: null, report: {isReading: true}, isReportOpen: false})
+  const {text, isShort, error} = await bridge.readReport({host, mac})
+  if (visit !== state.visit) return
+  if (error) return update({report: {error}})
+  await bridge.copyReport()
+  if (visit === state.visit) update({step: 4, report: {text, isShort}})
+}
+
+const saveReport = async () => {
+  const {visit} = state
+  const {saved = null, isNotSaved = false} = await bridge.saveReport()
+  if (visit !== state.visit || (!saved && !isNotSaved)) return
+  update({report: {...state.report, saved, isNotSaved}})
+}
+
+const COPIED_MS = 3000
+
+const showCopied = (button) => {
+  const label = button.dataset.label ?? button.textContent
+  button.dataset.label = label
+  button.textContent = 'Copied'
+  clearTimeout(state.copiedTimer)
+  state.copiedTimer = setTimeout(() => { button.textContent = label }, COPIED_MS)
+}
 
 const showBringIn = ({sources}) => go('bring-in', {sources, notice: null, checking: false,
   spokenSource: null,
@@ -566,7 +597,7 @@ const startRun = async ({action, keep, answers, level, typed, isCarryingOn = fal
   const installFlow = action === 'install'
   const stepOf = (name) => state.steps.indexOf(name) + 1
   const runStep = isDriveRun(action) ? stepOf('Set up the drive') : installFlow ? stepOf('Install') : 3
-  state.lastRun = {action, keep, answers, level, isCarryingOn}
+  state.lastRun = {action, keep, answers, level, typed, isCarryingOn}
   resetLive()
   go('progress', {step: runStep, failed: false, running: true, action, phases: [], notice: null, trial: null,
     showSteps: false, isSlow: false})
@@ -579,9 +610,13 @@ const startRun = async ({action, keep, answers, level, typed, isCarryingOn = fal
   }
   if (reply.cancelled) return go(CANCELLED_SCREENS[action] ?? 'installed', {running: false,
     step: installFlow ? stepOf('Confirm') : 2})
+  if (reply.error && state.isLeaving) return bridge.quit()
+  if (reply.trial === 'removed') {
+    return go('ssh-removed', {running: false, removal: reply.error})
+  }
   if (reply.error) {
     if (reply.retry) state.lastRun = {action: reply.retry, level: level ?? (keep ? 'a' : 'b')}
-    return update({running: false, failed: true, phases: withFailure(reply.error),
+    return update({running: false, failed: true, sshStop: null, phases: withFailure(reply.error),
       trial: reply.trial ?? null})
   }
   if (isDriveRun(action)) {
@@ -594,13 +629,17 @@ const startRun = async ({action, keep, answers, level, typed, isCarryingOn = fal
   if (action === 'bring-in') {
     return go('bring-in-done', {running: false, step: doneStep, result: reply.result})
   }
+  if (action === 'clear-fetch') {
+    return go('clear-fetch-done', {running: false, step: doneStep, result: reply.result})
+  }
   go('done', {running: false, step: doneStep, result: reply.result})
 }
 
 const driveReadyNotice = (action) => ({kind: 'good',
   title: action === 'erase-drive' ? 'The hard drive is erased and ready.' : 'The hard drive is ready.'})
 
-const CANCELLED_SCREENS = {install: 'confirm', finish: 'unfinished', 'bring-in': 'bring-in'}
+const CANCELLED_SCREENS = {install: 'confirm', finish: 'unfinished', 'bring-in': 'bring-in',
+  'clear-fetch': 'clear-fetch'}
 
 const showOutcome = (result) => {
   const {outcome, level, reason, isWaitStopped = false} = result
@@ -653,7 +692,9 @@ const onRunEvent = (event) => {
   if (event.type === 'going-back') return update({goingBack: true})
   if (event.type === 'connecting') return update({connecting: event.text})
   if (event.type === 'prompt' && !isAwaited()) return dismiss(event)
-  if (event.type === 'prompt') update({prompt: event})
+  if (event.type === 'prompt') {
+    update({prompt: event, ...(event.kind === 'ssh-stop' && {sshStop: {stage: 'asking', page: event.page}})})
+  }
 }
 
 const TICK_MS = 200
@@ -715,8 +756,9 @@ const phaseUpdate = ({index, status, message, advice}) => state.phases.map((phas
   : phase)
 
 const answerPrompt = async (answer) => {
-  const {id} = state.prompt
-  update({prompt: null})
+  const {id, kind} = state.prompt
+  const isRemoving = state.sshStop && kind === 'confirm' && answer === true
+  update({prompt: null, ...(isRemoving && {sshStop: {stage: 'removing'}})})
   await bridge.answerPrompt({id, answer})
 }
 
@@ -778,10 +820,28 @@ const ACTIONS = {
   'choose-source': (button) => chooseSource(button.dataset.choice),
   'choose-option': (button) => chooseOption(button.dataset.option),
   update: () => startRun({action: state.box.action === 'repair' ? 'repair' : 'update'}),
+  'read-report': () => readReport(),
+  'copy-report': async (button) => {
+    await bridge.copyReport()
+    showCopied(button)
+  },
+  'save-report': () => saveReport(),
+  'toggle-report': () => {
+    update({isReportOpen: !state.isReportOpen})
+    document.querySelector('.report-text')?.scrollIntoView({block: 'nearest'})
+  },
+  'open-discussions': () => bridge.openLink({name: 'discussions'}),
   'choose-bring-in': () => chooseBringIn(),
+  'bring-in-first': () => {
+    go('installed', {step: 2, chosen: 'bring-in'})
+    return chooseBringIn()
+  },
   'delete-kept': () => deleteKept(),
   'bring-in': () => startRun({action: 'bring-in',
     answers: answersFor({...state, ticks: state.answers})}),
+  'choose-clear-fetch': () => go('clear-fetch', {step: 2, typed: '', notice: null, checking: false}),
+  'clear-fetch': () => isClearAgreed(state.typed) &&
+    startRun({action: 'clear-fetch', typed: state.typed}),
   'choose-uninstall': () => go('uninstall-confirm', {keep: true, notice: null}),
   uninstall: () => startRun({action: 'uninstall', keep: state.keep}),
   'finish-uninstall': () => startRun({action: 'finish', level: state.box.level}),
@@ -789,6 +849,16 @@ const ACTIONS = {
   'stop-waiting': () => {
     update({stopping: true})
     return bridge.stopWaiting()
+  },
+  'ssh-again': () => {
+    startPhase()
+    update({isSlow: false, sshStop: null})
+    return answerPrompt('again')
+  },
+  'ssh-remove': () => answerPrompt('remove'),
+  'ssh-leave': () => {
+    state.isLeaving = true
+    return answerPrompt('leave')
   },
   'try-again': () => startRun({...state.lastRun, isCarryingOn: true}),
   'carry-on': () => carryOn(),
@@ -804,7 +874,7 @@ const ACTIONS = {
   },
   'copy-details': async (button) => {
     await bridge.copyDetails({hasResult: ['done', 'bring-in-done'].includes(state.screen)})
-    button.textContent = 'Copied'
+    showCopied(button)
   },
   'post-on-github': () => bridge.postOnGithub(),
   'open-newest': () => bridge.openLink({name: 'newest'}),
@@ -858,6 +928,8 @@ const goBack = () => {
   nextVisit()
   if (state.screen === 'uninstall-confirm') return go('installed', {step: 2, chosen: 'uninstall'})
   if (state.screen === 'bring-in') return go('installed', {step: 2, chosen: 'bring-in'})
+  if (state.screen === 'clear-fetch') return go('installed', {step: 2, chosen: 'clear-fetch'})
+  if (state.screen === 'report') return go('installed', {step: 2, chosen: 'report'})
   if (state.flow === 'manage' && state.boxes.length < 2) return ACTIONS['start-over']()
   const steps = state.flow === 'manage' ? INSTALLED_STEPS : INSTALL_STEPS
   go('find-the-box', {step: steps.indexOf('Find the box') + 1, steps, notice: null,

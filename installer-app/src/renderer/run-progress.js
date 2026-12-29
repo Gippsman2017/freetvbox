@@ -1,9 +1,10 @@
-import {INSTALL_SECONDS, UNINSTALL_SECONDS, roundedMinutes} from '../../../installer/src/phases.js'
+import {CLEAR_FETCH_SECONDS, INSTALL_SECONDS, UNINSTALL_SECONDS, roundedMinutes} from '../../../installer/src/phases.js'
 
 export const PHASE_PLANS = {
   install: {seconds: INSTALL_SECONDS,
     slowSeconds: [180, 600, 150, 900, 900, 300, 1200, 150]},
   uninstall: {seconds: UNINSTALL_SECONDS, slowSeconds: null},
+  'clear-fetch': {seconds: CLEAR_FETCH_SECONDS, slowSeconds: null, usual: 'Usually a few minutes'},
 }
 
 export const LONGEST_NAME = 44
@@ -25,7 +26,7 @@ export const knownShare = ({index, event}) => {
     return from + (to - from) * ratio(checked, total)
   }
   if (kind === 'channels') return SEARCH_SHARE + (1 - SEARCH_SHARE) * ratio(done, total)
-  if (kind === 'import') return ratio(done, total)
+  if (['import', 'clear'].includes(kind)) return ratio(done, total)
   return index === COPY_PHASE && Number.isFinite(bytes) ? ratio(bytes, total) : null
 }
 
@@ -71,6 +72,7 @@ export const liveWords = ({event, channel = null}) => {
     side: channels.length ? `${channels.length} channel${channels.length === 1 ? '' : 's'} so far` : ''}
   }
   if (kind === 'import') return {main: `Recording ${done} of ${total}`, side: ''}
+  if (kind === 'clear') return {main: `${done} of ${total} deleted`, side: `${event.freed} back`}
   if (!file) return null
   return {main: cutMiddle(file.replace(BOX_FOLDER, '')), side: `${megabytes(bytes)} of ${megabytes(total)} MB`}
 }

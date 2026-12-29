@@ -92,6 +92,13 @@ const goToConfirm = async (page) => {
   await page.waitForSelector('text=Install Freetvbox on this box?')
 }
 
+const openServiceMode = async (page) => {
+  await click(page, 'begin')
+  await click(page, 'toggle-ownership')
+  await click(page, 'show-service-mode')
+  await page.click('[data-option="button-123"]')
+}
+
 const openManage = async (page) => {
   await click(page, 'manage')
 }
@@ -374,6 +381,177 @@ test('bring in: only the ticked recordings come in, and what is left can be dele
     const words = (await page.textContent('main')).replace(/\s+/g, ' ')
     assert.match(words, /Added ?32 Fetch recordings\./)
     assert.doesNotMatch(words, /Freetvbox recordings/)
+  } finally {
+    await close()
+  }
+})
+
+test('old Fetch recordings: the typed word deletes them, Try again works, then the choice is gone',
+  async () => {
+    const {page, close} = await launch({FREETVBOX_FAKE_OLD_FETCH: '1', FREETVBOX_FAKE_FAIL: 'Delete the old'})
+    try {
+      await openManage(page)
+      await page.click('[data-option="clear-fetch"]')
+      await click(page, 'choose-clear-fetch')
+      await page.waitForSelector('text=Delete the old Fetch recordings?')
+      await click(page, 'bring-in-first')
+      await page.waitForSelector('text=Which recordings do you want on the TV?')
+      await click(page, 'choose-clear-fetch')
+      await page.waitForSelector('text=Delete the old Fetch recordings?')
+      await page.waitForTimeout(600)
+      assert.equal(await page.isDisabled('[data-action="clear-fetch"]'), true)
+      await page.fill('#erase-word', 'delete')
+      await click(page, 'clear-fetch')
+      await page.waitForSelector('text=Deleting the recordings stopped')
+      await click(page, 'try-again')
+      await page.waitForSelector('text=You got 707 GB back.', {timeout: 20000})
+      await click(page, 'start-over')
+      await openManage(page)
+      await page.waitForSelector('[data-option="report"]')
+      assert.equal(await page.$('[data-option="clear-fetch"]'), null)
+    } finally {
+      await close()
+    }
+  })
+
+const commandsIn = async (file) => (await fs.readFile(file, 'utf8').catch(() => '')).split('\n')
+
+const withCommandFile = async (work) => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'freetvbox-commands-e2e-'))
+  try {
+    await work(path.join(folder, 'commands.txt'))
+  } finally {
+    await fs.rm(folder, {recursive: true, force: true})
+  }
+}
+
+const runThroughBridge = (page, args) => page.evaluate((sent) => window.freetvbox.startRun(sent), args)
+
+const findUsedDrive = async (page) => {
+  await click(page, 'find')
+  await page.waitForSelector('[data-host="192.0.2.40"]')
+  await click(page, 'continue')
+  await page.waitForSelector('text=Erase this hard drive?')
+}
+
+const ERASES = [['used', 'erase', 'ST1000DM010-2EP102'], ['used-fetch', 'erase anyway', 'WDC WD10EURX-63U']]
+
+for (const [drive, word, model] of ERASES) {
+  test(`erase a hard drive (${drive}): the word goes from the window to the command on the box`,
+    () => withCommandFile(async (file) => {
+      const {page, close} = await launch({FREETVBOX_FAKE_DRIVE: drive, FREETVBOX_FAKE_COMMANDS: file})
+      try {
+        await openServiceMode(page)
+        await findUsedDrive(page)
+        for (const wrong of ['', 'delete', word === 'erase' ? 'erase anyway' : 'erase']) {
+          await page.fill('#erase-word', wrong)
+          assert.equal(await page.isDisabled('[data-action="erase-drive"]'), true, wrong)
+        }
+        const {error} = await runThroughBridge(page, {host: '192.0.2.40', mac: '02:00:00:00:00:40',
+          action: 'erase-drive', typed: 'delete'})
+        assert.match(error.message, /word to erase the hard drive wasn.t typed/)
+        assert.deepEqual(await commandsIn(file), [''])
+        await page.reload()
+        await openServiceMode(page)
+        await findUsedDrive(page)
+        await page.fill('#erase-word', word)
+        await click(page, 'erase-drive')
+        await page.waitForSelector('text=The erase stopped')
+        const commands = await commandsIn(file)
+        assert.ok(commands.includes('upload /tmp/freetvbox-drive/run.sh'))
+        assert.equal(commands.filter((command) => command.includes(
+          `run.sh erase 1953525168 '${model}' ${'a'.repeat(32)} `)).length, 1, commands.join('\n'))
+      } finally {
+        await close()
+      }
+    }))
+}
+
+test('old Fetch recordings: the word goes from the window to the command on the box',
+  () => withCommandFile(async (file) => {
+    const {page, close} = await launch({FREETVBOX_FAKE_OLD_FETCH: '1', FREETVBOX_FAKE_COMMANDS: file})
+    const deletes = async () => (await commandsIn(file)).filter((command) =>
+      /freetvbox-clear\/run\.sh clear /.test(command)).length
+    try {
+      await openManage(page)
+      await page.click('[data-option="clear-fetch"]')
+      await click(page, 'choose-clear-fetch')
+      await page.waitForSelector('text=Delete the old Fetch recordings?')
+      await page.fill('#erase-word', 'erase')
+      assert.equal(await page.isDisabled('[data-action="clear-fetch"]'), true)
+      const {error} = await runThroughBridge(page, {host: '192.0.2.52', mac: '02:00:00:00:00:52',
+        action: 'clear-fetch', typed: 'erase'})
+      assert.match(error.message, /word to delete the recordings wasn.t typed/)
+      assert.equal(await deletes(), 0)
+      await page.fill('#erase-word', 'delete')
+      await click(page, 'clear-fetch')
+      await page.waitForSelector('text=Deleting the recordings stopped')
+      assert.equal(await deletes(), 1)
+    } finally {
+      await close()
+    }
+  }))
+
+const clipboardOf = (app) => app.evaluate(({clipboard}) => clipboard.readText())
+
+test('copy a report: no reply, try again, then the report is on the clipboard', async () => {
+  const {app, page, close} = await launch({FREETVBOX_FAKE_REPORT: 'no-reply'})
+  try {
+    await app.evaluate(({clipboard}) => clipboard.writeText('before'))
+    await openManage(page)
+    await page.click('[data-option="report"]')
+    await click(page, 'read-report')
+    await page.waitForSelector('text=No reply from the box.')
+    assert.equal(await clipboardOf(app), 'before')
+    await page.waitForTimeout(600)
+    await click(page, 'read-report')
+    await page.waitForSelector('text=The report is ready')
+    assert.match(await clipboardOf(app), /^```json\n[^]*"host": "192\.0\.2\.52"/)
+    await click(page, 'copy-report')
+    await page.waitForSelector('[data-action="copy-report"]:text("Copied")')
+    await page.waitForSelector('[data-action="copy-report"]:text("Copy again")', {timeout: 5000})
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'freetvbox-report-e2e-'))
+    const file = path.join(folder, 'freetvbox-report.txt')
+    const answerDialog = (answer) => app.evaluate(({dialog}, given) => {
+      dialog.showSaveDialog = async (_window, options) => {
+        globalThis.saveOptions = options
+        return given
+      }
+    }, answer)
+    await answerDialog({canceled: true, filePath: ''})
+    await click(page, 'save-report')
+    assert.match((await app.evaluate(() => globalThis.saveOptions)).defaultPath, /freetvbox-report\.txt$/)
+    assert.match(await page.textContent('.notice'), /is copied/)
+    await answerDialog({canceled: false, filePath: path.join(folder, 'gone', 'x.txt')})
+    await click(page, 'save-report')
+    await page.waitForSelector('text=The file couldn’t be saved.')
+    await answerDialog({canceled: false, filePath: file})
+    await click(page, 'save-report')
+    await page.waitForSelector('text=Saved as')
+    assert.match(await fs.readFile(file, 'utf8'), /^\{\n[^]*\}\n$/)
+    await fs.rm(folder, {recursive: true})
+    await click(page, 'toggle-report')
+    assert.match(await page.textContent('.report-text'), /BOOT_HOOK done/)
+    await click(page, 'back')
+    assert.equal(await page.getAttribute('[data-option="report"]', 'aria-checked'), 'true')
+  } finally {
+    await close()
+  }
+})
+
+test('copy a report: Back during the read leaves the clipboard alone', async () => {
+  const {app, page, close} = await launch({FREETVBOX_FAKE_STEP_MS: '1500'})
+  try {
+    await app.evaluate(({clipboard}) => clipboard.writeText('before'))
+    await openManage(page)
+    await page.click('[data-option="report"]')
+    await click(page, 'read-report')
+    await page.waitForSelector('text=Reading the box')
+    await page.waitForTimeout(600)
+    await click(page, 'back')
+    await page.waitForTimeout(2000)
+    assert.equal(await clipboardOf(app), 'before')
+    assert.match(await page.textContent('h1'), /is on this box/)
   } finally {
     await close()
   }
@@ -793,6 +971,21 @@ test('a stopped install is found again by the check, and Change my choices leads
     await page.waitForSelector('text=The last install didn’t finish')
     await click(page, 'carry-on')
     await page.waitForSelector('text=Freetvbox is ready', {timeout: 20000})
+  } finally {
+    await close()
+  }
+})
+
+test('Change my choices keeps the no of last time after the app opens again', async () => {
+  const {page, close} = await launch({FREETVBOX_FAKE_STOPPED_SERVICE: '1', FREETVBOX_FAKE_SAID_NO: '1'})
+  try {
+    await getReady(page)
+    await page.click('[data-host="192.0.2.40"]')
+    await click(page, 'continue')
+    await page.waitForSelector('text=The last install didn’t finish')
+    await click(page, 'other-way')
+    await page.waitForSelector('text=Install Freetvbox on this box?')
+    assert.equal((await ticksOf(page))['import-recordings'], 'false')
   } finally {
     await close()
   }

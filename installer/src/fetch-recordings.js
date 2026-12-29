@@ -3,7 +3,8 @@ import {DATA_DIR} from './box.js'
 import {matchChannel, uriOf} from './fetch-channels.js'
 
 export const PVR_DIR = '/tmp/sda1/PVR'
-export const IMPORT_DIR_ON_HOST = `${DATA_DIR}/alpine/recordings/Imported`
+export const RECORDINGS_DIR_ON_HOST = `${DATA_DIR}/alpine/recordings`
+export const IMPORT_DIR_ON_HOST = `${RECORDINGS_DIR_ON_HOST}/Imported`
 export const IMPORT_DIR_IN_TVHEADEND = '/recordings/Imported'
 export const ORIGINALS_DIR = '/tmp/sda1/PVR/fetch-originals'
 export const RELINK_HOLD_DIR = `${DATA_DIR}/fetch-relink-hold`
@@ -82,12 +83,17 @@ export const importRecordings = async ({shell, client, plan, context, onProgress
         filename: `${IMPORT_DIR_IN_TVHEADEND}/${recording.fileName}`})})
       results.push({...recording, outcome: 'imported'})
     } catch (error) {
-      await shell.run(`mv ${quote(hostPath)} ${PVR_DIR}/${recording.record}.mpg`)
+      await shell.run(moveBackCommand({hostPath, record: recording.record}))
       results.push({...recording, outcome: 'tvheadend-refused', error: error.message})
     }
   }
   return results
 }
+
+const moveBackCommand = ({hostPath, record}) =>
+  `mv ${quote(hostPath)} ${PVR_DIR}/${record}.mpg; for kind in mda nav; do ` +
+  `[ ! -e ${ORIGINALS_DIR}/${record}.$kind ] || ` +
+  `mv ${ORIGINALS_DIR}/${record}.$kind ${PVR_DIR}/${record}.$kind; done`
 
 export const entryConf = ({recording, link, filename}) => ({
   enabled: true, start: recording.start, stop: recording.stop,

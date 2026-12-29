@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {askSources, typedPath} from '../src/ask-sources.js'
-import {answersFor, answersOf, firstSource, sourceNote, sourceRows} from '../src/source-choice.js'
+import {answersFor, answersOf, choicesOfLastTime, firstSource, sourceNote, sourceRows} from '../src/source-choice.js'
 import {renderedWords} from './source-words.js'
 
 const lastInstall = {recordings: 12, savedOn: '21 December 2026, 9:40 pm', savedAt: 200e3,
@@ -156,4 +156,17 @@ test('answers from outside pass only with a known source, and Fetch ticks only w
   assert.deepEqual(answersOf({source: 'file', 'import-series': true, 'import-recordings': 'yes'}),
     {source: 'file'})
   assert.equal(firstSource({...none, fetch: {recordings: 3}}), 'fresh')
+})
+
+test('the choices of last time come back, with every no', () => {
+  const first = {lastInstall: null, fetch: {recordings: 32, series: 14, favourites: 0}, file: null}
+  const sources = {...first, lastInstall: {recordings: 0, hasSettings: false}}
+  const last = (answers, found = sources) =>
+    choicesOfLastTime({sources: found, unfinished: {action: 'install', answers}})
+  assert.equal(last({source: 'fresh'}, first).source, null)
+  assert.deepEqual(last({source: 'fresh', 'import-recordings': false}),
+    {source: 'fresh', ticks: {'import-recordings': false}})
+  assert.equal(last({source: 'last-install'}).source, null)
+  assert.equal(last({source: 'file'}).source, null)
+  assert.deepEqual(choicesOfLastTime({sources, unfinished: null}), {source: null, ticks: {}})
 })

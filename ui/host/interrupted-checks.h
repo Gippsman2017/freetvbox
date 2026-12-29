@@ -105,6 +105,33 @@ static void check_questions_after_standby(void) {
   expect(!ui_voice_showing_results(), "interrupted: voice results do not outlast standby");
 }
 
+static void note_live_recording_order(int channel_number, int minutes) {
+  (void)channel_number, (void)minutes;
+  guide_actions++;
+}
+
+static void check_recording_through_standby(void) {
+  rest_on_live_list();
+  const int before = guide_actions;
+  const int scheduled_before = sample_scheduled_count;
+  ui_set_live_record_handlers(note_live_recording_order, NULL);
+  sample_recordings[0].recording_now = 1;
+  ui_set_recordings(sample_recordings, sample_recording_count);
+  ui_watch_channel(INTERRUPTED_WATCHED);
+  ui_player_update(UI_PLAYER_PLAYING, "");
+  stand_by_and_wake();
+  ui_watch_recording(0, UI_RECORDING_PLAY);
+  ui_player_update(UI_PLAYER_PLAYING, "");
+  stand_by_and_wake();
+  expect(!ui_watching(), "interrupted: standby ends the picture");
+  expect(sample_recordings[0].recording_now && guide_actions == before &&
+    sample_scheduled_count == scheduled_before,
+    "interrupted: a recording in progress goes on through standby");
+  sample_recordings[0].recording_now = 0;
+  ui_set_recordings(sample_recordings, sample_recording_count);
+  ui_set_live_record_handlers(NULL, NULL);
+}
+
 static void check_search_result_after_list_change(void) {
   rest_on_live_list();
   const int last = sample_recording_count - 1;
@@ -261,6 +288,7 @@ static void check_interrupted(void) {
   check_channel_over_slideshow();
   check_channel_over_question();
   check_questions_after_standby();
+  check_recording_through_standby();
   check_search_result_after_list_change();
   check_locked_recording_after_list_change();
   check_priority_after_series_change();

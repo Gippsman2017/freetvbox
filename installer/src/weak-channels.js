@@ -1,7 +1,7 @@
 import {DATA_DIR} from './box.js'
 import {withoutBody} from './http-reply.js'
 
-const STRONG_PERCENT = 50
+export const STRONG_PERCENT = 50
 const BUSY_RETRIES = 15
 const BUSY_ROUND_MS = 11000
 const TOO_QUICK_TO_SEARCH_MS = 1000
@@ -13,10 +13,11 @@ export const readSignal = async ({shell, address, frequency, bandwidth, fetchRep
     await readWhenFree({pause, ask: () => askOverNetwork({address, path, fetchReply})}) ?? NO_LOCK
   const first = await read()
   if (first === BUSY) return UNCHECKED
-  if (!isWeakReading(first)) return {locked: first.locked, weak: false, ms: first.ms}
+  if (!isWeakReading(first)) return {...factsOf(first), weak: false, ms: first.ms}
   const second = await read()
   if (second === BUSY) return UNCHECKED
-  return {locked: true, weak: !second.locked || isWeakReading(second)}
+  return {...factsOf(second.locked ? second : first), locked: true,
+    weak: !second.locked || isWeakReading(second)}
 }
 
 export const readTogether = async ({shell, tunings}) => {
@@ -27,7 +28,7 @@ export const readTogether = async ({shell, tunings}) => {
   const asked = new Set(tunings.map(({frequency}) => frequency))
   return (output.match(/\{[^{}]*\}/g) || []).map(parseReply)
     .filter((reply) => reply && asked.has(reply.frequency))
-    .map((reply) => ({frequency: reply.frequency, locked: reply.locked, ms: reply.ms,
+    .map((reply) => ({frequency: reply.frequency, ...factsOf(reply), ms: reply.ms,
       weak: isWeakReading({...reply, sampled: true})}))
 }
 
@@ -120,6 +121,8 @@ const roundsOnOtherTuners = ({looks, tuners}) => {
 
 const curlInBackground = ({frequency, bandwidth, tuner}) => '/usr/bin/curl -s --max-time 45 ' +
   `"http://127.0.0.1:9990/lock/${frequency}/${bandwidth}?tuner=${tuner}" &`
+
+const factsOf = ({locked, strength, errors}) => ({locked, strength, errors})
 
 export const isWeakReading = ({locked, strength, errors, sampled}) => {
   if (!locked || strength === undefined) return false

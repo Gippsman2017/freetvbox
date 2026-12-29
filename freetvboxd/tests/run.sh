@@ -161,6 +161,10 @@ compile_tests() {
     freetvboxd/cec_messages.c freetvboxd/bt_keymap.c freetvboxd/remote.c \
     freetvboxd/monotonic.c freetvboxd/tv_ask_plan.c freetvboxd/tv_follow.c \
     freetvboxd/tv_power_report.c -lpthread
+  compile tv_silent_off_test -Ifreetvboxd -Iui freetvboxd/tests/tv_silent_off_test.c \
+    freetvboxd/cec_messages.c freetvboxd/bt_keymap.c freetvboxd/remote.c \
+    freetvboxd/monotonic.c freetvboxd/tv_ask_plan.c freetvboxd/tv_follow.c \
+    freetvboxd/tv_power_report.c -lpthread
   compile voice_sbc_test -Ifreetvboxd freetvboxd/tests/voice_sbc_test.c freetvboxd/voice_sbc.c \
     freetvboxd/sha256.c
   compile voice_clip_test -Ifreetvboxd freetvboxd/tests/voice_clip_test.c freetvboxd/voice_clip.c \
@@ -229,7 +233,7 @@ compile_tests() {
     freetvbox-games/racer_shadow.c freetvbox-games/sprite_core.c -lm
   compile game_place_test -Ifreetvbox-games -Ifreetvboxd -Iui \
     freetvbox-games/tests/game_place_test.c freetvboxd/game_place.c freetvboxd/game_files.c \
-    freetvboxd/sound_ring.c -lpthread
+    freetvboxd/sound_ring.c freetvbox-games/sound_decimator.c -lpthread -lm
   compile game_session_sound_test -Ifreetvboxd -Iui \
     freetvboxd/tests/game_session_sound_test.c freetvboxd/game_session.c freetvboxd/game_place.c \
     freetvboxd/game_files.c freetvboxd/game_screen.c freetvboxd/games_runner.c \
@@ -296,6 +300,11 @@ compile_tests() {
   compile open_files_test -Ifreetvboxd freetvboxd/tests/open_files_test.c freetvboxd/open_files.c
   compile channel_scan_rules_test -Ifreetvboxd -Iui freetvboxd/tests/channel_scan_rules_test.c \
     freetvboxd/channel_scan_rules.c ui/ui_health.c -lm
+  compile channel_scan_compare_test -Ifreetvboxd -Iui \
+    freetvboxd/tests/channel_scan_compare_test.c freetvboxd/channel_scan_compare.c \
+    freetvboxd/channel_scan_rules.c ui/ui_health.c -lm
+  compile channel_scan_fresh_test -Ifreetvboxd -Iui freetvboxd/tests/channel_scan_fresh_test.c \
+    freetvboxd/channel_scan_fresh.c freetvboxd/durable_file.c
   compile channel_scan_weak_test -Ifreetvboxd -Iui -DCHANNEL_SCAN_TUNER_WAIT_SECONDS=1 \
     freetvboxd/tests/channel_scan_weak_test.c freetvboxd/channel_scan_weak.c \
     freetvboxd/channel_scan_signal.c freetvboxd/channel_scan_rules.c freetvboxd/durable_file.c \
@@ -586,6 +595,9 @@ compile_tests() {
   compile sound_mix_test -Ifreetvboxd freetvboxd/tests/sound_mix_test.c freetvboxd/sound_mix.c \
     freetvboxd/sound_ring.c freetvboxd/sound_music.c freetvboxd/sound_engine.c \
     freetvboxd/sound_adpcm.c -lm
+  compile game_rates_test -Ifreetvboxd -Ifreetvbox-games freetvbox-games/tests/game_rates_test.c \
+    freetvbox-games/sound_decimator.c freetvboxd/sound_mix.c freetvboxd/sound_ring.c \
+    freetvboxd/sound_music.c freetvboxd/sound_engine.c freetvboxd/sound_adpcm.c -lm
   compile sound_output_test -Ifreetvboxd -Iui freetvboxd/tests/sound_output_test.c \
     freetvboxd/sound_output.c freetvboxd/sound_queue.c freetvboxd/sound_mix.c \
     freetvboxd/sound_ring.c freetvboxd/sound_music.c freetvboxd/sound_engine.c \

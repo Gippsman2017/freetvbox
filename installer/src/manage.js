@@ -8,6 +8,8 @@ import {freetvboxdStatus} from './discover.js'
 import {snapshotFetchData, planFetchImport, showFetchPlan, applyFetchImport}
   from './fetch-import.js'
 import {deleteKeptSets, listKeptSets} from './kept.js'
+import {clearFetchFiles, parseRecordingSpace, recordingSpaceCommand} from './clear-fetch.js'
+import {PVR_DIR, RECORDINGS_DIR_ON_HOST} from './fetch-recordings.js'
 import {laterSources} from './install-choices.js'
 import {bringAcross} from './bring-across.js'
 import {askOnce} from './http-reply.js'
@@ -24,6 +26,9 @@ import {readBoxDetails} from './failure-report.js'
 import {readSignalReport} from './signal-report.js'
 import {runLibraryCheck} from './library-check.js'
 import {requireSameBox} from './same-box.js'
+import {installedVersionCommand, versionIn} from './silent-box.js'
+import {processLines} from './log-lines.js'
+import {READABLE, withReportDrive} from './report-drive.js'
 import {canGoBackToFetch} from './fetch-return.js'
 import {isEraseAgreed} from './drive-words.js'
 import {withAdvice} from './ui.js'
@@ -44,35 +49,81 @@ export const status = async ({host}) => {
   }
 }
 
-export const doctor = async ({host, connect = connectToBox}) => {
+export const doctor = async ({host, mac = null, connect = connectToBox, now = Date.now}) => {
   const shell = await connect({host})
-  const report = {host, collected: new Date().toISOString()}
-  report.box = await box.describeBox(shell)
+  try {
+    const report = await readReport({host, mac, shell: withinTime({shell, now}), rawShell: shell})
+    const {error} = await shell.run('true', {timeoutMs: LAST_CHECK_MS})
+    if (error) throw lostBox(error)
+    return redactSecrets(report)
+  } finally {
+    shell.close?.()
+  }
+}
+
+const REPORT_MS = 150000
+const PART_MS = 30000
+const LAST_CHECK_MS = 15000
+
+export const isShortReport = ({drive, storage}) => !READABLE.includes(drive) ||
+  typeof storage === 'string'
+
+const readReport = async ({host, mac, shell, rawShell}) => {
+  const described = await box.describeBox(shell)
+  requireSameBox({expected: mac, mac: described.mac})
+  return withReportDrive({shell, close: rawShell, work: (drive) =>
+    readParts({host, described, ...drive})})
+}
+
+const readParts = async ({host, described, drive, shell}) => {
+  const report = {host, collected: new Date().toISOString(), box: described, drive}
+  const read = (command) => shell.run(command).then(({output}) => output, notRead)
+  report.freetvbox = versionIn(await read(installedVersionCommand)) ?? 'unknown'
   report.fingerprint = await box.fingerprint(shell)
   report.environment = withHiddenValues((await box.readEnvironment(shell)).values)
-  report.storage = await box.checkStorage(shell)
+  report.storage = await box.checkStorage(shell, {canMount: false}).catch(notRead)
+  report.recordingSpace = parseRecordingSpace(await read(recordingSpaceCommand(
+    {fetchFolder: PVR_DIR, ownFolder: RECORDINGS_DIR_ON_HOST,
+      otherFolders: ['hyhlshare', 'PVOD'].map((name) => `${box.MOUNT_POINT}/${name}`)})))
   for (const name of ['boot.log', 'boot.previous.log', 'dhcp.log']) {
-    report[name] = (await shell.run(`tail -40 ${box.INSTALL_DIR}/${name} 2>/dev/null`)).output
+    report[name] = await read(`tail -40 ${box.INSTALL_DIR}/${name} 2>/dev/null`)
   }
   report.details = await readBoxDetails(shell)
   report.channels = await readSignalReport({shell})
-  report.starts = await startLogs(shell)
-  report.updateLog = (await shell.run(`tail -60 ${box.INSTALL_DIR}/update.log 2>/dev/null`)).output
-  report.wifiLog = (await shell.run(`tail -40 ${box.DATA_DIR}/wifi.log 2>/dev/null`)).output
-  report.processes = (await shell.run('ps -ef | grep -vE "\\[|ps -ef"')).output
-  shell.close?.()
-  return redactSecrets(report)
+  report.starts = await startLogs({read})
+  report.updateLog = await read(`tail -60 ${box.INSTALL_DIR}/update.log 2>/dev/null`)
+  report.wifiLog = await read(`tail -40 ${box.DATA_DIR}/wifi.log 2>/dev/null`)
+  report.processes = processLines(await read('ps -ef | grep -vE "\\[|ps -ef"')).join('\n')
+  return report
 }
+
+const notRead = (error) => `Not read: ${error.message}`
+
+const withinTime = ({shell, now}) => {
+  const latest = now() + REPORT_MS
+  return Object.assign(Object.create(shell), {run: async (command, {timeoutMs = PART_MS} = {}) => {
+    const left = latest - now()
+    if (left <= 0) throw new Error('The box took too long to answer.')
+    const reply = await shell.run(command, {timeoutMs: Math.min(timeoutMs, PART_MS, left)})
+    if (reply.error) throw lostBox(reply.error)
+    return reply
+  }})
+}
+
+const lostBox = (cause) =>
+  Object.assign(new Error('The box stopped answering.'), {code: 'connect', cause})
 
 const START_LOGS = ['freetvboxd.log', 'freetvboxd.previous.log', 'freetvboxd.older.log']
 const START_LINES = 'FREETVBOXD (BOARD_INIT|PLAYER_START|DISPLAY_START|FRONTEND_INIT|TUNER|READY|VSYNC|OUTPUT|' +
   'CEC|STANDBY|POWER|UPDATE|HEALTH|WATCHDOG|RESTART|CRASH|UI (LAYER|SCREEN|FRAMEBUFFER|SAVED_LISTS))'
 
-const startLogs = async (shell) => {
+const DEVICE_NAME = /(OPCODE=47 OPERANDS=)[0-9a-f ]+/g
+
+const startLogs = async ({read}) => {
   const starts = {}
   for (const name of START_LOGS) {
-    const {output} = await shell.run(`grep -aE '${START_LINES}' ${box.DATA_DIR}/${name} 2>/dev/null | head -120`)
-    if (output) starts[name] = output
+    const output = await read(`grep -aE '${START_LINES}' ${box.DATA_DIR}/${name} 2>/dev/null | head -120`)
+    if (output) starts[name] = output.replace(DEVICE_NAME, '$1…')
   }
   return starts
 }
@@ -181,6 +232,9 @@ const onOwnBox = async ({host, mac: expected = null, ui, connect = connectToBox}
 
 export const deleteKeptOnBox = ({ids, ...access}) => onOwnBox(access, ({shell, mac}) =>
   deleteKeptSets({shell, ui: access.ui, mac, ids}))
+
+export const clearFetchOnBox = ({typed, dryRun, ...access}) => onOwnBox(access, ({shell}) =>
+  clearFetchFiles({shell, ui: access.ui, typed, dryRun}))
 
 export const laterSourcesOnBox = (access) => onOwnBox(access, async ({shell, mac}) => {
   const {host, ui} = access

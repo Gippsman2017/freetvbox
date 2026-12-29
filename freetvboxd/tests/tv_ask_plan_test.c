@@ -410,7 +410,7 @@ static struct room room_of(enum rule rule, int tv_on, int awake, int64_t start_m
     .tv_names = 1, .connected = 1, .awake = awake, .follows = 1, .now_ms = start_ms,
     .followed_ms = NOT_YET, .seen_on_ms = NOT_YET};
   room.plan.awake = awake;
-  if (!awake) tv_follow_enter_standby(&room.follow, STANDBY_CAUSE_BOX);
+  if (!awake) tv_follow_enter_standby(&room.follow, STANDBY_CAUSE_BOX, room.now_ms);
   return room;
 }
 
@@ -484,7 +484,7 @@ static void hear_power(struct room *room, uint8_t power) {
   if (action != TV_FOLLOW_GO_TO_STANDBY) return;
   room->followed_ms = heard_ms;
   room->awake = 0;
-  tv_follow_enter_standby(&room->follow, STANDBY_CAUSE_TV_OFF);
+  tv_follow_enter_standby(&room->follow, STANDBY_CAUSE_TV_OFF, room->now_ms);
   tv_ask_note_standby(&room->plan, heard_ms);
 }
 
@@ -505,7 +505,7 @@ static void wake_box(struct room *room) {
 
 static void rest_box(struct room *room) {
   room->awake = 0;
-  tv_follow_enter_standby(&room->follow, STANDBY_CAUSE_BOX);
+  tv_follow_enter_standby(&room->follow, STANDBY_CAUSE_BOX, room->now_ms);
   if (room->rule == RULE_NEW) tv_ask_note_standby(&room->plan, room->now_ms);
 }
 

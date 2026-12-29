@@ -1,4 +1,4 @@
-import {DRIVE_WAS_EMPTY, ERASE_STOPPED, NOTHING_LOST, NOTHING_THIS_TIME, SET_UP_STOPPED, bringInStopped,
+import {CLEAR_STOPPED, DRIVE_WAS_EMPTY, ERASE_STOPPED, NOTHING_LOST, NOTHING_THIS_TIME, SET_UP_STOPPED, bringInStopped,
   uninstallStopped}
   from '../../../installer/src/stopped-lines.js'
 
@@ -9,7 +9,12 @@ export const closeWords = ({action, index}) => ({
   detail: `If you close now, it stops. ${installFacts({action, index})} ${CARRY_ON}`
 })
 
-export const isBoxAway = ({action, index, trial = null}) => Boolean(trial) ||
+export const sshCloseWords = ({action}) => ({
+  message: `The ${action} isn’t finished.`,
+  detail: `${KEPT} ${CARRY_ON}`
+})
+
+export const isBoxAway = ({action, index, trial = null}) => ['reverted', 'failed'].includes(trial) ||
   (action === 'install' && index === RESTART)
 
 const factsOf = ({action, index, title, level = null, trial = null, isUnfinished = false}) => {
@@ -19,9 +24,11 @@ const factsOf = ({action, index, title, level = null, trial = null, isUnfinished
   }
   if (action === 'uninstall') return uninstallStopped(level)
   if (action === 'bring-in') return bringInStopped('Click Try again')
+  if (action === 'clear-fetch') return CLEAR_STOPPED
   if (action === 'drive') return isUnfinished ? SET_UP_STOPPED : DRIVE_WAS_EMPTY
   if (action === 'erase-drive') return ERASE_STOPPED
   if (trial === 'reverted') return TRIAL_REVERTED
+  if (trial === 'kept') return RECORDINGS_SAFE
   return isBoxAway({action, index, trial}) ? NOT_BACK : installFacts({action, index})
 }
 
@@ -56,6 +63,10 @@ const NOT_BACK = 'Your recordings are safe. After you switch the box off and on,
 
 const TRIAL_REVERTED = 'Your recordings are safe. The box is back in Service Mode. Don’t press ' +
   'the number keys.'
+
+const RECORDINGS_SAFE = 'Your recordings are safe.'
+
+const KEPT = 'Freetvbox stays on the box for now. Leave the box on.'
 
 const PART_INSTALLED = 'Your recordings are safe, and you can leave the box as it is. It can’t ' +
   'record until the install is done.'

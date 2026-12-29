@@ -21,7 +21,7 @@ export const holdTvDuring = async ({shell, work, beatMs = HEARTBEAT_MS, call = c
     await tvHold.release()
     return result
   } catch (error) {
-    await tvHold.stop()
+    await (error.keepsTv ? tvHold.release() : tvHold.stop())
     throw error
   }
 }

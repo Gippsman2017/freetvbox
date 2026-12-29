@@ -3,6 +3,7 @@
 #include "channel_scan_rules.h"
 
 #define MHZ 1000000.0
+#define UNKNOWN_ID 65535
 
 static const double au_vhf_mhz[] = {177.5, 184.5, 191.5, 198.5, 205.625, 212.5, 219.5, 226.5};
 
@@ -11,11 +12,13 @@ static int add_tuning(struct channel_scan_tuning *out, int count, int limit, dou
 static int australian_plan(struct channel_scan_tuning *out, int limit);
 static int european_plan(struct channel_scan_tuning *out, int limit);
 static int has_frequency(const struct channel_scan_mux *muxes, int count, uint32_t frequency);
-static int same_stream(const struct channel_scan_mux *a, const struct channel_scan_mux *b);
-static int kept_original(const struct channel_scan_mux *muxes, int count,
-  const struct channel_scan_mux *added);
-static int channels_kept_elsewhere(const struct channel_scan_mux *muxes, int count,
-  const struct channel_scan_mux *weak);
+static int first_with_channels(const struct channel_scan_mux *muxes, const int *copies,
+  int count);
+static int preferred(const struct channel_scan_mux *a, const struct channel_scan_mux *b);
+static int unsound(const struct channel_scan_mux *mux);
+static int mostly_bad(const struct channel_scan_quality *quality);
+static int proven_good(const struct channel_scan_quality *quality);
+static int usable(const struct channel_scan_mux *mux);
 static int doomed(const struct channel_scan_mux *muxes, int count,
   const struct channel_scan_mux *mux);
 
@@ -25,8 +28,9 @@ int channel_scan_plan(const char *zone, struct channel_scan_tuning *out, int lim
 }
 
 int channel_scan_worst_case_seconds(enum ui_channel_scan_stage stage, int frequencies_left) {
-  const int map = CHANNEL_SCAN_MAP_SECONDS;
-  const int scans = 2 * CHANNEL_SCAN_SCAN_SECONDS;
+  const int map = CHANNEL_SCAN_MOVE_SECONDS + CHANNEL_SCAN_MAP_SECONDS;
+  const int scans = 2 * CHANNEL_SCAN_SCAN_SECONDS + 2 * CHANNEL_SCAN_NUMBER_SECONDS +
+    CHANNEL_SCAN_COMPARE_SECONDS;
   if (stage == UI_CHANNEL_SCAN_ADDING_CHANNELS) return map;
   if (stage == UI_CHANNEL_SCAN_SCANNING) return scans + map;
   return frequencies_left * CHANNEL_SCAN_LOCK_SECONDS + scans + map;
@@ -54,21 +58,32 @@ struct channel_scan_reading channel_scan_better(const struct channel_scan_readin
   return second->errors < first->errors ? *second : *first;
 }
 
-int channel_scan_mapped(const struct channel_scan_mux *mux) {
-  return channel_scan_unsettled(mux) && !mux->weak;
+int channel_scan_mapped(const struct channel_scan_mux *muxes, int count, int at) {
+  const struct channel_scan_mux *mux = &muxes[at];
+  if (!channel_scan_unsettled(mux) || mux->weak || mux->moved_away || mux->left_alone) return 0;
+  return mux->channels || channel_scan_rival(muxes, count, at) < 0;
 }
 
 int channel_scan_set_aside(const struct channel_scan_mux *muxes, int count, int *out) {
   int found = 0;
   for (int i = 0; i < count; i++) {
     const struct channel_scan_mux *mux = &muxes[i];
-    if (mux->weak && !mux->channels && !doomed(muxes, count, mux)) out[found++] = i;
+    if (mux->weak && !mux->channels && !mux->moved_away && !doomed(muxes, count, mux)) out[found++] = i;
   }
   return found;
 }
 
 int channel_scan_unsettled(const struct channel_scan_mux *mux) {
   return mux->added_now || mux->channels == 0;
+}
+
+enum channel_scan_pairing channel_scan_pair(const struct channel_scan_service *one,
+  const struct channel_scan_service *other) {
+  if (one->sid <= 0 || one->sid != other->sid) return CHANNEL_SCAN_DIFFERENT_SERVICE;
+  if (!strcmp(one->name, other->name)) return CHANNEL_SCAN_SAME_SERVICE;
+  if (one->number > 0 && one->number == other->number) return CHANNEL_SCAN_SAME_SERVICE;
+  return (one->number > 0) != (other->number > 0) ? CHANNEL_SCAN_UNSURE_SERVICE
+    : CHANNEL_SCAN_DIFFERENT_SERVICE;
 }
 
 enum ui_channel_scan_refusal channel_scan_refusal(const struct channel_scan_booking *bookings,
@@ -100,6 +115,103 @@ int channel_scan_unknown(const struct channel_scan_tuning *plan, int plan_count,
     if (!has_frequency(muxes, mux_count, plan[i].frequency_hz)) out[count++] = plan[i];
   }
   return count;
+}
+
+void channel_scan_add_round(struct channel_scan_quality *quality,
+  const struct channel_scan_reading *reading) {
+  if (!reading->tuner_found) return;
+  quality->rounds++;
+  quality->bad_rounds += !reading->locked || reading->errors != 0;
+  if (!reading->locked) return;
+  quality->locked_rounds++;
+  quality->strength_total += reading->strength_percent;
+  if (reading->errors > 0) quality->errors += reading->errors;
+}
+
+int channel_scan_strength(const struct channel_scan_quality *quality) {
+  return quality->locked_rounds ? quality->strength_total / quality->locked_rounds : 0;
+}
+
+int channel_scan_poor(const struct channel_scan_quality *quality) {
+  return mostly_bad(quality) || channel_scan_strength(quality) < UI_SIGNAL_WEAK_PERCENT;
+}
+
+int channel_scan_clearly_better(const struct channel_scan_quality *candidate,
+  const struct channel_scan_quality *current) {
+  if (!proven_good(candidate) || !current->rounds) return 0;
+  const int gain = channel_scan_strength(candidate) - channel_scan_strength(current);
+  if (mostly_bad(current)) return gain >= -CHANNEL_SCAN_SAME_POINTS;
+  if (current->errors_last_hour >= UI_SIGNAL_MANY_ERRORS) return gain >= CHANNEL_SCAN_SAME_POINTS;
+  return gain >= CHANNEL_SCAN_BETTER_POINTS;
+}
+
+int channel_scan_can_take_over(const struct channel_scan_mux *candidate,
+  const struct channel_scan_mux *current) {
+  if (channel_scan_clearly_better(&candidate->quality, &current->quality)) return 1;
+  if (!candidate->channels || !current->channels || !current->quality.rounds) return 0;
+  if (candidate->channels < current->channels) return 0;
+  return proven_good(&candidate->quality) && channel_scan_strength(&candidate->quality) >=
+    channel_scan_strength(&current->quality) - CHANNEL_SCAN_SAME_POINTS;
+}
+
+int channel_scan_more_rounds(const struct channel_scan_mux *candidate,
+  const struct channel_scan_mux *current) {
+  const struct channel_scan_quality *quality = &candidate->quality;
+  if (!candidate->channels) return channel_scan_undecided(quality, &current->quality);
+  return quality->errors_last_hour < UI_SIGNAL_MANY_ERRORS && quality->bad_rounds <= 1 &&
+    quality->rounds < CHANNEL_SCAN_ROUND_LIMIT &&
+    quality->rounds - quality->bad_rounds < CHANNEL_SCAN_ROUNDS;
+}
+
+int channel_scan_undecided(const struct channel_scan_quality *candidate,
+  const struct channel_scan_quality *current) {
+  if (candidate->errors_last_hour >= UI_SIGNAL_MANY_ERRORS) return 0;
+  if (candidate->rounds >= CHANNEL_SCAN_ROUND_LIMIT || candidate->bad_rounds > 1) return 0;
+  if (candidate->rounds - candidate->bad_rounds >= CHANNEL_SCAN_ROUNDS) return 0;
+  if (!candidate->rounds || !current->rounds || current->bad_rounds) return 1;
+  const int gain = channel_scan_strength(candidate) - channel_scan_strength(current);
+  const int wanted = current->errors_last_hour >= UI_SIGNAL_MANY_ERRORS
+    ? CHANNEL_SCAN_SAME_POINTS
+    : CHANNEL_SCAN_BETTER_POINTS;
+  return gain >= wanted / 2;
+}
+
+int channel_scan_copies_of(const struct channel_scan_mux *muxes, int count, int first, int *out) {
+  int found = 0;
+  if (!muxes[first].scanned_ok && !muxes[first].channels) return 0;
+  for (int i = 0; i < count; i++) {
+    const struct channel_scan_mux *mux = &muxes[i];
+    if (usable(mux) && !mux->moved_away && channel_scan_same_stream(mux, &muxes[first])) out[found++] = i;
+  }
+  return found;
+}
+
+int channel_scan_best_copy(const struct channel_scan_mux *muxes, const int *copies, int count) {
+  int sound = 0;
+  int strongest = 0;
+  for (int i = 0; i < count; i++) sound += !unsound(&muxes[copies[i]]);
+  for (int i = 0; i < count; i++) {
+    if (sound && unsound(&muxes[copies[i]])) continue;
+    const int strength = channel_scan_strength(&muxes[copies[i]].quality);
+    if (strength > strongest) strongest = strength;
+  }
+  int best = -1;
+  for (int i = 0; i < count; i++) {
+    const struct channel_scan_mux *mux = &muxes[copies[i]];
+    if (sound && unsound(mux)) continue;
+    if (channel_scan_strength(&mux->quality) < strongest - CHANNEL_SCAN_SAME_POINTS) continue;
+    if (best < 0 || preferred(mux, &muxes[best])) best = copies[i];
+  }
+  return best;
+}
+
+int channel_scan_rival(const struct channel_scan_mux *muxes, int count, int at) {
+  int copies[CHANNEL_SCAN_MUX_LIMIT];
+  const int found = channel_scan_copies_of(muxes, count, at, copies);
+  if (!found || (found == 1 && copies[0] == at)) return -1;
+  const int in_use = first_with_channels(muxes, copies, found);
+  const int winner = in_use >= 0 ? in_use : channel_scan_best_copy(muxes, copies, found);
+  return winner == at ? -1 : winner;
 }
 
 int channel_scan_duplicates(const struct channel_scan_mux *muxes, int count, int *out) {
@@ -145,42 +257,48 @@ static int has_frequency(const struct channel_scan_mux *muxes, int count, uint32
   return 0;
 }
 
-static int same_stream(const struct channel_scan_mux *a, const struct channel_scan_mux *b) {
-  return a->onid == b->onid && a->tsid == b->tsid;
+int channel_scan_same_stream(const struct channel_scan_mux *a, const struct channel_scan_mux *b) {
+  const int has_ids = (a->onid || a->tsid) && a->tsid != UNKNOWN_ID;
+  return has_ids && a->onid == b->onid && a->tsid == b->tsid;
 }
 
 static int doomed(const struct channel_scan_mux *muxes, int count,
   const struct channel_scan_mux *mux) {
-  if (mux->channels || !channel_scan_unsettled(mux)) return 0;
-  if (mux->weak) return channels_kept_elsewhere(muxes, count, mux);
-  return !mux->scanned_ok || !mux->services || kept_original(muxes, count, mux);
+  if (mux->channels || mux->moved_away || !channel_scan_unsettled(mux)) return 0;
+  if (mux->weak && !mux->scanned_ok) return 0;
+  if (!mux->weak && !usable(mux)) return 1;
+  return channel_scan_rival(muxes, count, (int)(mux - muxes)) >= 0;
 }
 
-static int channels_kept_elsewhere(const struct channel_scan_mux *muxes, int count,
-  const struct channel_scan_mux *weak) {
-  if (!weak->scanned_ok) return 0;
-  for (int i = 0; i < count; i++) {
-    const struct channel_scan_mux *other = &muxes[i];
-    if (other == weak || !same_stream(other, weak)) continue;
-    if (other->channels) return 1;
-    const int usable = other->scanned_ok && other->services;
-    if (!usable) continue;
-    if (!other->weak) return 1;
-    if (other->services > weak->services) return 1;
-    if (other->services == weak->services && other < weak) return 1;
-  }
-  return 0;
+static int first_with_channels(const struct channel_scan_mux *muxes, const int *copies,
+  int count) {
+  for (int i = 0; i < count; i++) if (muxes[copies[i]].channels) return copies[i];
+  return -1;
 }
 
-static int kept_original(const struct channel_scan_mux *muxes, int count,
-  const struct channel_scan_mux *added) {
-  for (int i = 0; i < count; i++) {
-    const struct channel_scan_mux *other = &muxes[i];
-    if (other == added || other->weak || !other->scanned_ok || !other->services) continue;
-    if (!same_stream(other, added)) continue;
-    if (!channel_scan_unsettled(other)) return 1;
-    if (other->services > added->services) return 1;
-    if (other->services == added->services && other < added) return 1;
+static int preferred(const struct channel_scan_mux *a, const struct channel_scan_mux *b) {
+  if (a->quality.bad_rounds != b->quality.bad_rounds) {
+    return a->quality.bad_rounds < b->quality.bad_rounds;
   }
-  return 0;
+  if (a->channels && b->channels && a->channels != b->channels) return a->channels > b->channels;
+  if (a->services != b->services) return a->services > b->services;
+  const int gain = channel_scan_strength(&a->quality) - channel_scan_strength(&b->quality);
+  return gain ? gain > 0 : a->frequency_hz < b->frequency_hz;
+}
+
+static int unsound(const struct channel_scan_mux *mux) {
+  return mux->quality.rounds ? mostly_bad(&mux->quality) : mux->weak;
+}
+
+static int mostly_bad(const struct channel_scan_quality *quality) {
+  return quality->bad_rounds * 2 > quality->rounds;
+}
+
+static int proven_good(const struct channel_scan_quality *quality) {
+  return quality->rounds - quality->bad_rounds >= CHANNEL_SCAN_ROUNDS &&
+    quality->errors_last_hour < UI_SIGNAL_MANY_ERRORS && !channel_scan_poor(quality);
+}
+
+static int usable(const struct channel_scan_mux *mux) {
+  return mux->channels || (mux->scanned_ok && mux->services);
 }

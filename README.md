@@ -133,9 +133,9 @@ This is the easy way on a Mac or a Windows PC:
 
 | Computer                             | Download                                                                                                                                                          |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.13-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Mac-Apple-silicon.dmg) |
-| Mac with an Intel processor          | [Freetvbox-Installer-1.0.13-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Mac-Intel.dmg)                 |
-| Windows 10 or 11                     | [Freetvbox-Installer-1.0.13-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Windows.exe)                     |
+| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.14-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.14/Freetvbox-Installer-1.0.14-Mac-Apple-silicon.dmg) |
+| Mac with an Intel processor          | [Freetvbox-Installer-1.0.14-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.14/Freetvbox-Installer-1.0.14-Mac-Intel.dmg)                 |
+| Windows 10 or 11                     | [Freetvbox-Installer-1.0.14-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.14/Freetvbox-Installer-1.0.14-Windows.exe)                     |
 
 The first time you open it, your computer warns you that it has no paid signing certificate. [First open](https://furey.github.io/freetvbox/install#first-open) shows how to get past that.
 
@@ -259,7 +259,7 @@ If the web app won't open, check that your phone is on the home network, then ch
 
 For anything else, Settings › System › Status shows problems with the signal, disk and network, and [Troubleshooting](https://furey.github.io/freetvbox/troubleshooting) has the fixes.
 
-You can also ask in [Discussions](https://github.com/furey/freetvbox/discussions). For a bug, add the report from `freetvbox doctor <box-address>`. There are no passwords in it.
+You can also ask in [Discussions](https://github.com/furey/freetvbox/discussions). For a bug, add a report from the box: open the installer, click **Freetvbox is already on my box**, then choose **Copy a report**. There are no passwords in it.
 
 ## Disclaimer
 

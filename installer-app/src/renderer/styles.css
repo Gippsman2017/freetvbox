@@ -458,6 +458,7 @@ p {
 .key svg {
   width: 20px;
   height: 20px;
+  stroke-width: 2;
 }
 
 .key-dot {
@@ -1086,6 +1087,10 @@ p {
   height: 10px;
   border-radius: 50%;
   background: var(--primary);
+}
+
+.box-dot.is-silent {
+  background: var(--text-3);
 }
 
 .options {
@@ -1796,6 +1801,28 @@ main:has(.fold, .sources) {
 .ownership-link {
   margin: 8px 0 18px;
   text-align: center;
+}
+
+.report .after {
+  margin-bottom: 0;
+}
+
+.report .notice.is-good {
+  margin-bottom: 16px;
+}
+
+.report-text {
+  max-height: 340px;
+  margin: 14px 0 0;
+  padding: 14px 18px;
+  overflow: auto;
+  border-radius: var(--radius-card);
+  background: var(--well);
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 19px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .empty-drive .panel {

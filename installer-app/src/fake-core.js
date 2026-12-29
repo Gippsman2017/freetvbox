@@ -10,12 +10,16 @@ import {NOT_CONFIRMED, STOPPED_PART_WAY, notConfirmed} from '../../installer/src
 import {finishQuestion} from '../../installer/src/uninstall.js'
 import {CODE_AGAIN_QUESTION, CODE_QUESTION, NO_CODE}
   from '../../installer/src/computer-pairing.js'
+import {isClearAgreed} from '../../installer/src/clear-fetch-words.js'
 import {deleteQuestion} from '../../installer/src/kept.js'
 import {hasSourceToOffer, isInstallKey} from '../../installer/src/source-choice.js'
 import {problemOf} from '../../installer/src/drive-setup.js'
 import {driveName, isEraseAgreed} from '../../installer/src/drive-words.js'
 import {showProgress} from '../../installer/src/search-progress.js'
+import {reportText} from '../../installer/src/report-text.js'
 import {requireStickOut} from '../../installer/src/phoenix-dvr.js'
+import {clearFetchOnBox, setUpDriveInBox} from '../../installer/src/manage.js'
+import {fakeBoxShell} from './fake-box-shell.js'
 
 const SERVICE_MODE_BOX = {host: '192.0.2.40', kind: 'service-mode',
   addresses: [{host: '192.0.2.40', network: 'Ethernet'}]}
@@ -70,6 +74,10 @@ const fakeEvents = (label) => {
       total: 32, found: Math.min(5, checked / 4),
       frequencies: [205625000, 212500000, 219500000, 226500000]}))
   }
+  if (label.startsWith('Delete the old Fetch')) {
+    return [140, 280, 420, 560].map((done) => ({kind: 'clear', done, total: 560,
+      freed: `${Math.round(707 * done / 560)} GB`, text: `${done} of 560 deleted`}))
+  }
   if (!label.startsWith('Set up TVHeadend')) return []
   return FAKE_CHANNELS.map((name, index) => ({kind: 'channels', done: index + 1,
     total: FAKE_CHANNELS.length, channels: FAKE_CHANNELS.slice(0, index + 1), added: [name]}))
@@ -77,7 +85,7 @@ const fakeEvents = (label) => {
 
 const playEvents = async ({ui, label, pauseMs}) => {
   for (const event of fakeEvents(label)) {
-    if (event.kind === 'copy') ui.progress(event)
+    if (['copy', 'clear'].includes(event.kind)) ui.progress(event)
     else showProgress({ui, event})
     await new Promise((resolve) => setTimeout(resolve, pauseMs))
   }
@@ -90,6 +98,12 @@ const UNINSTALL_STEPS = ['Connect to the box at {host}', 'Read what the uninstal
 const BRING_IN_STEPS = ['Connect to the box at {host}', 'Read the TVHeadend login from the box',
   'Save a copy of the Fetch settings on the box', 'Read the Fetch recordings and settings',
   'Import old Fetch recordings']
+
+const CLEAR_FETCH_STEPS = ['Connect to the box at {host}', 'Look for old Fetch recordings',
+  'Delete the old Fetch recordings']
+
+const OLD_FETCH_FILES = {recordings: 560, files: 1680, bytes: 707 * 1024 ** 3, staysBytes: 189 * 1024 ** 3, freeKb: 33 * 1024 ** 2,
+  sizeKb: 931 * 1024 ** 2}
 
 const LEFT_PLAN = {source: 'websql',
   recordings: Array(32).fill({}), series: Array(14).fill({action: 'create'}),
@@ -116,6 +130,10 @@ const FAKE_DRIVES = {
     hasFetchTrace: true}),
 }
 
+const KNOWN_BOX = {tuners: 4, installed: false, firmware: {id: 'known', name: 'M616T'}, hashes: {},
+  identity: {model: 'M616T', chips: ['brcm,bcm7439b0'], tuners: 4, factoryVersion: '1.0.1832',
+    boltVersion: '1.29.2685'}}
+
 const ERASE_STEPS = ['Connect to the box at {host}', 'Check the box', 'Check the hard drive again',
   'Erase the hard drive', 'Set up the hard drive', 'Write and read a test file on the hard drive']
 
@@ -124,16 +142,21 @@ export const createFakeCore = ({env = process.env} = {}) => {
   const failures = new Set((env.FREETVBOX_FAKE_FAIL ?? '').split(',').filter(Boolean))
   const outcomes = (env.FREETVBOX_FAKE_OUTCOMES ?? '').split(',').filter(Boolean)
   const deleted = []
+  const old = {fetchFiles: env.FREETVBOX_FAKE_OLD_FETCH === '1' ? OLD_FETCH_FILES : null}
   const drives = (env.FREETVBOX_FAKE_DRIVE ?? '').split(',').filter(Boolean)
   const notes = new Map(env.FREETVBOX_FAKE_UNFINISHED ? [[INSTALLED_BOX.mac,
     {action: env.FREETVBOX_FAKE_UNFINISHED, answers: {source: 'fresh', 'import-recordings': true},
       backupFile: null}]] : [])
   if (env.FREETVBOX_FAKE_STOPPED_SERVICE === '1') {
-    notes.set(FAKE_MAC, {action: 'install', answers: {source: 'fresh'}, backupFile: null})
+    notes.set(FAKE_MAC, {action: 'install', backupFile: null, answers: {source: 'fresh',
+      ...(env.FREETVBOX_FAKE_SAID_NO === '1' && {'import-recordings': false})}})
   }
   const searches = {count: 0}
   const fetchFailures = Array(Number(env.FREETVBOX_FAKE_FETCH_FAIL ?? 0)).fill('RUNLEVEL')
+  const reportStops = (env.FREETVBOX_FAKE_REPORT ?? '').split(',').filter(Boolean)
   const pause = () => new Promise((resolve) => setTimeout(resolve, stepMs))
+  const commandFile = env.FREETVBOX_FAKE_COMMANDS
+  const connectTo = (mac) => async () => fakeBoxShell({file: commandFile, mac})
 
   const runSteps = async ({ui, host, steps}) => {
     for (const template of steps) {
@@ -205,7 +228,11 @@ export const createFakeCore = ({env = process.env} = {}) => {
     },
     requireInstallable,
     requireStickOut,
-    setUpDriveInBox: async ({host, ui, drive, typed}) => {
+    setUpDriveInBox: async ({host, mac, ui, drive, typed}) => {
+      if (commandFile) {
+        return setUpDriveInBox({host, mac, ui, drive, typed, connect: connectTo(mac),
+          look: async () => ({...KNOWN_BOX, mac, storage: {ok: false, drive: FAKE_DRIVES[drives.at(0)]}})})
+      }
       const isErase = drive.state === 'used'
       if (isErase && !isEraseAgreed({drive, typed})) throw new Error('The word wasn\'t typed.')
       await runSteps({ui, host, steps: isErase ? ERASE_STEPS : DRIVE_SET_UP_STEPS})
@@ -264,12 +291,26 @@ export const createFakeCore = ({env = process.env} = {}) => {
       const sources = laterSources({sets,
         plan: env.FREETVBOX_FAKE_NOTHING_LEFT === '1' ? {source: 'none'} : LEFT_PLAN})
       return {signedIn: true, recordings: 14, kept: {recordings: sets.length * 12}, sources,
+        fetchFiles: old.fetchFiles,
         summary: hasSourceToOffer(sources) ? laterSummary(sources) : null,
         canFinish: env.FREETVBOX_FAKE_NEW_COMPUTER !== '1'}
+    },
+    readBoxReport: async () => {
+      await pause()
+      const reportStop = reportStops.shift()
+      if (reportStop) throw Object.assign(new Error('Fake report stop.'), {reportStop})
+      return {text: reportText({report: FAKE_REPORT}), isShort: env.FREETVBOX_FAKE_SHORT_REPORT === '1'}
     },
     bringInOnBox: async ({host, ui, chosen}) => {
       await runSteps({ui, host, steps: BRING_IN_STEPS})
       return {mac: INSTALLED_BOX.mac, across: await pretendAcross({ui, chosen})}
+    },
+    clearFetchOnBox: async ({host, mac, ui, typed}) => {
+      if (commandFile) return clearFetchOnBox({host, mac, ui, typed, connect: connectTo(mac)})
+      if (!isClearAgreed(typed)) throw new Error('The word wasn\'t typed.')
+      await runSteps({ui, host, steps: CLEAR_FETCH_STEPS})
+      old.fetchFiles = null
+      return {recordings: 560, bytes: OLD_FETCH_FILES.bytes, staysBytes: OLD_FETCH_FILES.staysBytes, freeKb: 740 * 1024 ** 2}
     },
     deleteKeptOnBox: async ({ui, ids}) => {
       if (!await ui.confirm(deleteQuestion([{...LAST_INSTALL_SET, date: LAST_INSTALL.savedOn}]))) {
@@ -282,6 +323,10 @@ export const createFakeCore = ({env = process.env} = {}) => {
     connectToBox: async () => fakeShell()
   }
 }
+
+export const FAKE_REPORT = {host: INSTALLED_BOX.host, collected: '2026-12-29T01:15:00.000Z',
+  freetvbox: INSTALLED_BOX.version, storage: {ok: true, sizeGb: 931, freeGb: 812},
+  'boot.log': 'STAGE network uptime=3\nSTAGE data uptime=6\nBOOT_HOOK done uptime=8'}
 
 const askForCode = async ({ui}) => {
   for (const question of [CODE_QUESTION, CODE_AGAIN_QUESTION, CODE_AGAIN_QUESTION]) {

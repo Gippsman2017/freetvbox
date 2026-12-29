@@ -1,13 +1,14 @@
 import {app, BrowserWindow, Menu, Notification, clipboard, dialog, ipcMain, nativeTheme, powerSaveBlocker,
   session, shell} from 'electron'
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {createController} from './controller.js'
 import {realCore, reachCore} from './core.js'
 import {createFakeCore} from './fake-core.js'
-import {finishNotice} from './finish-notice.js'
-import {closeWords} from './renderer/stopped-words.js'
+import {finishNotice, stopNotice} from './finish-notice.js'
+import {closeWords, sshCloseWords} from './renderer/stopped-words.js'
 import {createRunLog, NEW_DISCUSSION, ownName} from '../../installer/src/run-log.js'
 import {catchStrayErrors, strayWords} from '../../installer/src/stray-errors.js'
 import {createLaunchGuard} from './launch-guard.js'
@@ -23,6 +24,7 @@ const LINKS = {
   drive: 'https://furey.github.io/freetvbox/hard-drive',
   memorySetting: 'https://furey.github.io/freetvbox/troubleshooting#no-memory-setting',
   serviceMode: 'https://furey.github.io/freetvbox/service-mode',
+  discussions: 'https://github.com/furey/freetvbox/discussions',
   newest: 'https://github.com/furey/freetvbox/releases/latest'
 }
 const DRAW_WAIT_MS = 10000
@@ -84,7 +86,10 @@ const start = () => {
   const controller = createController({
     core: usesFakeBox() ? createFakeCore() : {...realCore, ...reachCore},
     appVersion: APP_VERSION,
-    emit: (event) => send('run:event', event),
+    emit: (event) => {
+      send('run:event', event)
+      callBack(stopNotice(event))
+    },
     writeClipboard: (text) => clipboard.writeText(text),
     runLog: state.log
   })
@@ -368,6 +373,10 @@ const registerIpc = (controller) => {
     mac: textOrNull(mac)}))
   handle('box:facts', ({host, mac, mayAsk}) => controller.readFacts({host: String(host ?? ''),
     mac: textOrNull(mac), mayAsk: mayAsk === true}))
+  handle('report:read', ({host, mac}) => controller.readReport({host: String(host ?? ''),
+    mac: textOrNull(mac)}))
+  handle('report:copy', async () => controller.copyReport())
+  handle('report:save', async () => controller.saveReport({file: await pickReportFile()}))
   handle('boxes:returned', ({macs}) => controller.cleanUpReturned({
     macs: Array.isArray(macs) ? macs.filter((mac) => typeof mac === 'string') : []}))
   handle('backup:choose', async () => controller.chooseBackup({file: await pickBackupFile()}))
@@ -433,6 +442,14 @@ const pickBackupFile = async () => {
   return canceled ? null : filePaths[0]
 }
 
+const pickReportFile = async () => {
+  const folder = ['documents', 'desktop', 'home'].map((name) => app.getPath(name)).find((place) => fs.existsSync(place))
+  const {canceled, filePath} = await dialog.showSaveDialog(state.window, {title: 'Save the report',
+    defaultPath: path.join(folder ?? os.homedir(), 'freetvbox-report.txt'),
+    filters: [{name: 'Text file', extensions: ['txt']}]})
+  return canceled ? null : filePath
+}
+
 const shownFolder = () => {
   const home = os.homedir()
   return process.platform !== 'win32' && STATE_ROOT.startsWith(`${home}/`)
@@ -442,12 +459,13 @@ const shownFolder = () => {
 
 const textOrNull = (value) => (typeof value === 'string' ? value : null)
 
-const runArgs = ({host, mac, action, keep, answers, level, checkAgain, isCarryingOn}) => ({
+const runArgs = ({host, mac, action, keep, answers, level, typed, checkAgain, isCarryingOn}) => ({
   host: String(host ?? ''),
   mac: textOrNull(mac),
   action: String(action ?? ''),
   keep: keep !== false,
   level: textOrNull(level),
+  typed: textOrNull(typed),
   checkAgain: checkAgain === true,
   isCarryingOn: isCarryingOn === true,
   answers: answers && typeof answers === 'object' ? answers : {}
@@ -472,14 +490,16 @@ const confirmCloseDuringRun = async ({event, window, controller}) => {
     buttons: ['Keep going', 'Close anyway'],
     defaultId: 0,
     cancelId: 0,
-    ...closeWarning({action: controller.runningAction(), index: controller.runningStep()})
+    ...closeWarning({action: controller.runningAction(), index: controller.runningStep(),
+      isOnSshPage: controller.isOnSshPage()})
   })
   if (response !== 1) return
   state.closingAfterRun = true
   window.close()
 }
 
-const closeWarning = ({action, index}) => {
+const closeWarning = ({action, index, isOnSshPage}) => {
+  if (isOnSshPage) return sshCloseWords({action})
   if (action === 'back-to-fetch') {
     return {message: 'The installer is still working on the box.',
       detail: 'It sets the box to start the Fetch software. That takes less than a minute.'}
@@ -493,6 +513,10 @@ const closeWarning = ({action, index}) => {
     return {message: 'The uninstall is still running.',
       detail: 'If you close now, the saved password for the box stays on this computer. To check on the ' +
         `box later, open the installer and choose “${REPAIR_LABEL}”.`}
+  }
+  if (action === 'clear-fetch') {
+    return {message: 'The old Fetch recordings are still being deleted.',
+      detail: 'If you close now, the box can still delete the rest. Leave the box on.'}
   }
   if (action === 'bring-in') {
     return {message: 'Your recordings and settings are still coming in.',

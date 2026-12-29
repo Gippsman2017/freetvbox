@@ -485,7 +485,7 @@ static void restore_staged(void) {
 
 static int newer_and_wanted(const char *version) {
   pthread_mutex_lock(&lock);
-  const int newer = update_version_compare(version, status.current) > 0;
+  const int newer = update_version_newer(version, status.current);
   const int failed_before = !strcmp(version, status.failed);
   pthread_mutex_unlock(&lock);
   return newer && !failed_before;

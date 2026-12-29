@@ -679,6 +679,7 @@ static int agent_play_target(const struct agent_play_order *order);
 static int stand_by_for_agent(const struct agent_request *request);
 static struct agent_standby_facts agent_standby_facts_now(void);
 static int count_down_for_agent(void);
+static int count_down_for_silent_tv(void);
 static void forget_agent_standby(void);
 static enum ui_agent_answer copy_screen(struct agent_screen_copy *copy);
 static void describe_for_agent(struct agent_state *state);
@@ -1935,7 +1936,8 @@ static void apply_wake_request(void) {
 static void apply_tv_requests(void) {
   if (tv_off_standby_requested) {
     tv_off_standby_requested = 0;
-    if (!standing_by) follow_tv_into_standby();
+    const int still_wanted = tv_cec_take_off() && !use_noted;
+    if (!standing_by && still_wanted) follow_tv_into_standby();
   }
   if (!tv_wake_requested) return;
   tv_wake_requested = 0;
@@ -4029,7 +4031,7 @@ static void apply_no_use(void) {
     return;
   }
   const int64_t now = monotonic_seconds();
-  if (count_down_for_agent()) return;
+  if (count_down_for_agent() || count_down_for_silent_tv()) return;
   const int game_runs = ui_game_runs_alone();
   no_use_hold(&no_use, game_runs, now);
   const enum no_use_phase phase = no_use_phase(&no_use, now);
@@ -4042,6 +4044,13 @@ static void apply_no_use(void) {
     return;
   }
   show_no_use_countdown(no_use_seconds_left(&no_use, now));
+}
+
+static int count_down_for_silent_tv(void) {
+  const int seconds = tv_cec_off_seconds_left();
+  if (!seconds || sleep_countdown_seconds) return 0;
+  show_no_use_countdown(seconds);
+  return 1;
 }
 
 static void show_no_use_countdown(int seconds) {

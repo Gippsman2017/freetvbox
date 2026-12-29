@@ -41,6 +41,7 @@ enum update_manifest_result update_manifest_read(const char *text, size_t size,
   struct update_manifest *manifest);
 int update_version_valid(const char *version);
 int update_version_compare(const char *a, const char *b);
+int update_version_newer(const char *candidate, const char *running);
 int update_file_known(const char *name);
 
 #endif

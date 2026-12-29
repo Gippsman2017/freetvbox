@@ -110,6 +110,36 @@ test('the stop at a missing memory setting offers the way back with the command 
   assert.ok(shell.commands.every((command) => !command.includes('-env')))
 })
 
+const BAD_DRIVES = {
+  'no drive': [['[ -b /dev/sda1 ]', 'missing']],
+  'a full drive': [['df -k /tmp/sda1', '/dev/sda1 976000000 975000000 1000 99% /tmp/sda1']],
+}
+const neverInspect = async () => assert.fail('The drive was read.')
+
+for (const [name, answers] of Object.entries(BAD_DRIVES)) {
+  test(`an older box with ${name} gets the way back to Fetch before its drive is read`, async () => {
+    const error = await checkBox({shell: olderBox(answers), inspect: neverInspect}).catch((caught) => caught)
+    assert.deepEqual([error.code, error.olderBox], ['memory-setting', {mac: OLDER_MAC}])
+  })
+}
+
+test('an older box whose drive cannot be mounted gets the way back to Fetch', async () => {
+  const shell = olderBox([["grep ' /tmp/sda1 '", '']])
+  const {run} = shell
+  shell.run = async (command) => command.startsWith('mkdir -p /tmp/sda1')
+    ? {code: 1, output: ''} : run(command)
+  const error = await checkBox({shell, inspect: neverInspect}).catch((caught) => caught)
+  assert.deepEqual(error.olderBox, {mac: OLDER_MAC})
+})
+
+test('a box with the memory setting and no drive still has its drive read', async () => {
+  const drive = {state: 'empty', model: 'x'}
+  const shell = boxWithout([...BAD_DRIVES['no drive'],
+    ['strings /dev/mmcblk0p', `${SETTINGS}\nMEMCONFIG=${MEMORY}`]])
+  const {storage, original} = await checkBox({shell, inspect: async () => drive})
+  assert.deepEqual([storage.drive, original], [drive, MEMORY])
+})
+
 for (const [name, answers] of [
   ['with an empty setting', [['strings /dev/mmcblk0p', `${SETTINGS}\nMEMCONFIG=`]]],
   ['with our files', [[returnStateCommand(), 'service-mode\nours\noriginal=\ncomplete']]],
@@ -170,6 +200,7 @@ test('the stop keeps its reason when the facts cannot be read', async () => {
 
 test('doctor and the failure report hold the same facts, with no serial number', async () => {
   const report = await doctor({host: '192.168.1.51', connect: async () => boxWithout()})
+  assert.deepEqual(Object.keys(report.recordingSpace), ['fetchGb', 'fetchFiles', 'freetvboxGb', 'hyhlshareGb', 'pvodGb'])
   const failure = await makeFailureReport({shell: boxWithout(), fingerprint: {}, reason: 'x'})
   for (const facts of [report.details.bootSettings, failure.box.bootSettings]) {
     assert.ok(facts.includes('Boot settings, copy 1: MEMCONFIG is missing'))

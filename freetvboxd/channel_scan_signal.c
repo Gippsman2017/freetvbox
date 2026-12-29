@@ -6,18 +6,17 @@
 #define CHANNEL_SCAN_TUNER_WAIT_SECONDS CHANNEL_SCAN_LOCK_SECONDS
 #endif
 
-static struct channel_scan_reading read_when_tuner_free(const struct channel_scan_tuning *tuning);
 static struct channel_scan_reading read_once(const struct channel_scan_tuning *tuning);
 
 struct channel_scan_reading channel_scan_read_signal(const struct channel_scan_tuning *tuning) {
-  const struct channel_scan_reading first = read_when_tuner_free(tuning);
+  const struct channel_scan_reading first = channel_scan_read_sample(tuning);
   if (!channel_scan_weak(&first)) return first;
-  const struct channel_scan_reading second = read_when_tuner_free(tuning);
+  const struct channel_scan_reading second = channel_scan_read_sample(tuning);
   if (!second.tuner_found) return second;
   return channel_scan_better(&first, &second);
 }
 
-static struct channel_scan_reading read_when_tuner_free(const struct channel_scan_tuning *tuning) {
+struct channel_scan_reading channel_scan_read_sample(const struct channel_scan_tuning *tuning) {
   struct channel_scan_reading reading = read_once(tuning);
   for (int waited = 0; !reading.tuner_found && waited < CHANNEL_SCAN_TUNER_WAIT_SECONDS; waited++) {
     sleep(1);

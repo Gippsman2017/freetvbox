@@ -32,6 +32,7 @@ static void test_go_back_runs_once_and_stays_installing(void);
 static void test_stopped_script_keeps_the_installing_state(void);
 static void test_failed_install_is_reported(void);
 static void test_other_restart_in_standby_keeps_the_marker(void);
+static void test_own_version_name_gets_the_next_release(void);
 static void run_alone(void (*test)(void));
 static void begin(int standing_by, const char *script);
 static void set_standing(int standing_by);
@@ -59,9 +60,21 @@ int main(void) {
   run_alone(test_stopped_script_keeps_the_installing_state);
   run_alone(test_failed_install_is_reported);
   run_alone(test_other_restart_in_standby_keeps_the_marker);
+  run_alone(test_own_version_name_gets_the_next_release);
   if (failures) return 1;
   printf("update_standby_test: all passed\n");
   return 0;
+}
+
+static void test_own_version_name_gets_the_next_release(void) {
+  begin(0, "exit 0\n");
+  snprintf(status.current, sizeof status.current, "1.0.13-custom");
+  expect(newer_and_wanted("1.0.14"), "own version name: a release is offered");
+  expect(!newer_and_wanted("1.0.14-rc1"), "own version name: an invalid release is refused");
+  snprintf(status.failed, sizeof status.failed, "1.0.14");
+  expect(!newer_and_wanted("1.0.14"), "own version name: a failed release is not offered again");
+  snprintf(status.current, sizeof status.current, "1.0.15");
+  expect(!newer_and_wanted("1.0.13"), "a downgrade is refused");
 }
 
 static void test_update_in_standby_keeps_the_marker(void) {

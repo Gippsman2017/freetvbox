@@ -15,12 +15,14 @@
 #include "game_place.h"
 #include "game_shared.h"
 #include "sound_ring.h"
+#include "sound_decimator.h"
 #include "game_cores.h"
 #include "board_play.h"
 
 #define PAUSED_SLEEP_MS 20
 #define LATE_FRAMES_DROPPED 4
 #define NANOSECONDS 1000000000LL
+#define SOUND_BLOCK_FRAMES 1024u
 
 struct runner_options {
   const char *game;
@@ -33,7 +35,9 @@ extern char **environ;
 
 static volatile sig_atomic_t stop_requested;
 static struct sound_ring *audio_ring;
+static struct sound_decimator decimator;
 
+static void write_decimated(const int16_t *stereo_frames, size_t count);
 static int parse_runner_options(int argc, char **argv, struct runner_options *options);
 static int play_board(int argc, char **argv);
 static struct game_shared *map_shared(const char *path);
@@ -117,13 +121,28 @@ int main(int argc, char **argv) {
 }
 
 void game_audio_set_rate(uint32_t frames_per_second) {
-  if (audio_ring) audio_ring->rate = frames_per_second;
+  if (audio_ring) audio_ring->rate = sound_decimator_set_rate(&decimator, frames_per_second);
 }
 
 void game_audio_write(const int16_t *stereo_frames, size_t count) {
   if (!audio_ring || !stereo_frames) return;
+  if (decimator.factor > 1) {
+    write_decimated(stereo_frames, count);
+    return;
+  }
   const uint32_t limited = count < SOUND_RING_FRAMES ? (uint32_t)count : SOUND_RING_FRAMES;
   sound_ring_write(audio_ring, stereo_frames, limited);
+}
+
+static void write_decimated(const int16_t *stereo_frames, size_t count) {
+  int16_t fewer[SOUND_BLOCK_FRAMES * SOUND_RING_CHANNELS];
+  while (count > 0) {
+    const uint32_t block = count < SOUND_BLOCK_FRAMES ? (uint32_t)count : SOUND_BLOCK_FRAMES;
+    const uint32_t made = sound_decimator_run(&decimator, stereo_frames, block, fewer);
+    sound_ring_write(audio_ring, fewer, made);
+    stereo_frames += block * SOUND_RING_CHANNELS;
+    count -= block;
+  }
 }
 
 static int parse_runner_options(int argc, char **argv, struct runner_options *options) {

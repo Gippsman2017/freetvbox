@@ -2,8 +2,8 @@
 set -eu
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 image=freetvbox-box-shell
-shell_tests="disk_retry hostname network_guard update_runner update_script_restore wifi_network"
-installer_tests="boot-splash disk-message drive-setup failed-drive follow-uninstall kept-settings round-trip uninstall
+shell_tests="disk_retry hostname network_guard update_runner update_script_restore watchdog wifi_network"
+installer_tests="boot-splash clear-fetch disk-message drive-setup failed-drive follow-uninstall kept-settings round-trip uninstall
   uninstall-cuts uninstall-installer uninstall-state"
 
 docker build -q -t $image "$repo/tools/box-shell" > /dev/null

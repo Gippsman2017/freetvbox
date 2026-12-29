@@ -22,6 +22,7 @@ static void test_no_wake_after_box_standby(void);
 static void test_request_active_source_needs_our_input(void);
 static void test_unset_address_never_matches(void);
 static void test_guard_across_wraps(void);
+static void test_silence_across_wraps(void);
 static enum tv_follow_action send(struct tv_follow *follow, uint8_t source, uint8_t destination,
   const uint8_t *bytes, unsigned length, int64_t now_ms);
 static enum tv_follow_action report_power(struct tv_follow *follow, uint8_t power, int64_t now);
@@ -43,6 +44,7 @@ int main(void) {
   test_request_active_source_needs_our_input();
   test_unset_address_never_matches();
   test_guard_across_wraps();
+  test_silence_across_wraps();
   if (failures) {
     printf("tv_follow_test: %d failure%s\n", failures, failures == 1 ? "" : "s");
     return 1;
@@ -141,6 +143,29 @@ static void test_guard_across_wraps(void) {
   }
 }
 
+static void test_silence_across_wraps(void) {
+  for (int i = 0; i < WRAP_POINT_COUNT; i++) {
+    const char *test = wrap_points[i].name;
+    const int64_t said_ms = wrap_points[i].ms - TV_FOLLOW_SILENCE_MS / 2;
+    const uint8_t standby[] = {CEC_STANDBY};
+    struct tv_follow follow = {0};
+    send(&follow, 0, CEC_ADDRESS_BROADCAST, standby, 1, said_ms);
+    for (int question = 0; question < TV_FOLLOW_SILENT_QUESTIONS; question++) {
+      const int64_t asked_ms = said_ms + question * TV_FOLLOW_ASK_AGAIN_MS;
+      if (question) {
+        expect(tv_follow_silence(&follow, 1, asked_ms) == TV_FOLLOW_CHECK_POWER, test,
+          "asks again across the wrap");
+      }
+      tv_follow_note_asked(&follow, 1, asked_ms);
+    }
+    const int64_t due_ms = said_ms + TV_FOLLOW_SILENCE_MS;
+    expect(tv_follow_silence(&follow, 1, due_ms - 1) == TV_FOLLOW_NOTHING, test,
+      "waits across the wrap");
+    expect(tv_follow_silence(&follow, 1, due_ms) == TV_FOLLOW_GO_TO_STANDBY, test,
+      "follows a silent TV across the wrap");
+  }
+}
+
 static void test_setting_off(void) {
   const char *test = "setting off";
   struct tv_follow follow = tv_on();
@@ -153,7 +178,7 @@ static void test_setting_off(void) {
 static void test_box_standby_not_relabelled(void) {
   const char *test = "Power key standby";
   struct tv_follow follow = tv_on();
-  tv_follow_enter_standby(&follow, STANDBY_CAUSE_BOX);
+  tv_follow_enter_standby(&follow, STANDBY_CAUSE_BOX, 0);
   expect(report_power(&follow, 0x01, AFTER_GUARD_MS) == TV_FOLLOW_NOTHING, test,
     "TV turned off by the box: nothing");
   expect(follow.cause == STANDBY_CAUSE_BOX, test, "cause stays the Power key");
@@ -196,7 +221,7 @@ static void test_no_wake_on_other_input(void) {
 static void test_no_wake_after_box_standby(void) {
   const char *test = "no wake after Power key";
   struct tv_follow follow = tv_on();
-  tv_follow_enter_standby(&follow, STANDBY_CAUSE_BOX);
+  tv_follow_enter_standby(&follow, STANDBY_CAUSE_BOX, 0);
   report_power(&follow, 0x01, AFTER_GUARD_MS);
   report_power(&follow, 0x00, AFTER_GUARD_MS);
   const uint8_t path[] = {CEC_SET_STREAM_PATH, 0x30, 0x00};
@@ -256,7 +281,7 @@ static struct tv_follow tv_on(void) {
 static struct tv_follow followed_standby(void) {
   struct tv_follow follow = tv_on();
   report_power(&follow, 0x01, AFTER_GUARD_MS);
-  tv_follow_enter_standby(&follow, STANDBY_CAUSE_TV_OFF);
+  tv_follow_enter_standby(&follow, STANDBY_CAUSE_TV_OFF, 0);
   return follow;
 }
 

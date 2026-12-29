@@ -31,6 +31,7 @@ hang_count_clear_seconds=86400
 health_timeout_seconds=${FREETVBOX_HEALTH_TIMEOUT_SECONDS:-10}
 hung_stop_seconds=10
 clock_restart_seconds=120
+trial_limit_seconds=3600
 status_url=http://127.0.0.1:9990/status
 tvheadend_url=http://127.0.0.1:9981/api/serverinfo
 web_url=http://127.0.0.1:80/
@@ -55,6 +56,7 @@ start() {
     cat $run/$name.pid
     return 0
   fi
+  [ $name = freetvboxd ] && { rm -f $run/trial-at-start; cp $home/update/trial $run/trial-at-start 2>/dev/null; }
   setsid sh $data/watchdog.sh run "$@" < /dev/null > /dev/null 2>&1 &
   echo $!
 }
@@ -230,6 +232,7 @@ watch_health() {
     still_child $name $child || return 0
     health_paused $name && continue
     if answers_healthy $name $url; then
+      [ $name = freetvboxd ] && trial_left_over && end_left_over_trial
       answered=1
       misses=0
       continue
@@ -260,7 +263,36 @@ health_url() {
 still_child() { [ "$(cat $run/$1.child 2>/dev/null)" = "$2" ] && kill -0 $2 2>/dev/null; }
 
 health_paused() {
-  stopping || [ -f $home/update/trial ] || restarting_after_clock_change $1
+  stopping || trial_running || restarting_after_clock_change $1
+}
+
+trial_running() { [ -f $home/update/trial ] && ! trial_left_over; }
+
+trial_left_over() {
+  [ $(uptime_seconds) -ge $trial_limit_seconds ] &&
+    cmp -s $home/update/trial $run/trial-at-start && ! trial_watched
+}
+
+trial_watched() {
+  local file
+  for file in $proc/[0-9]*/cmdline; do
+    case "$(tr '\000' ' ' < $file 2>/dev/null)" in "sh $home/update.sh watch"*) return 0 ;; esac
+  done
+  return 1
+}
+
+end_left_over_trial() {
+  [ -f $home/update/rollback-pending ] && return 0
+  local version="$(cat $home/update/trial)" status="$(fetch_health $status_url)"
+  case "$status" in *'"health":"ok"'*) ;; *) return 0 ;; esac
+  case "$status" in
+    *"\"version\":\"$version\""*) echo "$version" > $home/update/installed ;;
+    *) echo "$version" > $home/update/failed ;;
+  esac
+  sync
+  rm -f $home/update/trial $run/trial-at-start
+  sync
+  note "trial of $version was over but never ended; ended it"
 }
 
 restarting_after_clock_change() {

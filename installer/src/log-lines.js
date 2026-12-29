@@ -7,6 +7,19 @@ export const scriptLines = (output) => output.split('\n')
   .map((line) => line.trim())
   .filter((line) => SCRIPT_LINE.test(line))
 
+export const processLines = (output) => output.split('\n').map(processLine)
+
+const processLine = (line) => {
+  const [, start, words] = PROCESS.exec(line) ?? []
+  if (!start) return /^UID /.test(line) ? line : line && '…'
+  const [program, ...rest] = words.split(' ')
+  return rest.length && !KNOWN_WORDS.test(words) ? `${start}${program} …` : `${start}${words}`
+}
+
+const PROCESS = /^(\S+\s+\d+\s+\d+\s+\d+\s+\S+\s+\S+\s+[\d:-]+\s+)(\S.*?)\s*$/
+const KNOWN_WORDS = new RegExp('^(sh /(tmp/sda1|root)/freetvbox/[\\w.-]+\\.sh|/usr/sbin/dropbear|' +
+  'telnetd|bsa_server|sleep)( |$)')
+
 const WHOLE = new RegExp('^FREETVBOXD (' + [
   'MAKER_[A-Z_]+', 'FEATURE_OFF', 'START_SETTING', 'BOARD_INIT', 'PLATFORM_INIT', 'PLAYER_START',
   'DISPLAY_START', 'FRONTEND_INIT', 'TUNER', 'TUNER_LAYOUT', 'TUNER_WORDS', 'TUNER_WAKE',
@@ -19,7 +32,7 @@ const WHOLE = new RegExp('^FREETVBOXD (' + [
 ].join('|') + ')([ =]|$)')
 const ASSERT = /^!!! Assert at [\w./-]+:\d+$/
 const SCRIPT_LINE = new RegExp('^(BOOT_HOOK|STAGE|DISK|PENDING|STOP:|STARTED|ALPINE|TELNET|' +
-  'DHCP|UNINSTALL|DISK_SCREEN|\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d WATCHDOG)( |:|$)')
+  'DHCP|SSH|UNINSTALL|DISK_SCREEN|\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d WATCHDOG)( |:|$)')
 
 const nameOnly = (line) => {
   const name = /^FREETVBOXD ([A-Z_]+)([ =]|$)/.exec(line)?.[1]

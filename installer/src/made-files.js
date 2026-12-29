@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {STATE_ROOT, isMac} from './state.js'
 
-export const LOGIN_FILES = ['id_ed25519', 'id_ed25519.pub', 'known_hosts', 'box.json',
+export const LOGIN_FILES = ['id_ed25519', 'id_ed25519.pub', 'known_hosts', 'ssh-port', 'box.json',
   'unfinished-install.json']
 
 export const rememberLogins = ({root = STATE_ROOT} = {}) => {

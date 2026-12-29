@@ -8,6 +8,7 @@ import {createController, compareVersions, boxView} from '../src/controller.js'
 import {createFakeCore} from '../src/fake-core.js'
 import {reachBox} from '../../installer/src/reach.js'
 import {createRunLog} from '../../installer/src/run-log.js'
+import {confirmOrAsk} from '../../installer/src/ssh-stop.js'
 import {goodBackup} from '../../installer/test/backup-fixtures.js'
 
 const makeController = ({env = {}, core, runLog} = {}) => {
@@ -32,6 +33,62 @@ const makeRunLog = (t) => {
   return {runLog, files: () => readdirSync(folder).sort()
     .map((name) => readFileSync(path.join(folder, name), 'utf8'))}
 }
+
+const REPORT_BOX = {host: '192.0.2.52', mac: '02:00:00:00:00:52'}
+
+test('a report is read first and goes to the clipboard only when the page takes it', async () => {
+  const {controller, copied} = makeController()
+  const {text, error} = await controller.readReport(REPORT_BOX)
+  assert.equal(error, undefined)
+  assert.match(text, /^\{\n[^]*"host": "192\.0\.2\.52"/)
+  assert.deepEqual(copied, [])
+  controller.copyReport()
+  assert.deepEqual(copied, [`\`\`\`json\n${text}\n\`\`\`\n`])
+})
+
+test('the saved file has the report with no code block, and a cancel or a failed write is told apart', async (t) => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'freetvbox-report-file-'))
+  t.after(() => rmSync(folder, {recursive: true, force: true}))
+  const file = path.join(folder, 'freetvbox-report.txt')
+  const {controller} = makeController()
+  assert.deepEqual(await controller.saveReport({file}), {})
+  const {text} = await controller.readReport(REPORT_BOX)
+  assert.deepEqual(await controller.saveReport({file: null}), {})
+  assert.deepEqual(await controller.saveReport({file}),
+    {saved: {name: 'freetvbox-report.txt', folder: path.basename(folder)}})
+  assert.equal(readFileSync(file, 'utf8'), `${text}\n`)
+  assert.deepEqual(await controller.saveReport({file: path.join(folder, 'gone', 'x.txt')}), {isNotSaved: true})
+})
+
+test('two clicks read the box once, and a run on the box comes first', async () => {
+  const reads = []
+  const fake = createFakeCore({env: {FREETVBOX_FAKE_STEP_MS: '0'}})
+  const {controller} = makeController({core: {...fake, readBoxReport: async (box) => {
+    reads.push(box)
+    return {text: 'x'}
+  }}})
+  await Promise.all([controller.readReport(REPORT_BOX), controller.readReport(REPORT_BOX)])
+  assert.deepEqual(reads, [REPORT_BOX])
+  const running = controller.run({...REPORT_BOX, action: 'repair'})
+  assert.match((await controller.readReport(REPORT_BOX)).error.message, /already working/)
+  await running
+})
+
+test('a report that stops says why, and a second try works', async (t) => {
+  const {runLog, files} = makeRunLog(t)
+  const {controller, copied} = makeController({runLog,
+    env: {FREETVBOX_FAKE_REPORT: 'no-reply,other-computer'}})
+  const first = await controller.readReport(REPORT_BOX)
+  assert.match(first.error.advice, /Then click Try again\.$/)
+  assert.equal(first.error.isOtherComputer, false)
+  const second = await controller.readReport(REPORT_BOX)
+  assert.match(second.error.advice, /computer that installed Freetvbox/)
+  assert.equal(second.error.isOtherComputer, true)
+  controller.copyReport()
+  assert.deepEqual(copied, [])
+  assert.ok((await controller.readReport(REPORT_BOX)).text)
+  assert.match(files().join('\n'), /report started/)
+})
 
 const phaseStatuses = (events) => {
   const statuses = []
@@ -446,6 +503,50 @@ test('Try again reads the sources again, and never takes another install than th
   assert.equal(unread.given.length, 1)
 })
 
+test('Try again never takes a recording or a setting that nobody was asked about', async () => {
+  const given = []
+  const fake = createFakeCore({env: {FREETVBOX_FAKE_STEP_MS: '0'}})
+  const state = {list: {lastInstall: null, fetch: null, file: null, isUnread: true}}
+  const {controller} = makeController({core: {...fake, readInstallSources: async () => state.list,
+    install: async (args) => {
+      given.push(args.options.chosen.answers)
+      if (given.length > 1) return fake.install(args)
+      state.list = {...state.list, isUnread: false, fetch: {recordings: 32, series: 14, favourites: 3}}
+      throw new Error('The box closed the connection.')
+    }}})
+  await controller.checkBox(SERVICE_BOX)
+  for (const source of ['fresh', 'fetch']) {
+    given.length = 0
+    const run = {...SERVICE_BOX, action: 'install', answers: {source}}
+    assert.ok((await controller.run(run)).error)
+    assert.ok((await controller.run({...run, isCarryingOn: true})).result)
+    assert.ok(Object.values(given.at(-1)).every((answer) => answer !== true), JSON.stringify(given))
+    assert.equal(given.at(-1)['import-recordings'], false)
+  }
+})
+
+test('the old Fetch recordings go only with the typed word, and Try again keeps it', async () => {
+  const {controller, events} = makeController({env: {FREETVBOX_FAKE_OLD_FETCH: '1',
+    FREETVBOX_FAKE_FAIL: 'Delete the old Fetch'}})
+  const {facts} = await controller.readFacts(BOX)
+  assert.equal(facts.fetchFiles.recordings, 560)
+  const run = (more) => controller.run({...BOX, action: 'clear-fetch', ...more})
+  assert.ok((await run({})).error)
+  assert.ok((await run({typed: 'yes'})).error)
+  assert.ok((await run({typed: 'delete'})).error)
+  assert.deepEqual((await run({typed: 'delete', isCarryingOn: true})).result,
+    {recordings: 560, freed: '707 GB', free: '740 GB',
+      stays: 'Other files of the Fetch software take up 189 GB. They stay on the hard drive.'})
+  assert.ok(events.some(({kind, freed}) => kind === 'clear' && freed))
+  assert.equal((await controller.readFacts(BOX)).facts.fetchFiles, null)
+})
+
+test('a delete of old Fetch recordings leaves the note of an unfinished install', async () => {
+  const {controller} = makeController({env: {FREETVBOX_FAKE_UNFINISHED: 'install', FREETVBOX_FAKE_OLD_FETCH: '1'}})
+  assert.ok((await controller.run({...BOX, action: 'clear-fetch', typed: 'delete'})).result)
+  assert.equal((await controller.findBoxes()).boxes[1].unfinished.action, 'install')
+})
+
 test('an install that stops at Check the box leaves nothing to finish', async () => {
   const {controller} = makeController({env: {FREETVBOX_FAKE_FAIL: 'Check the box'}})
   await controller.run({host: '192.0.2.52', mac: UNFINISHED_MAC, action: 'repair'})
@@ -577,6 +678,45 @@ test('a trial that stopped tells whether the box is back in Service Mode', async
       install: async () => { throw Object.assign(new Error('The trial failed.'), {code}) }}})
     assert.equal((await installWith({controller})).trial, trial)
   }
+})
+
+const sshStoppedCore = (fake) => ({...fake, install: async (args) => {
+  let failures = 1
+  await confirmOrAsk({ui: args.ui, tvWorked: true, resume: async () => {},
+    remove: async () => ({filesRemoved: true}), confirm: async () => {
+      if (failures-- > 0) throw Object.assign(new Error('refused'), {code: 'ssh-stopped', sshCause: 'blocked'})
+    }})
+  return fake.install(args)
+}})
+
+const stoppedAtSsh = async () => {
+  const fake = createFakeCore({env: {FREETVBOX_FAKE_STEP_MS: '0'}})
+  const {controller, events} = makeController({core: sshStoppedCore(fake)})
+  const running = installWith({controller})
+  await waitFor(() => events.some(({kind}) => kind === 'ssh-stop'))
+  return {controller, events, running, page: events.find(({kind}) => kind === 'ssh-stop')}
+}
+
+test('Try again on the SSH page finishes the same install', async () => {
+  const {controller, running, page} = await stoppedAtSsh()
+  assert.match(page.page.cause, /port 22/)
+  assert.equal(controller.isOnSshPage(), true)
+  controller.answerPrompt({id: page.id, answer: 'again'})
+  assert.equal(controller.isOnSshPage(), false)
+  assert.ok((await running).result)
+})
+
+test('a dismissed SSH page keeps Freetvbox, and Remove takes a second yes', async () => {
+  const kept = await stoppedAtSsh()
+  kept.controller.answerPrompt({id: kept.page.id, answer: null})
+  assert.equal((await kept.running).trial, 'kept')
+  const {controller, events, running, page} = await stoppedAtSsh()
+  controller.answerPrompt({id: page.id, answer: 'remove'})
+  await waitFor(() => events.some(({yesLabel}) => yesLabel === 'Remove Freetvbox'))
+  const {id, cautious} = events.find(({yesLabel}) => yesLabel === 'Remove Freetvbox')
+  assert.equal(cautious, true)
+  controller.answerPrompt({id, answer: true})
+  assert.equal((await running).trial, 'removed')
 })
 
 test('skipped weak channels reach the Done screen', async () => {

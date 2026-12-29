@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {closeWords, isBoxAway, stoppedNote} from '../src/renderer/stopped-words.js'
-import {BRING_IN_PHASES, DRIVE_PHASES, ERASE_PHASES, FINISH_PHASES, INSTALL_PHASES, UNINSTALL_PHASES}
+import {closeWords, isBoxAway, sshCloseWords, stoppedNote} from '../src/renderer/stopped-words.js'
+import {BRING_IN_PHASES, CLEAR_FETCH_PHASES, DRIVE_PHASES, ERASE_PHASES, FINISH_PHASES, INSTALL_PHASES, UNINSTALL_PHASES}
   from '../../installer/src/phases.js'
 
 const note = (title, action = 'install', more = {}) => {
   const phases = {uninstall: UNINSTALL_PHASES, finish: FINISH_PHASES, 'bring-in': BRING_IN_PHASES,
-    drive: DRIVE_PHASES, 'erase-drive': ERASE_PHASES}[action] ?? INSTALL_PHASES
+    drive: DRIVE_PHASES, 'erase-drive': ERASE_PHASES, 'clear-fetch': CLEAR_FETCH_PHASES}[action] ?? INSTALL_PHASES
   return stoppedNote({action, title, index: phases.indexOf(title), ...more})
 }
 const NOTHING_LOST = /^Nothing was changed on the box, and your recordings are safe\./
@@ -24,7 +24,7 @@ test('the words for a stopped install fit the step', () => {
 })
 
 test('at the first step of any run nothing was changed', () => {
-  for (const action of ['install', 'update', 'repair', 'uninstall', 'bring-in']) {
+  for (const action of ['install', 'update', 'repair', 'uninstall', 'bring-in', 'clear-fetch']) {
     assert.match(note('Check the box', action), NOTHING_LOST)
   }
   assert.match(note('Check again that the hard drive is empty', 'drive'), NOTHING_LOST)
@@ -63,6 +63,13 @@ test('a stopped trial says where the box is, only when it is back there', () => 
 test('a stopped repair says that the box may have only some of the new files', () => {
   INSTALL_PHASES.slice(1, -1).forEach((title) =>
     assert.match(note(title, 'repair'), /only some of the new files/))
+})
+
+test('an install kept after the SSH stop is not called lost or moved', () => {
+  const title = 'Record a 30-second test'
+  assert.equal(note(title, 'install', {trial: 'kept'}), `Your recordings are safe. ${LATER}`)
+  assert.equal(isBoxAway({action: 'install', index: 5, trial: 'kept'}), false)
+  assert.match(sshCloseWords({action: 'install'}).detail, /Leave the box on\./)
 })
 
 test('only the first restart and a trial can move the box to a new address', () => {

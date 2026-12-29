@@ -26,7 +26,7 @@ Then open Settings › System › Status and choose Signal. Channels that come f
 
 - If every row is weak, it's probably the cable, the wall socket or the aerial.
 - If one row is weak and the others are fine, it's usually the aerial, or a fault at the transmitter. Give it a day before you call anybody.
-- If a row says Unsteady, the signal is strong enough but it had many errors in the last hour, so the picture breaks up now and then. Check the aerial and its cable.
+- If a row says Unsteady, the signal is strong enough but the picture still breaks up now and then. [Scan again](/channels#channels-that-break-up), because the scan can switch those channels to a stronger transmitter.
 
 If a channel isn't in the list at all, scan again in Settings › Channels › Add channels › Scan for channels. The scan skips channels with a weak signal, and Yellow ● shows you which ones. You can [add them anyway](/channels#weak-channels).
 
@@ -69,6 +69,8 @@ Slow Wi-Fi only affects logos, pictures, updates, streams and [Away from home](/
 ## The disk is full
 
 Delete a few recordings you've watched, or have the box delete old episodes for you with Settings › Recordings › [Episodes to keep](/recordings#disk-space).
+
+If the drive is full but you haven't recorded much, [old Fetch recordings](/recordings#old-fetch-recordings) may still be on it. The installer can delete them.
 
 ## "The disk is wearing out" or "The disk is failing"
 
@@ -141,7 +143,7 @@ Only do this on a box that you own, with its Fetch account [closed](/faq#does-my
 
 If the TV still shows the Service Mode screen 5 minutes after step 1, switch the box off and on at the wall. Don't do that if the installer told you to leave the box on.
 
-If the installer stops with the same message again, the update didn't help. Click **Copy the details for a bug report** and paste them into a thread in [Discussions](https://github.com/furey/freetvbox/discussions). On the command line, run `freetvbox doctor <address>` for the same details.
+If the installer stops with the same message again, the update didn't help. Click **Copy the details for a bug report** and paste them into a thread in [Discussions](https://github.com/furey/freetvbox/discussions). If you installed via the command line, run `freetvbox doctor <address>` and paste what it prints.
 
 If there's no **Go back to Fetch** button, something else about the box is unusual, so send me the details instead.
 
@@ -198,23 +200,20 @@ On Linux there's no installer window, only the command line.
 
 ## Bug reports
 
-If you're still stuck, or you think it's a bug, start a thread in [Discussions](https://github.com/furey/freetvbox/discussions) on GitHub. Say what you did and what the TV showed. Then add a report from the box. Use the computer you installed from, and change `192.168.1.50` to the IP address of your box. It's on the TV under Settings › Network › IP address, next to Ethernet or Wi-Fi.
+If you're still stuck, or you think it's a bug, start a thread in [Discussions](https://github.com/furey/freetvbox/discussions) on GitHub. Say what you did and what the TV showed. Then add a report from the box:
 
-On a Mac or Linux, open Terminal and paste this:
+1. Open Freetvbox Installer on the computer you installed from. If you deleted the installer, [download it again](/install#download-the-installer).
+2. Click **Freetvbox is already on my box** and choose your box.
+3. Choose **Copy a report**, then click **Copy the report**. It can take a minute or two.
+4. Paste it into your thread. To send it in Messenger or on Facebook, click **Save as a file** and attach the file.
 
-```sh
-curl -fsSL https://github.com/furey/freetvbox/releases/latest/download/install.sh | sh -s -- doctor 192.168.1.50
-```
+![The page with the finished report, with what is in it, what is left out and where to send it](/installer/installer-report.png)
 
-On Windows, open PowerShell and paste this:
+The report has the Freetvbox and Fetch versions, the space on the hard drive and what your recordings take up, your TV channels and their signal, your TV model, home network addresses and the latest log lines, such as starts, standby and updates. Passwords, serial numbers, MAC addresses, your Wi-Fi name and the titles of your recordings are left out. Click **Show the report** to read it before you post it. Your channels show which area you live in.
 
-```powershell
-& ([scriptblock]::Create((irm https://github.com/furey/freetvbox/releases/latest/download/install.ps1))) doctor 192.168.1.50
-```
+On Linux, or if you installed via the command line, [run `doctor`](/command-line#run-one-job) for the same report.
 
-Paste what it prints into your thread. [Command line](/command-line) explains what these do.
-
-There are no passwords in it. If the problem is with the install, add the two Fetch versions from the [Service Mode screen](/service-mode#reading-the-screen), next to `kernel0` and `kernel1`.
+If the problem is with the install, add the two Fetch versions from the [Service Mode screen](/service-mode#reading-the-screen), next to `kernel0` and `kernel1`.
 
 > [!IMPORTANT]<br>
 > Type the versions in. Don't post a photo of that screen, because it shows the serial number and the MAC address of your box.

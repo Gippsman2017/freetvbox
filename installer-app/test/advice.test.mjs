@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {guiAdvice, describeFailure, markExact, nameButton} from '../src/advice.js'
 import {StepError, withAdvice} from '../../installer/src/ui.js'
-import {fullDriveAdvice, notBackAdvice} from '../../installer/src/install.js'
+import {CLEAR_FETCH_ADVICE, fullDriveAdvice, notBackAdvice} from '../../installer/src/install.js'
 import {bootstrapAlpine, requireInternet} from '../../installer/src/alpine.js'
 import {PROBLEMS} from '../../installer/src/drive-words.js'
 import {STOPPED_PART_WAY} from '../../installer/src/back-to-fetch.js'
@@ -155,4 +155,9 @@ test('no message about a hard drive names a command or a web address', () => {
   const advice = Object.values(PROBLEMS).map(([, text]) => guiAdvice(text))
   assert.ok(advice.length > 20)
   assert.deepEqual(advice.filter((text) => hasCliWording(text) || /https:/.test(text)), [])
+})
+
+test('the way to delete old Fetch recordings names the choice in the app', () => {
+  assert.equal(guiAdvice(CLEAR_FETCH_ADVICE),
+    'Click Find the box again and choose Delete old Fetch recordings.')
 })

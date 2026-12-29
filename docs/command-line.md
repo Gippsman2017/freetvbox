@@ -30,7 +30,7 @@ Use the computer you installed from, because it has the saved login for your box
 
 This works whether you have the command or not. It downloads the command, then runs the one job that you name at the end.
 
-These examples run `doctor`, which prints a report for a bug. Change `192.168.1.50` to the [IP address of your box](#find-the-ip-address) before you press Enter.
+These examples run `doctor`, which prints a report for a bug. The installer window can [copy the same report](/troubleshooting#bug-reports). Change `192.168.1.50` to the [IP address of your box](#find-the-ip-address) before you press Enter.
 
 On a Mac or Linux, open Terminal and paste this:
 
@@ -69,18 +69,19 @@ To update the command itself, run `freetvbox update`. That doesn't update your b
 
 Type `freetvbox`, a space, then one of these. Change `<address>` to the IP address of your box. If the address is in square brackets, you can leave it out, and the command looks for the box or asks you for the address.
 
-| Command                  | What it does                                                                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `find`                   | Lists the Fetch and Freetvbox boxes on your network                                                                                                    |
-| `check <address>`        | Checks a box                                                                                                                                           |
-| `install [address]`      | Installs, repairs or updates                                                                                                                           |
-| `bring-in <address>`     | Brings in recordings or settings that are still on the hard drive                                                                                      |
-| `import-fetch <address>` | Imports Fetch recordings and settings. Add `--dry-run` to see the list first                                                                           |
-| `reset-pin <address>`    | Turns the Settings lock off when you [forget the PIN](/troubleshooting#forgot-your-pin)                                                                |
-| `doctor <address>`       | Prints details for a bug report, with no passwords                                                                                                     |
-| `uninstall [address]`    | [Uninstalls](/uninstall#uninstall-from-a-computer) Freetvbox                                                                                           |
-| `forget-kept <address>`  | Deletes recordings that an uninstall [kept](/uninstall#delete-kept-recordings)                                                                         |
-| `start-fetch [address]`  | Starts the Fetch software on a box with a [dead hard drive](/hard-drive#drive-already-dead) or [no memory setting](/troubleshooting#no-memory-setting) |
-| `update`                 | Updates the command itself                                                                                                                             |
+| Command                             | What it does                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `find`                              | Lists the Fetch and Freetvbox boxes on your network                                                                                                    |
+| `check <address>`                   | Checks a box                                                                                                                                           |
+| `install [address]`                 | Installs, repairs or updates                                                                                                                           |
+| `bring-in <address>`                | Brings in recordings or settings that are still on the hard drive                                                                                      |
+| `import-fetch <address>`            | Imports Fetch recordings and settings. Add `--dry-run` to see the list first                                                                           |
+| `delete-fetch-recordings <address>` | Deletes [old Fetch recordings](/recordings#old-fetch-recordings) to get the space back. Add `--dry-run` to see how much                                |
+| `reset-pin <address>`               | Turns the Settings lock off when you [forget the PIN](/troubleshooting#forgot-your-pin)                                                                |
+| `doctor <address>`                  | Prints details for a bug report, with no passwords                                                                                                     |
+| `uninstall [address]`               | [Uninstalls](/uninstall#uninstall-from-a-computer) Freetvbox                                                                                           |
+| `forget-kept <address>`             | Deletes recordings that an uninstall [kept](/uninstall#delete-kept-recordings)                                                                         |
+| `start-fetch [address]`             | Starts the Fetch software on a box with a [dead hard drive](/hard-drive#drive-already-dead) or [no memory setting](/troubleshooting#no-memory-setting) |
+| `update`                            | Updates the command itself                                                                                                                             |
 
 There are [options for these](/building#installer-options), and a way to [install a particular version](/building#set-version).

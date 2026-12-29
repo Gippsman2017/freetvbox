@@ -25,9 +25,9 @@ If you've put PhoenixDVR on the box, read [Move from PhoenixDVR](/from-phoenix) 
 
 | Computer                             | Download                                                                                                                                                          |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.13-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Mac-Apple-silicon.dmg) |
-| Mac with an Intel processor          | [Freetvbox-Installer-1.0.13-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Mac-Intel.dmg)                 |
-| Windows 10 or 11                     | [Freetvbox-Installer-1.0.13-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.13/Freetvbox-Installer-1.0.13-Windows.exe)                     |
+| Mac with Apple silicon (M1 or later) | [Freetvbox-Installer-1.0.14-Mac-Apple-silicon.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.14/Freetvbox-Installer-1.0.14-Mac-Apple-silicon.dmg) |
+| Mac with an Intel processor          | [Freetvbox-Installer-1.0.14-Mac-Intel.dmg](https://github.com/furey/freetvbox/releases/download/v1.0.14/Freetvbox-Installer-1.0.14-Mac-Intel.dmg)                 |
+| Windows 10 or 11                     | [Freetvbox-Installer-1.0.14-Windows.exe](https://github.com/furey/freetvbox/releases/download/v1.0.14/Freetvbox-Installer-1.0.14-Windows.exe)                     |
 
 If you're not sure which Mac you have, choose Apple menu › **About This Mac**. It lists a **Chip** if it's Apple silicon, or a **Processor** if it's Intel.
 
@@ -91,7 +91,7 @@ irm https://github.com/furey/freetvbox/releases/latest/download/install.ps1 | ie
 
 This puts the `freetvbox` command on your computer, then starts the install. It asks you before it changes anything on the box. Follow the prompts, which take you through the same [steps](#steps).
 
-If you want a different job, such as a report for a bug, see [Command line](/command-line).
+If you want a different job, such as a check of the box, see [Command line](/command-line).
 
 This video shows the whole install on the command line, with the wait of about 20 minutes cut short:
 
@@ -204,6 +204,8 @@ There's a [command](/command-line) for it too:
 freetvbox import-fetch <box-address>
 ```
 
+Recordings you don't bring across stay on the hard drive and take up space. If you don't want them, or the box came with somebody else's, you can [delete the old Fetch recordings](/recordings#old-fetch-recordings).
+
 ## Reinstall
 
 If Freetvbox is already on the box and you want to repair or update it, open the installer and click **Freetvbox is already on my box**. If you have more than one box, choose yours and click **Continue**. Then choose **Repair**, or **Update to** and the new version. You don't need Service Mode for this, and your recordings, channels and settings stay as they are.
@@ -223,8 +225,8 @@ A paired computer has full control of the box, so only pair one that you trust. 
 
 ## Run commands later
 
-The `freetvbox` command does other jobs too, such as a check of the box or a report for a bug. The installer window doesn't put it on your computer. [Command line](/command-line) shows how to get it and what it can do.
+The `freetvbox` command does other jobs too, such as a check of the box or a reset of a forgotten PIN. The installer window doesn't put it on your computer. [Command line](/command-line) shows how to get it and what it can do.
 
 ## Box checks
 
-Freetvbox is tested on factory version `1.0.1832`. If your box has another one, the installer checks it over and gives Freetvbox a trial start. If it can't start, record and play TV, the box goes back to Service Mode with the Fetch software, and your Fetch recordings aren't touched. On anything that isn't a Fetch Mighty, the installer stops before it changes a thing.
+Freetvbox is tested on factory version `1.0.1832`. If your box has another one, the installer checks it over and gives Freetvbox a trial start. If it can't start, record and play TV, the box goes back to Service Mode with the Fetch software, and your Fetch recordings aren't touched. If only the SSH connection (port 22) from your computer fails, Freetvbox stays on the box, and you can click Try again. On anything that isn't a Fetch Mighty, the installer stops before it changes a thing.

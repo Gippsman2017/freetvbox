@@ -47,6 +47,8 @@ const RULES = [
   [phrase('Run this command in a terminal window with the TV on to pair this computer with a ' +
     'code from the TV.'),
     'Turn on the TV, then click Try again. The TV then shows a code to pair this computer.'],
+  [/To delete the old Fetch recordings, run "freetvbox delete-fetch-recordings [^"]+"\. Then run install again\./,
+    'Click Find the box again and choose Delete old Fetch recordings.'],
   [/Nothing was changed\. Run again without --strict to try this factory version\./,
     'Nothing was changed.'],
   [/Old Fetch recordings live in \/tmp\/sda1\/PVR\. Copy off any you want, then free space\./,
@@ -64,9 +66,6 @@ const RULES = [
     'Run install again, or "freetvbox doctor" to collect details.'),
     'Switch the box off and on at the wall. If the TV then shows the Service Mode screen, click ' +
     'Find the box again. If it shows Freetvbox, click Try again.'],
-  [/Telnet stays open until the install confirms the boot settings\. Run install again\./,
-    'The box keeps its old boot setting until the install confirms the new one. ' +
-    'Click Try again.'],
   [phrase('The box needs internet access over HTTPS (port 443) to dl-cdn.alpinelinux.org, ' +
     'and this computer\'s clock must be right. Run install again.'),
     'The box needs internet access to download the recorder, and the clock of this computer ' +
@@ -90,6 +89,8 @@ const RULES = [
   [/If the box shows the factory test screen, run "freetvbox install" to reinstall\./,
     'If the TV shows the factory test screen, choose the box again and click Install.'],
   [/run "freetvbox doctor <address>" and add its output to a bug report\./, BUG_REPORT],
+  [/Run "freetvbox find" to see it, then run install again\./, 'Click Find the box again.'],
+  [/To finish it now, run install again\./, 'To finish it now, click Try again.'],
   [/, then run install again\./g, '. Then click Try again.'],
   [/Run install again\./g, 'Click Try again.']
 ]

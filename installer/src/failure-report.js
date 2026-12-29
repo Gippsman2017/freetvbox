@@ -8,12 +8,14 @@ import {STATE_ROOT} from './state.js'
 
 export const REPORT_DIRECTORY = path.join(STATE_ROOT, 'reports')
 
-export const makeFailureReport = async ({shell, fingerprint, failedPart, reason, parts = []}) =>
+export const makeFailureReport = async ({shell, fingerprint, failedPart, reason, parts = [],
+  ssh = null}) =>
   redactSecrets({
     made: new Date().toISOString(),
     failedPart,
     reason,
     parts,
+    ...(ssh && {ssh}),
     ...fingerprint,
     box: shell ? await readBoxDetails(shell) : 'The box could not be reached.',
   })

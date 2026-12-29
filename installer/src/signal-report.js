@@ -1,4 +1,5 @@
 import {DATA_DIR} from './box.js'
+import {SCAN_RECORD_FILE} from './channel-copies.js'
 import {muxFrequency} from './weak-channels.js'
 
 const CURL = `/sbin/chroot ${DATA_DIR}/alpine /usr/bin/curl -s --max-time 4`
@@ -7,6 +8,7 @@ const GROUPS_COMMAND = `${CURL} ${ON_BOX}/signal/groups`
 const CHECK_COMMAND = `${CURL} -X POST ${ON_BOX}/status/check`
 const SCAN_COMMAND = `${CURL} ${ON_BOX}/channels/scan`
 const MUXES_COMMAND = `${CURL} 'http://127.0.0.1:9981/api/mpegts/mux/grid?limit=200'`
+const LAST_SCAN_FILE = `${DATA_DIR}/channel-scan-last.json`
 const LOG_COMMAND = 'for name in freetvboxd.older.log freetvboxd.previous.log freetvboxd.log; do ' +
   `grep -aE 'FREETVBOXD (CHANNEL SCAN|SIGNAL_CHECK) ' ${DATA_DIR}/$name 2>/dev/null; done | tail -120`
 const COMMAND_MS = 5000
@@ -17,11 +19,14 @@ const POLL_MS = 2000
 export const readSignalReport = async ({shell: box, pause = sleep, now = Date.now}) => {
   const shell = untilLate({shell: box, now, latest: now() + REPORT_MS})
   const signal = await freshSignal({shell, pause, now})
-  if (!signal) return {frequencies: [], lastScan: null, log: await logLines(shell)}
+  const records = {boxScan: await readRecord({shell, file: LAST_SCAN_FILE}),
+    installScan: await readRecord({shell, file: SCAN_RECORD_FILE})}
+  if (!signal) return {frequencies: [], lastScan: null, ...records, log: await logLines(shell)}
   const muxes = (await readJson({shell, command: MUXES_COMMAND}))?.entries ?? []
   return {
     frequencies: frequencyFacts({groups: signal.groups ?? [], muxes}),
     lastScan: await readJson({shell, command: SCAN_COMMAND}),
+    ...records,
     log: await logLines(shell),
   }
 }
@@ -57,6 +62,8 @@ const freshSignal = async ({shell, pause, now}) => {
   } while (signal.checking && now() < deadline)
   return signal
 }
+
+const readRecord = ({shell, file}) => readJson({shell, command: `cat ${file} 2>/dev/null`})
 
 const logLines = async (shell) =>
   (await outputOf({shell, command: LOG_COMMAND})).split('\n').filter(Boolean)

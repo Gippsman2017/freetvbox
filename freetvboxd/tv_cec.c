@@ -105,7 +105,9 @@ static void send_capabilities_if_panasonic(void);
 static void set_capabilities_sent(int sent);
 static void log_sent(const char *name, int destination, int opcode, int length,
   const uint8_t *operands, int attempt, int rc);
+static void query_tick(void);
 static void query_power(void);
+static void follow_silent_tv(void);
 static void query_names(void);
 static void open_once_connected(void);
 static void note_display_connection(void);
@@ -227,7 +229,7 @@ void tv_cec_note_own_key(void) {
 void tv_cec_note_standby(enum standby_cause cause) {
   pthread_mutex_lock(&box_lock);
   box.awake = 0;
-  tv_follow_enter_standby(&follow, cause);
+  tv_follow_enter_standby(&follow, cause, monotonic_ms());
   pthread_mutex_unlock(&box_lock);
   pthread_mutex_lock(&reply_lock);
   tv_ask_note_standby(&ask_plan, monotonic_ms());
@@ -247,7 +249,24 @@ void tv_cec_note_awake(void) {
 }
 
 void tv_cec_note_use(void) {
+  pthread_mutex_lock(&box_lock);
+  tv_follow_note_use(&follow);
+  pthread_mutex_unlock(&box_lock);
   note_key_used("use");
+}
+
+int tv_cec_off_seconds_left(void) {
+  pthread_mutex_lock(&box_lock);
+  const int seconds = tv_follow_seconds_left(&follow, monotonic_ms());
+  pthread_mutex_unlock(&box_lock);
+  return seconds;
+}
+
+int tv_cec_take_off(void) {
+  pthread_mutex_lock(&box_lock);
+  const int wanted = tv_follow_take_off(&follow);
+  pthread_mutex_unlock(&box_lock);
+  return wanted;
 }
 
 void tv_cec_note_screensaver(void) {
@@ -339,12 +358,26 @@ static void *query_thread(void *argument) {
   (void)argument;
   sleep(CEC_FIRST_QUERY_SECONDS);
   for (;;) {
-    note_display_connection();
-    if (power_query_due()) query_power();
-    if (names_due()) query_names();
+    query_tick();
     sleep(CEC_QUERY_TICK_SECONDS);
   }
   return NULL;
+}
+
+static void query_tick(void) {
+  note_display_connection();
+  if (power_query_due()) query_power();
+  if (names_due()) query_names();
+  follow_silent_tv();
+}
+
+static void follow_silent_tv(void) {
+  const int enabled = settings_follow_tv();
+  pthread_mutex_lock(&box_lock);
+  const enum tv_follow_action action = tv_follow_silence(&follow, enabled, monotonic_ms());
+  pthread_mutex_unlock(&box_lock);
+  if (action == TV_FOLLOW_GO_TO_STANDBY) printf("FREETVBOXD CEC TV_SILENT\n");
+  act_on_follow(action);
 }
 
 static void *try_turn_off_thread(void *argument) {
@@ -678,6 +711,9 @@ static void query_power(void) {
   pthread_mutex_lock(&reply_lock);
   tv_ask_note_power_sent(&ask_plan, rc == 0);
   pthread_mutex_unlock(&reply_lock);
+  pthread_mutex_lock(&box_lock);
+  tv_follow_note_asked(&follow, rc == 0, monotonic_ms());
+  pthread_mutex_unlock(&box_lock);
 }
 
 static void query_names(void) {

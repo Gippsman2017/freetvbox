@@ -76,16 +76,19 @@ export const isSavedBox = async (access) => (await savedKeysFor(access).catch(()
 
 export const SILENT_WORDS = 'Freetvbox is on this box, but nothing shows on the TV.'
 
+const RELEASE_LINK = 'freetvbox/releases/tag/v'
+
+export const installedVersionCommand =
+  `strings ${DATA_DIR}/freetvboxd | grep -o "${RELEASE_LINK}[0-9.]*" | head -1`
+
 const TELNET_PORT = 23
 const PORT_MS = 1500
 
 const factsCommand = () => 'cat /sys/class/net/eth0/address; echo @@; ' +
   'ip -4 addr show wlan0 2>/dev/null; echo @@; ' +
-  `strings ${DATA_DIR}/freetvboxd | grep -o "${RELEASE_LINK}[0-9.]*" | head -1`
+  installedVersionCommand
 
-const RELEASE_LINK = 'freetvbox/releases/tag/v'
-
-const versionIn = (text) => /v(\d+\.\d+\.\d+)/.exec(text ?? '')?.[1] ?? null
+export const versionIn = (text) => /v(\d+\.\d+\.\d+)/.exec(text ?? '')?.[1] ?? null
 
 const neighbourAt = ({table, mac}) => normalMac(mac) && hostOf({table, mac: normalMac(mac)})
 

@@ -1,4 +1,5 @@
 import readline from 'node:readline/promises'
+import {pageText} from './ssh-words.js'
 
 export const createUi = ({quiet = false, assumeYes = false} = {}) => {
   const colour = process.stdout.isTTY && !process.env.NO_COLOR
@@ -44,6 +45,14 @@ export const createUi = ({quiet = false, assumeYes = false} = {}) => {
     const picked = Number(answer.trim()) - 1
     return Number.isInteger(picked) && picked >= 0 && picked < options.length ? picked : chosen
   }
+  const chooseAfterStop = async (page) => {
+    pageText(page).forEach((text) => line(`  ${text}`))
+    if (!interactive()) return null
+    const options = AFTER_STOP.map(({label}) => label)
+    const picked = await choose('What do you want to do?', options, options.length - 1)
+      .catch(() => options.length - 1)
+    return AFTER_STOP[picked].answer
+  }
   return {
     line,
     step,
@@ -53,6 +62,7 @@ export const createUi = ({quiet = false, assumeYes = false} = {}) => {
     interactive,
     canAnswer,
     choose,
+    chooseAfterStop,
     progress: live.show,
     title: (text) => line(`\n${paint('1;36', text)}`),
     info: (text) => line(`  ${text}`),
@@ -68,6 +78,10 @@ export const createUi = ({quiet = false, assumeYes = false} = {}) => {
     },
   }
 }
+
+const AFTER_STOP = [{label: 'Try again', answer: 'again'},
+  {label: 'Remove Freetvbox', answer: 'remove'},
+  {label: 'Stop here and leave Freetvbox on the box', answer: 'leave'}]
 
 export const cutMiddle = ({text, width}) => {
   if (text.length <= width) return text

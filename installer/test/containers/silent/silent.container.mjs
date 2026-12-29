@@ -219,7 +219,7 @@ test('a cut copy leaves every old file in place, and the box restarts by itself 
 test('a person who says no gets the box back as it was', async () => {
   await running()
   const {result} = await update({ui: pretendUi({answer: false})})
-  assert.deepEqual(result, {cancelled: true})
+  assert.deepEqual(result, {cancelled: true, isDriveReady: false})
   await until(() => linesIn('/pretend/starts') === 2, 'the restart')
   assert.match(read(`${DATA}/freetvboxd`), /v1\.0\.1/)
 })

@@ -28,6 +28,9 @@ export const trialTvProblem = (parts) => {
   return failed ? `${failed.part}: ${failed.detail}` : null
 }
 
+export const didTvWork = (parts) => Boolean(parts?.length) &&
+  parts.every(({part, result}) => part === TRIAL_PARTS.remote || result === 'passed')
+
 export const remotePart = (lines) => {
   const presses = Number(/Button presses: (\d+)/.exec(lines)?.[1] || 0)
   return {part: TRIAL_PARTS.remote, ...(presses

@@ -8,6 +8,9 @@ export const finishNotice = ({action, reply}) => {
     : {title: `The ${name} needs you`, body: 'Open the installer to see what to do.'}
 }
 
+export const stopNotice = (event) => event.type === 'prompt' && event.kind === 'ssh-stop'
+  ? {title: event.page.title, body: 'Open the installer to see what to do.'} : null
+
 const DONE_OUTCOMES = ['fetch', 'service-mode']
 
 const UNINSTALL = {name: 'uninstall', done: 'Freetvbox is uninstalled',
@@ -26,6 +29,8 @@ const WORDS = {
   finish: UNINSTALL,
   'bring-in': {name: 'transfer', stopped: 'Bringing in your recordings stopped', done: 'Your recordings and settings are in',
     doneText: 'Open the installer to see what came over.'},
+  'clear-fetch': {name: 'delete', stopped: 'Deleting the old Fetch recordings stopped',
+    done: 'The old Fetch recordings are deleted', doneText: 'Open the installer to see the free space.'},
   drive: DRIVE,
   'erase-drive': {...DRIVE, done: 'The hard drive is erased and ready'},
 }

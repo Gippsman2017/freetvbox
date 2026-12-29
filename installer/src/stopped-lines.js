@@ -2,6 +2,8 @@ export const NOTHING_LOST = 'Nothing was changed on the box, and your recordings
 export const ERASE_STOPPED = 'Some or all of the old files on the drive may be gone.'
 export const NOTHING_THIS_TIME = 'Nothing on the drive was changed this time.'
 export const SET_UP_STOPPED = 'You can start again.'
+export const CLEAR_STOPPED = 'Your Freetvbox recordings are safe. Some of the old Fetch recordings may ' +
+  'be deleted already.'
 export const DRIVE_WAS_EMPTY = 'The drive was empty, so nothing is lost.'
 
 export const uninstallStopped = (level) => ['a', 'c'].includes(level)

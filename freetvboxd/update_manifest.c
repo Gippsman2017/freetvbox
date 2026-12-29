@@ -78,6 +78,11 @@ int update_version_compare(const char *a, const char *b) {
   return 0;
 }
 
+int update_version_newer(const char *candidate, const char *running) {
+  if (!update_version_valid(candidate)) return 0;
+  return !update_version_valid(running) || update_version_compare(candidate, running) > 0;
+}
+
 int update_file_known(const char *name) {
   for (size_t i = 0; i < sizeof known_files / sizeof known_files[0]; i++) {
     if (!strcmp(name, known_files[i])) return 1;

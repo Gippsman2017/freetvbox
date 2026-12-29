@@ -205,7 +205,7 @@ void NEXUS_PidChannel_Close(void *pid_channel);
 #define LIVE_TV_KEEP_MS 15000
 #define SIGNAL_SETTLE_MS 500
 #define SIGNAL_THOUSANDTHS_PER_PERCENT 10
-#define FREETVBOXD_VERSION "1.0.13"
+#define FREETVBOXD_VERSION "1.0.14"
 #define AGENTS_DIRECTORY "/tmp/sda1/freetvbox/agents"
 #define DEVELOPER_DIRECTORY "/tmp/sda1/freetvbox/ssh"
 #define DATA_DIRECTORY "/tmp/sda1/freetvbox"
@@ -3037,6 +3037,28 @@ static int take_tuner_from_live_tv(const struct request *request, int client) {
   return 1;
 }
 
+int freetvboxd_frequency_in_use(uint32_t frequency_hz) {
+  int in_use = 0;
+  pthread_mutex_lock(&slots_lock);
+  for (int i = 0; i < TUNERS; i++) {
+    in_use |= slots[i].frequency_hz == frequency_hz && slots[i].state != IDLE;
+  }
+  pthread_mutex_unlock(&slots_lock);
+  return in_use;
+}
+
+int freetvboxd_frequency_streams(uint32_t frequency_hz) {
+  int streams = 0;
+  pthread_mutex_lock(&slots_lock);
+  for (int i = 0; i < TUNERS; i++) {
+    const struct slot *slot = &slots[i];
+    streams |= slot->state == STREAMING && !slot->lock_only && slot->client >= 0 &&
+      slot->frequency_hz == frequency_hz;
+  }
+  pthread_mutex_unlock(&slots_lock);
+  return streams;
+}
+
 static int mux_busy_elsewhere(uint32_t frequency_hz) {
   int busy = 0;
   pthread_mutex_lock(&slots_lock);
@@ -4010,7 +4032,10 @@ static int reply_lock(struct slot *slot) {
   const long ms = (long)(monotonic_ms() - started);
   if (locked) signal.strength_percent = strength_percent_of(slot);
   const int sampled = locked && !slot->asked_from_network;
-  if (sampled) signal.errors = count_errors(slot);
+  if (sampled) {
+    signal.errors = count_errors(slot);
+    signal.strength_percent = strength_percent_of(slot);
+  }
   if (signal_check_stopped(slot)) {
     reply(slot->client, 503, "text/plain", "All tuners busy\n");
     return 9;

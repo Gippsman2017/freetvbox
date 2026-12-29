@@ -24,11 +24,14 @@ const SCREENS = ['start', 'before-you-start', 'before-you-start-ticked',
   'drive-progress', 'drive-failed', 'drive-ready', 'drive-ready-file', 'confirm-full', 'ownership',
   'ownership-ticked', 'progress-copy', 'progress-restart', 'progress-recorder', 'progress-slow',
   'progress-running', 'progress-muted', 'progress-steps', 'progress', 'progress-stopped-restart',
-  'progress-stopped-import', 'progress-stopped-check', 'progress-stopped-trial', 'unfinished-install', 'unfinished-install-service-mode',
+  'progress-stopped-import', 'progress-stopped-check', 'progress-stopped-trial',
+  'ssh-stop-blocked', 'ssh-stop-not-running', 'ssh-remove', 'ssh-removing', 'ssh-removed', 'unfinished-install', 'unfinished-install-service-mode',
   'find-unfinished-install', 'pairing-code', 'pairing-code-again', 'done', 'done-first', 'done-setup',
   'done-weak', 'done-update', 'done-repair', 'done-repair-offline', 'done-reinstall', 'done-reinstall-missing', 'installed',
   'installed-same', 'installed-nothing-left', 'installed-new-computer', 'installed-unread',
-  'installed-newer', 'installed-newer-uninstall', 'bring-in', 'bring-in-last', 'bring-in-fetch',
+  'installed-old-fetch', 'bring-in-old-fetch', 'clear-fetch', 'clear-fetch-typed', 'clear-fetch-progress',
+  'clear-fetch-failed', 'clear-fetch-done', 'installed-newer', 'installed-newer-uninstall', 'installed-report',
+  'report-reading', 'report-ready', 'report-saved', 'report-not-saved', 'report-short', 'report-open', 'report-no-reply', 'report-other-computer', 'bring-in', 'bring-in-last', 'bring-in-fetch',
   'bring-in-rest', 'bring-in-deleting', 'progress-bring-in', 'bring-in-failed', 'bring-in-done', 'uninstall-confirm',
   'uninstall-confirm-paired', 'uninstall-running', 'uninstall-failed', 'uninstall-failed-delete',
   'find-freetvbox', 'find-none', 'find-locked', 'find-locked-uninstall', 'unfinished', 'unfinished-reason',
@@ -111,6 +114,7 @@ const DOCS_WINDOWS = [
   {screen: 'confirm-first-file', name: 'installer-backup-file', parts: PAGE_PARTS},
   {screen: 'done-first', name: 'installer-ready', parts: PAGE_PARTS},
   {screen: 'progress-stopped-restart', name: 'installer-stopped', parts: PAGE_PARTS},
+  {screen: 'report-ready', name: 'installer-report', parts: PAGE_PARTS},
   {screen: 'uninstall-confirm', name: 'installer-uninstall', parts: PAGE_PARTS}
 ]
 
@@ -207,7 +211,7 @@ const inspectPage = async () => {
     const clips = getComputedStyle(element).overflow !== 'visible'
     const overflows = element.scrollWidth > element.clientWidth + 1 ||
       element.scrollHeight > element.clientHeight + 1
-    if (clips && overflows && element.tagName !== 'MAIN') {
+    if (clips && overflows && !['MAIN', 'PRE'].includes(element.tagName)) {
       problems.push(`clipped: ${element.className || element.tagName}`)
     }
     if (getComputedStyle(element).display === 'inline') continue

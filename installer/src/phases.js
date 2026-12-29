@@ -11,6 +11,7 @@ export const INSTALL_PHASES = [
 
 export const INSTALL_SECONDS = [20, 60, 60, 360, 300, 90, 120, 60]
 export const UNINSTALL_SECONDS = [10, 20, 60, 120, 90]
+export const CLEAR_FETCH_SECONDS = [10, 180]
 
 export const roundedMinutes = (seconds) =>
   Math.max(SHOWN_MINUTES, Math.round(seconds / 60 / SHOWN_MINUTES) * SHOWN_MINUTES)
@@ -45,6 +46,11 @@ export const BRING_IN_PHASES = [
   'Check the box',
   'Bring in your recordings and settings',
   'Finish'
+]
+
+export const CLEAR_FETCH_PHASES = [
+  'Check the box',
+  'Delete the old Fetch recordings'
 ]
 
 export const DRIVE_PHASES = [
@@ -146,6 +152,12 @@ const BRING_IN_LABELS = [
   [/^Restart the box to use the settings$/, 2]
 ]
 
+const CLEAR_FETCH_LABELS = [
+  [/^Connect to the box at /, 0],
+  [/^Look for old Fetch recordings$/, 0],
+  [/^Delete the old Fetch recordings$/, 1]
+]
+
 const DRIVE_LABELS = [
   [/^Connect to the box at /, 0],
   [/^Check the box$/, 0],
@@ -202,6 +214,8 @@ export const finishPlan = {phases: FINISH_PHASES, labels: FINISH_LABELS}
 export const followPlan = {phases: FOLLOW_PHASES, labels: FOLLOW_LABELS}
 
 export const bringInPlan = {phases: BRING_IN_PHASES, labels: BRING_IN_LABELS}
+
+export const clearFetchPlan = {phases: CLEAR_FETCH_PHASES, labels: CLEAR_FETCH_LABELS}
 
 export const drivePlan = {phases: DRIVE_PHASES, labels: DRIVE_LABELS}
 

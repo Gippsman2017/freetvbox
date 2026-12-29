@@ -13,6 +13,8 @@ const mux = (mhz, onid, tsid, facts) => ({uuid: 'a'.repeat(32), network: 'Freetv
 const MUXES = [mux(578.5, 3202, 330, {scan_result: 2}), mux(571.5, 1013, 504),
   mux(184.5, 3202, 330), mux(177.5, 1013, 504, {num_chn: 0})]
 const SCAN = {stage: 'done', channels_before: 38, channels_after: 38, weak: []}
+const RECORD = {at: 1797849780, by: 'box', frequencies: [{frequency: 177500000, result: 'moved_here',
+  quality: {rounds: 3, badRounds: 0, errors: 0, strength: 86}}]}
 const LOG = ['FREETVBOXD CHANNEL SCAN FREQUENCY=177500000 LOCKED=1',
   'FREETVBOXD CHANNEL SCAN DROP FREQUENCY=177500000 RC=0']
 
@@ -25,6 +27,7 @@ const boxWith = ({checks = 0, isTunerFree = true} = {}) => {
       left-- > 0, tuner_free: isTunerFree, groups: GROUPS})],
     ['/mpegts/mux/grid', () => JSON.stringify({entries: MUXES})],
     ['/channels/scan', () => JSON.stringify(SCAN)],
+    ['channel-scan-last.json', () => JSON.stringify(RECORD)],
     ['grep', () => `${LOG.join('\n')}\n`],
   ]
   const run = async (command) => {
@@ -42,12 +45,13 @@ const clock = () => {
 const read = (shell, {now, pause} = clock()) => readSignalReport({shell, now, pause})
 
 test('each frequency has its ids, its last scan, its strength and its errors', async () => {
-  const {frequencies, lastScan, log} = await read(boxWith())
+  const {frequencies, lastScan, boxScan, installScan, log} = await read(boxWith())
   assert.deepEqual(frequencies.map(({frequency, onid, tsid, scanned, channels, strength,
     errorsLastHour}) => [frequency / 1e6, onid, tsid, scanned, channels, strength, errorsLastHour]),
   [[177.5, 1013, 504, true, 0, undefined, undefined], [184.5, 3202, 330, true, 8, 86, 0],
     [571.5, 1013, 504, true, 8, 56, 5000], [578.5, 3202, 330, false, 8, 55, 3486]])
   assert.deepEqual(lastScan, SCAN)
+  assert.deepEqual([boxScan, installScan], [RECORD, null])
   assert.deepEqual(log, LOG)
 })
 
@@ -85,6 +89,7 @@ test('with no free tuner, no check starts and the readings so far are used', asy
 test('a box in Service Mode, or a closed shell, gives an empty list at once', async () => {
   const shell = {run: async () => { throw new Error('closed') }}
   const time = clock()
-  assert.deepEqual(await read(shell, time), {frequencies: [], lastScan: null, log: []})
+  assert.deepEqual(await read(shell, time), {frequencies: [], lastScan: null, boxScan: null,
+    installScan: null, log: []})
   assert.equal(time.time.ms, 0)
 })

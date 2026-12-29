@@ -59,8 +59,24 @@ const HEADINGS = {
   'installed-nothing-left': 'Repair',
   'installed-new-computer': 'Look for recordings and settings that are still on the hard drive.',
   'installed-unread': 'Look for recordings and settings that are still on the hard drive.',
+  'installed-old-fetch': '560 recordings. You get about 707 GB back. 33 GB of 931 GB is free now.',
+  'bring-in-old-fetch': 'Need the space more than the old Fetch recordings?',
+  'clear-fetch': '32 of these can still come into Freetvbox.',
+  'clear-fetch-typed': 'value="delete"',
+  'clear-fetch-progress': 'Deleting the old Fetch recordings',
+  'clear-fetch-failed': 'Your Freetvbox recordings are safe. Some of the old Fetch recordings may be deleted already.',
+  'clear-fetch-done': 'Other files of the Fetch software take up 189 GB. They stay on the hard drive.',
   'installed-newer': 'Get the newest installer',
   'installed-newer-uninstall': 'This box has a newer Freetvbox.',
+  'installed-report': 'Copy a report',
+  'report-reading': 'Reading the box',
+  'report-ready': 'The report is copied, so you can paste it now.',
+  'report-saved': 'Saved as freetvbox-report.txt in Documents.',
+  'report-not-saved': 'The file couldn’t be saved.',
+  'report-short': 'The hard drive couldn’t be read, so the report is short.',
+  'report-open': 'BOOT_HOOK done uptime=8',
+  'report-no-reply': 'No reply from the box.',
+  'report-other-computer': 'The password for this box isn’t on this computer.',
   'bring-in': 'They stay as they are now.',
   'bring-in-last': 'They replace the settings, favourites and remote buttons that are on the box.',
   'bring-in-fetch': 'They replace the 12 favourites that are on the box.',
@@ -110,6 +126,11 @@ Object.assign(HEADINGS, {
   'confirm-no-return': 'To go back to Fetch, finish the install first, then choose Uninstall.',
   'confirm-going-back': 'Going back to Fetch…',
   'progress-stopped-check': 'Nothing was changed on the box, and your recordings are safe.',
+  'ssh-stop-blocked': 'so the install isn’t finished. TV and recording worked.',
+  'ssh-stop-not-running': 'The SSH program on the box didn’t start.',
+  'ssh-remove': 'This deletes Freetvbox and everything it recorded.',
+  'ssh-removing': 'Removing Freetvbox',
+  'ssh-removed': 'Freetvbox is removed from this box',
   'progress-stopped-trial': 'The box is back in Service Mode. Don’t press the number keys.',
   'bring-in-deleting': 'Delete them',
   'bring-in-failed': 'Bringing in your recordings stopped',
@@ -166,6 +187,11 @@ Object.assign(HEADINGS, {
   'reach-refused': 'The network change wasn’t allowed.'
 })
 
+const textOf = (html, between = '') => html.split('<')
+  .map((part) => part.slice(part.indexOf('>') + 1)).join(between)
+
+const wordsOf = (name) => textOf(renderParts(fixtures[name]).view).replace(/\s+/g, ' ')
+
 const fullHtml = (parts) => [parts.steps, parts.view, parts.actions, parts.overlay].join('\n')
 
 test('a stopped uninstall never shows as ready to install', () => {
@@ -199,7 +225,7 @@ for (const [name, fixture] of Object.entries(fixtures)) {
   test(`the ${name} screen renders its content`, () => {
     const html = fullHtml(renderParts(fixture))
     assert.ok(html.replace(/<span class="(?:exact-text|no-wrap)">|<\/span>/g, '').replace(/\s+/g, ' ').includes(HEADINGS[name]), `missing "${HEADINGS[name]}"`)
-    assert.doesNotMatch(html.replace(/<[^>]+>/g, ' '), /\b(undefined|NaN|null)\b|\[object/)
+    assert.doesNotMatch(textOf(html, ' '), /\b(undefined|NaN|null)\b|\[object/)
   })
 
   test(`every button on the ${name} screen has a handler`, () => {
@@ -226,6 +252,16 @@ test('Stopped leads to Find the box again when the box did not come back, else t
   assert.deepEqual(buttonsOf('progress-stopped-trial'), ['quiet quit', 'quiet try-again', 'primary find-again'])
 })
 
+test('the SSH stop has Try again as the main button, and Remove asks once more', () => {
+  assert.deepEqual(buttonsOf('ssh-stop-blocked'), ['quiet ssh-leave', 'quiet ssh-remove', 'primary ssh-again'])
+  assert.equal(renderParts(fixtures['ssh-stop-blocked']).overlay, '')
+  assert.doesNotMatch(renderParts(fixtures['ssh-stop-not-running']).view, /TV and recording worked/)
+  assert.match(renderParts(fixtures['ssh-remove']).overlay, /type="submit" class="btn primary">Keep it\s*</)
+  assert.match(renderParts(fixtures['ssh-remove']).overlay, /data-answer="yes">Remove Freetvbox</)
+  assert.match(renderParts(fixtures['ssh-remove']).view, /The install isn’t finished/)
+  assert.match(renderParts(fixtures['ssh-remove']).actions, /data-action="ssh-again" disabled/)
+})
+
 test('an unfinished install has one main button, and a way to the other choices', () => {
   assert.deepEqual(buttonsOf('unfinished-install'), ['quiet back', 'primary carry-on'])
   assert.match(renderParts(fixtures['unfinished-install']).view, /data-action="other-way">Repair or uninstall instead</)
@@ -244,7 +280,7 @@ test('an installed box shows one button that reads Update or Repair', () => {
 })
 
 test('Done says what to do next on the TV, on the phone and with the cable', () => {
-  const words = (name) => renderParts(fixtures[name]).view.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
+  const words = wordsOf
   assert.match(words('done'),
     /On the TV Pick up the remote and press OK to watch the welcome video, or Back to skip it\./i)
   assert.match(words('done-repair'), /as they were\. Pick up the remote and press OK/)
@@ -261,8 +297,7 @@ test('Done says what to do next on the TV, on the phone and with the cable', () 
 })
 
 test('the step bar names the action on a box that has Freetvbox', () => {
-  const third = (name) => renderParts(fixtures[name]).steps.match(/<\/span>([^<]+)<\/li>/g)[2]
-    .replace(/<[^>]+>/g, '')
+  const third = (name) => textOf(renderParts(fixtures[name]).steps.match(/<\/span>([^<]+)<\/li>/g)[2])
   assert.deepEqual(['find-freetvbox', 'installed', 'installed-same', 'installed-new-computer',
     'progress-bring-in', 'uninstall-confirm', 'uninstall-running', 'done-update', 'done-repair',
     'bring-in', 'bring-in-done'].map(third),
@@ -308,7 +343,7 @@ test('without the login that finishes it, Quit is the main button of No reply', 
 test('every stopped page says how to stop for now, and has the buttons that it names', () => {
   for (const [name, fixture] of Object.entries(fixtures).filter(([, {failed}]) => failed)) {
     const {view, actions} = renderParts(fixture)
-    const words = view.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    const words = textOf(view, ' ').replace(/\s+/g, ' ')
     assert.match(words, /To stop for now, click Quit\. Open the installer later to carry on\./, name)
     for (const [, label] of words.matchAll(/click (Try again|Search again|Find the box again|Quit)/gi)) {
       assert.match(actions, new RegExp(`>${label}<`), `${name}: ${label}`)
@@ -403,6 +438,58 @@ test('a newer box offers the newest installer for Uninstall and starts nothing',
   assert.doesNotMatch(actions, /uninstall/)
 })
 
+test('a report can be copied from every box with Freetvbox, a newer one too', () => {
+  for (const name of ['installed', 'installed-silent', 'installed-new-computer', 'installed-newer']) {
+    const {view, actions} = renderParts({...fixtures[name], chosen: 'report'})
+    assert.match(view, /data-option="report"/, name)
+    assert.match(actions, /data-action="read-report">Copy the report</, name)
+    assert.doesNotMatch(view, /Download the newest/, name)
+  }
+})
+
+test('the report page has one main button for each end, and Back while it reads', () => {
+  assert.deepEqual(buttonsOf('report-reading'), ['quiet back'])
+  assert.deepEqual(buttonsOf('report-ready'), ['quiet back', 'quiet copy-report', 'primary save-report'])
+  assert.deepEqual(buttonsOf('report-no-reply'), ['quiet back', 'primary read-report'])
+  assert.deepEqual(buttonsOf('report-other-computer'), ['quiet back', 'primary quit'])
+  const noReply = renderParts(fixtures['report-no-reply']).view
+  assert.match(noReply, /data-action="copy-details"/)
+  assert.doesNotMatch(noReply, /post-on-github/)
+})
+
+test('the ready page says what is in the report, what is left out and where to send it', () => {
+  const words = wordsOf('report-ready')
+  assert.match(words, /The report is ready/)
+  assert.match(words, /home network addresses, .*Your channels show the area you live in\./)
+  assert.match(words, /Passwords, serial numbers, MAC addresses, your Wi-Fi name and the titles of your recordings/)
+  assert.match(words, /On GitHub, paste it into your discussion\. In Messenger or on Facebook, save it as a file and attach it\./)
+  assert.doesNotMatch(words, /BOOT_HOOK/)
+})
+
+test('the open report comes below the rows, with no code block line', () => {
+  const {view} = renderParts(fixtures['report-open'])
+  assert.ok(view.indexOf('Where to send') < view.indexOf('class="report-text"'))
+  assert.doesNotMatch(view, /```/)
+})
+
+test('the dot of the box is grey only when it gave no reply', () => {
+  const isGrey = (name) => renderParts(fixtures[name]).view.includes('box-dot is-silent')
+  assert.deepEqual(['report-no-reply', 'report-reading', 'report-other-computer', 'installed'].map(isGrey),
+    [true, false, false, false])
+})
+
+test('the report shows as text, never as page code', () => {
+  const {view} = renderParts({...fixtures['report-open'], report: {text: '<img src=x>'}})
+  assert.match(view, /&lt;img src=x&gt;/)
+  assert.doesNotMatch(view, /<img/)
+})
+
+test('after an earlier repair the step bar still says Report', () => {
+  const {steps} = renderParts({...fixtures['report-reading'], action: 'repair'})
+  assert.match(steps, />Report</)
+  assert.doesNotMatch(steps, />Repair</)
+})
+
 test('the last screen says deleted only when the app saw it', () => {
   const words = (result) => renderParts({...fixtures.uninstalled,
     result: {...fixtures.uninstalled.result, ...result}}).view.replace(/\s+/g, ' ')
@@ -481,9 +568,10 @@ test('exact words have the pill, and buttons and lists stay plain', () => {
   assert.deepEqual(pills('done'), ['http://192.168.1.41/'])
 })
 
-test('no screen says Remove or names a command', () => {
+test('no screen says Remove or names a command, apart from an install that never finished', () => {
   for (const [name, fixture] of Object.entries(fixtures)) {
-    const words = fullHtml(renderParts(fixture)).replace(/<[^>]+>/g, ' ')
+    if (name.startsWith('ssh-')) continue
+    const words = textOf(fullHtml(renderParts(fixture)), ' ')
     assert.doesNotMatch(words, /\bremov(?:e|al|ing)\b|freetvbox (?:install|uninstall)\b/i, name)
   }
 })
@@ -495,8 +583,10 @@ test('the last screen of an uninstall has Quit only, and no reply has Check agai
   assert.deepEqual(buttons('no-reply'), ['quit', 'check-again'])
 })
 
-const labelOf = (state) => renderParts(state).view.match(/<label for="address">([^]*?)<\/label>/)?.[1]
-  .replace(/<span[^>]*aria-hidden="true">[^<]*<\/span>/, '').replace(/<[^>]+>/g, '')
+const labelOf = (state) => {
+  const [, label] = renderParts(state).view.match(/<label for="address">([^]*?)<\/label>/) ?? []
+  return label && textOf(label.replace(/<span[^>]*aria-hidden="true">[^<]*<\/span>/, ''))
+}
 
 test('beside a list the address panel is one link, and it is open when no box is listed', () => {
   const plain = 'Type the IP address shown on the TV'
@@ -771,7 +861,7 @@ test('a reinstall from Fetch without its parental lock says to set the lock agai
 })
 
 test('the end page says what is back, what to set again and what is still on the drive', () => {
-  const words = (name) => renderParts(fixtures[name]).view.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  const words = (name) => textOf(renderParts(fixtures[name]).view, ' ').replace(/\s+/g, ' ')
   assert.match(words('done-reinstall'), /Back on the TV 34 TV channels, 12 Freetvbox recordings and 32 Fetch recordings\. Settings, 16 favourite channels and 9 series recordings\./)
   assert.match(words('done-reinstall'), /Still on the hard drive Your Fetch settings\./)
   assert.match(words('done-reinstall-missing'), /These didn’t come back The series recording “Harbour Street”/)
@@ -808,8 +898,6 @@ test('a failed connection keeps the address, with the message in the same panel'
     assert.match(panel, /id="address-notice"><div class="notice/, name)
   }
 })
-
-const wordsOf = (name) => renderParts(fixtures[name]).view.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
 
 test('a box with no memory setting has one main button, back to Fetch, and the details to copy', () => {
   for (const name of ['older-box', 'older-box-failed']) {
@@ -857,4 +945,26 @@ test('a stopped erase has no Back, and a drive that may hold recordings has a wa
   const {view} = renderParts(fixtures['drive-keep'])
   assert.match(view, /Open the hard drive guide<[\s\S]*data-action="post-on-github">Start a discussion on GitHub</)
   assert.doesNotMatch(view + renderParts(fixtures['erase-failed']).view, /&#39;/)
+})
+
+test('the delete of old Fetch recordings is offered only when there are any', () => {
+  const offers = (screen, more = {}) => {
+    const {view} = renderParts({...fixtures[screen], ...more})
+    return /data-option="clear-fetch"|choose-clear-fetch/.test(view)
+  }
+  const facts = fixtures['installed-old-fetch'].boxFacts
+  const withFiles = (fetchFiles) => ({boxFacts: {...facts, fetchFiles}})
+  assert.ok(offers('installed-old-fetch') && offers('bring-in-old-fetch'))
+  for (const fetchFiles of [null, {...facts.fetchFiles, recordings: 0}]) {
+    assert.equal(offers('installed-old-fetch', withFiles(fetchFiles)), false)
+    assert.equal(offers('bring-in-old-fetch', withFiles(fetchFiles)), false)
+  }
+  assert.equal(offers('installed-newer', {boxFacts: facts}), false)
+})
+
+test('the delete button works only after the word', () => {
+  const button = (typed) => /data-action="clear-fetch"( disabled)?/
+    .exec(renderParts({...fixtures['clear-fetch'], typed}).actions)[1]
+  assert.deepEqual(['', 'del', 'erase', ' Delete '].map(button),
+    [' disabled', ' disabled', ' disabled', undefined])
 })

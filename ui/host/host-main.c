@@ -14524,6 +14524,33 @@ static void check_weak_channels(lv_display_t *display, const char *directory) {
   const struct ui_weak_channels_handlers handlers = {note_weak_check, note_weak_add};
   ui_set_weak_channels_handlers(&handlers);
   struct ui_status status = weak_scan_status();
+  status.channel_scan.channels_after = 38;
+  status.channel_scan.channels_moved = 22;
+  ui_update(&status);
+  capture(display, directory, "weak-0-scan-moved");
+  expect(text_starts_shown(lv_screen_active(),
+    "Scan finished. 22 channels switched to a stronger signal."),
+    "scan: the result counts the channels on a stronger signal");
+  status.channel_scan.channels_moved = 0;
+  status.channel_scan.weak_count = 0;
+  snprintf(status.channel_scan.still_break_up, sizeof status.channel_scan.still_break_up, "7");
+  ui_update(&status);
+  capture(display, directory, "weak-0b-scan-no-better");
+  expect(text_starts_shown(lv_screen_active(),
+    "Scan finished. No new channels. No stronger signal found for 7."),
+    "scan: the result names a channel that still breaks up");
+  status.channel_scan.not_compared = 1;
+  ui_update(&status);
+  capture(display, directory, "weak-0c-scan-not-compared");
+  expect(text_starts_shown(lv_screen_active(), "Scan finished. No new channels. Not all signals "
+    "were compared. Scan"),
+    "scan: a comparison that stopped early never says that there is no stronger signal");
+  status.channel_scan.still_break_up[0] = 0;
+  ui_update(&status);
+  expect(text_starts_shown(lv_screen_active(),
+    "Scan finished. No new channels. Not all signals were compared. Scan"),
+    "scan: a comparison that stopped early says to scan again");
+  status = weak_scan_status();
   ui_update(&status);
   capture(display, directory, "weak-1-scan-result");
   expect(text_starts_shown(lv_screen_active(),

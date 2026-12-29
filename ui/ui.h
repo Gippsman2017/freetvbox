@@ -280,6 +280,9 @@ struct ui_channel_scan_status {
   int muxes_total;
   int channels_before;
   int channels_after;
+  int channels_moved;
+  int not_compared;
+  char still_break_up[UI_TEXT];
   char problem[UI_TEXT];
   int weak_count;
   struct ui_weak_group weak[UI_WEAK_GROUPS];

@@ -3,6 +3,7 @@
 #include "channel_scan_rules.h"
 
 #define NOW 1765000000
+#define COUNT_OF(list) ((int)(sizeof list / sizeof list[0]))
 
 static int failures;
 
@@ -19,6 +20,16 @@ static void test_better_reading(void);
 static void test_weak_groups_set_aside(void);
 static void test_weak_copies(void);
 static void test_bad_weather(void);
+static void test_two_transmitters(void);
+static void test_better_copy(void);
+static void test_rounds_needed(void);
+static void test_new_copies(void);
+static void test_after_a_move(void);
+static void test_both_copies_listed(void);
+static void test_no_turns(void);
+static void test_ids(void);
+static void test_pairs(void);
+static struct channel_scan_quality measured(int strength, int rounds, int bad_rounds, int hour);
 static struct channel_scan_mux mux(uint32_t frequency, int services, int onid, int tsid,
   int added_now);
 static void expect(int condition, const char *test, const char *what);
@@ -37,6 +48,15 @@ int main(void) {
   test_weak_groups_set_aside();
   test_weak_copies();
   test_bad_weather();
+  test_two_transmitters();
+  test_better_copy();
+  test_rounds_needed();
+  test_new_copies();
+  test_after_a_move();
+  test_both_copies_listed();
+  test_no_turns();
+  test_ids();
+  test_pairs();
   if (failures) {
     fprintf(stderr, "channel_scan_rules_test: %d failure%s\n", failures, failures == 1 ? "" : "s");
     return 1;
@@ -142,7 +162,9 @@ static void test_duplicates(void) {
 
 static void test_worst_case(void) {
   const char *test = "worst case";
-  const int stages = 2 * CHANNEL_SCAN_SCAN_SECONDS + CHANNEL_SCAN_MAP_SECONDS;
+  const int stages = 2 * CHANNEL_SCAN_SCAN_SECONDS + 2 * CHANNEL_SCAN_NUMBER_SECONDS +
+    CHANNEL_SCAN_COMPARE_SECONDS +
+    CHANNEL_SCAN_MOVE_SECONDS + CHANNEL_SCAN_MAP_SECONDS;
   expect(channel_scan_worst_case_seconds(UI_CHANNEL_SCAN_CHECKING_FREQUENCIES, 10) ==
     10 * CHANNEL_SCAN_LOCK_SECONDS + stages, test, "locks, two scans and mapping");
   expect(channel_scan_worst_case_seconds(UI_CHANNEL_SCAN_SCANNING, 10) == stages, test,
@@ -219,10 +241,10 @@ static void test_weak_groups_set_aside(void) {
   const int count = channel_scan_set_aside(muxes, 4, out);
   expect(count == 2 && out[0] == 1 && out[1] == 2, test,
     "both weak groups are set aside, with or without services");
-  expect(channel_scan_mapped(&muxes[0]), test, "the strong new group is added");
-  expect(!channel_scan_mapped(&muxes[1]), test, "a weak group is never added by the scan");
+  expect(channel_scan_mapped(muxes, COUNT_OF(muxes), 0), test, "the strong new group is added");
+  expect(!channel_scan_mapped(muxes, COUNT_OF(muxes), 1), test, "a weak group is never added by the scan");
   muxes[1].added_now = 0;
-  expect(!channel_scan_mapped(&muxes[1]), test, "nor by the clean-up after a restart");
+  expect(!channel_scan_mapped(muxes, COUNT_OF(muxes), 1), test, "nor by the clean-up after a restart");
 }
 
 static void test_weak_copies(void) {
@@ -269,6 +291,222 @@ static void test_bad_weather(void) {
   count = channel_scan_duplicates(muxes, 2, out);
   expect(count == 0, test, "a group with channels is never deleted, whatever its marks");
   expect(channel_scan_set_aside(muxes, 2, out) == 0, test, "and never set aside");
+}
+
+static void test_two_transmitters(void) {
+  const char *test = "two transmitters";
+  struct channel_scan_mux muxes[4] = {
+    mux(578500000, 14, 3202, 330, 0),
+    mux(571500000, 8, 1013, 504, 0),
+    mux(184500000, 14, 3202, 330, 1),
+    mux(177500000, 8, 1013, 504, 1),
+  };
+  muxes[0].quality = measured(56, 3, 0, 65);
+  muxes[1].quality = measured(56, 3, 0, 20);
+  muxes[2].quality = measured(90, 3, 0, 0);
+  muxes[3].quality = measured(90, 3, 0, 0);
+  int copies[8];
+  const int count = channel_scan_copies_of(muxes, 4, 1, copies);
+  expect(count == 2 && copies[0] == 1 && copies[1] == 3, test, "7 is on 571.5 and 177.5 MHz");
+  expect(channel_scan_best_copy(muxes, copies, count) == 3, test, "177.5 MHz is the best copy");
+  expect(channel_scan_clearly_better(&muxes[3].quality, &muxes[1].quality), test,
+    "90% with no errors is clearly better than 56% with 20 errors in the hour");
+  expect(channel_scan_clearly_better(&muxes[2].quality, &muxes[0].quality), test,
+    "and than 56% with 65 errors, for SBS");
+  expect(!channel_scan_clearly_better(&muxes[1].quality, &muxes[3].quality), test,
+    "channels never move back");
+}
+
+static void test_better_copy(void) {
+  const char *test = "clearly better";
+  const struct channel_scan_quality clean = measured(90, 3, 0, 0);
+  struct channel_scan_quality now = measured(71, 3, 0, 0);
+  expect(!channel_scan_clearly_better(&clean, &now), test, "19 points are not enough");
+  now = measured(70, 3, 0, 0);
+  expect(channel_scan_clearly_better(&clean, &now), test, "20 points are enough");
+  now = measured(80, 3, 0, UI_SIGNAL_MANY_ERRORS);
+  expect(channel_scan_clearly_better(&clean, &now), test, "10 points and many errors in an hour");
+  now = measured(80, 3, 0, UI_SIGNAL_MANY_ERRORS - 1);
+  expect(!channel_scan_clearly_better(&clean, &now), test, "10 points and a few errors");
+  now = measured(92, 3, 2, 0);
+  expect(channel_scan_clearly_better(&clean, &now), test, "errors in most samples");
+  now = measured(92, 3, 1, 0);
+  expect(!channel_scan_clearly_better(&clean, &now), test, "errors in one sample");
+  now = measured(56, 3, 0, 65);
+  const struct channel_scan_quality near = measured(60, 3, 0, 0);
+  expect(!channel_scan_clearly_better(&near, &now), test, "4 points stay, errors or not");
+  const struct channel_scan_quality one_burst = measured(90, 4, 1, 0);
+  expect(channel_scan_clearly_better(&one_burst, &now), test, "one bad sample of four is luck");
+  const struct channel_scan_quality two_rounds = measured(90, 2, 0, 0);
+  expect(!channel_scan_clearly_better(&two_rounds, &now), test, "two clean samples prove nothing");
+  const struct channel_scan_quality low = measured(49, 3, 0, 0);
+  now = measured(10, 3, 3, 900);
+  expect(!channel_scan_clearly_better(&low, &now), test, "a weak copy never takes over");
+  now = measured(0, 0, 0, 65);
+  expect(!channel_scan_clearly_better(&clean, &now), test, "nothing moves without a measurement");
+}
+
+static void test_rounds_needed(void) {
+  const char *test = "rounds";
+  const struct channel_scan_quality in_use = measured(56, 1, 0, 0);
+  struct channel_scan_quality other = measured(90, 1, 0, 0);
+  expect(channel_scan_undecided(&other, &in_use), test, "one good sample does not decide");
+  other = measured(60, 1, 0, 0);
+  expect(!channel_scan_undecided(&other, &in_use), test, "about the same ends the comparison");
+  other = measured(90, 3, 0, 0);
+  expect(!channel_scan_undecided(&other, &in_use), test, "three clean samples end it");
+  other = measured(90, 3, 1, 0);
+  expect(channel_scan_undecided(&other, &in_use), test, "one bad sample asks for a fourth");
+  other = measured(90, 2, 2, 0);
+  expect(!channel_scan_undecided(&other, &in_use), test, "two bad samples end it");
+  struct channel_scan_quality read = {0};
+  const struct channel_scan_reading busy = {0};
+  const struct channel_scan_reading lost = {.tuner_found = 1};
+  const struct channel_scan_reading good = reading(90, 0);
+  channel_scan_add_round(&read, &busy);
+  expect(read.rounds == 0, test, "a busy tuner is no sample");
+  channel_scan_add_round(&read, &lost);
+  channel_scan_add_round(&read, &good);
+  expect(read.rounds == 2 && read.bad_rounds == 1 && channel_scan_strength(&read) == 90, test,
+    "a lost signal is a bad sample and does not change the strength");
+}
+
+static void test_new_copies(void) {
+  const char *test = "new copies";
+  struct channel_scan_mux muxes[2] = {
+    mux(571500000, 8, 1013, 504, 1), mux(177500000, 8, 1013, 504, 1),
+  };
+  int out[4];
+  int count = channel_scan_duplicates(muxes, 2, out);
+  expect(count == 1 && out[0] == 0, test, "a tie goes to the lower frequency, not to the newest");
+  muxes[0].quality = measured(56, 3, 0, 0);
+  muxes[0].services = 14;
+  muxes[1].quality = measured(90, 3, 1, 0);
+  count = channel_scan_duplicates(muxes, 2, out);
+  expect(count == 1 && out[0] == 0, test, "strength counts before services");
+  muxes[1].quality = measured(90, 3, 2, 0);
+  count = channel_scan_duplicates(muxes, 2, out);
+  expect(count == 1 && out[0] == 1, test, "errors in most samples count before strength");
+}
+
+static void test_after_a_move(void) {
+  const char *test = "after a move";
+  struct channel_scan_mux muxes[2] = {
+    mux(571500000, 8, 1013, 504, 0), mux(177500000, 8, 1013, 504, 1),
+  };
+  int out[4];
+  expect(channel_scan_duplicates(muxes, 2, out) == 1 && out[0] == 1, test,
+    "a cut before the move drops the new copy");
+  muxes[1].added_now = 0;
+  muxes[0].channels = 3;
+  muxes[1].channels = 5;
+  expect(!channel_scan_duplicates(muxes, 2, out) && !channel_scan_set_aside(muxes, 2, out), test,
+    "a cut halfway keeps both");
+  expect(!channel_scan_mapped(muxes, COUNT_OF(muxes), 0) && !channel_scan_mapped(muxes, COUNT_OF(muxes), 1), test,
+    "and adds no channel twice");
+  muxes[1].added_now = 1;
+  expect(!channel_scan_mapped(muxes, COUNT_OF(muxes), 0) &&
+    channel_scan_mapped(muxes, COUNT_OF(muxes), 1), test,
+    "a cut halfway still adds what only the new copy has");
+  muxes[1].added_now = 0;
+  muxes[0].channels = 0;
+  expect(channel_scan_duplicates(muxes, 2, out) == 1 && out[0] == 0, test,
+    "a cut after the move drops the old copy");
+  muxes[0].moved_away = 1;
+  expect(!channel_scan_duplicates(muxes, 2, out) && !channel_scan_mapped(muxes, COUNT_OF(muxes), 0), test,
+    "during the scan the old copy waits, and its channels are not added again");
+}
+
+static void test_both_copies_listed(void) {
+  const char *test = "both copies listed";
+  struct channel_scan_mux muxes[4] = {
+    mux(184500000, 14, 3202, 330, 0),
+    mux(578500000, 14, 3202, 330, 0),
+    mux(571500000, 8, 1013, 504, 0),
+    mux(177500000, 9, 1013, 504, 1),
+  };
+  muxes[0].quality = measured(86, 3, 0, 0);
+  muxes[1].quality = measured(55, 3, 3, 3486);
+  muxes[1].scanned_ok = 0;
+  muxes[2].quality = measured(56, 3, 3, 5000);
+  muxes[2].scanned_ok = 0;
+  muxes[3].quality = measured(86, 3, 0, 0);
+  int copies[8];
+  expect(channel_scan_copies_of(muxes, 4, 0, copies) == 2, test,
+    "a copy that failed this scan is still compared");
+  expect(channel_scan_best_copy(muxes, copies, 2) == 0 &&
+    channel_scan_clearly_better(&muxes[0].quality, &muxes[1].quality), test,
+    "SBS goes from 578.5 to 184.5 MHz, which has the same channels already");
+  expect(channel_scan_clearly_better(&muxes[3].quality, &muxes[2].quality), test,
+    "7 goes from 571.5 to 177.5 MHz");
+  int out[4];
+  muxes[3].quality = (struct channel_scan_quality){0};
+  expect(channel_scan_duplicates(muxes, 4, out) == 1 && out[0] == 3, test,
+    "with no measurement a second copy is never listed beside the first");
+}
+
+static void test_no_turns(void) {
+  const char *test = "no turns";
+  const struct channel_scan_quality troubled = measured(66, 3, 0, 40);
+  const struct channel_scan_quality now = measured(56, 3, 0, 40);
+  expect(!channel_scan_clearly_better(&troubled, &now), test,
+    "a copy with many errors in the hour never takes over");
+  expect(!channel_scan_undecided(&troubled, &now), test, "and is not read again");
+  struct channel_scan_mux muxes[2] = {
+    mux(184500000, 14, 3202, 330, 0), mux(578500000, 14, 3202, 330, 0),
+  };
+  muxes[0].quality = measured(86, 3, 0, 0);
+  muxes[1].quality = measured(84, 3, 0, 0);
+  expect(channel_scan_can_take_over(&muxes[0], &muxes[1]), test,
+    "two good copies in the list become one");
+  const int copies[2] = {0, 1};
+  muxes[0].channels = 9;
+  expect(!channel_scan_can_take_over(&muxes[0], &muxes[1]), test,
+    "a copy with fewer channels that is only as good takes none");
+  expect(channel_scan_best_copy(muxes, copies, 2) == 1 &&
+    channel_scan_can_take_over(&muxes[1], &muxes[0]), test,
+    "the copy with more channels takes them, so the two still become one");
+  muxes[1].quality = measured(56, 3, 0, 65);
+  expect(channel_scan_can_take_over(&muxes[0], &muxes[1]), test,
+    "a clearly better copy with fewer channels still takes over");
+  muxes[1].quality = measured(84, 3, 0, 0);
+  muxes[0].channels = 0;
+  expect(!channel_scan_can_take_over(&muxes[0], &muxes[1]), test,
+    "a new copy that is only as good stays out");
+}
+
+static void test_ids(void) {
+  const char *test = "ids";
+  struct channel_scan_mux muxes[2] = {mux(177500000, 8, 0, 0, 1), mux(571500000, 8, 0, 0, 1)};
+  int out[4];
+  expect(!channel_scan_duplicates(muxes, 2, out), test, "0:0 is no proof of the same channels");
+  muxes[0].tsid = muxes[1].tsid = 65535;
+  expect(!channel_scan_duplicates(muxes, 2, out), test, "nor is an unread id");
+}
+
+static void test_pairs(void) {
+  const char *test = "pairs";
+  const struct channel_scan_service listed = {1, 7, "7 Local"};
+  const struct channel_scan_service copies[] = {
+    {1, 7, "7 City"}, {1, 0, "7 Local"}, {1, 0, "7 City"}, {1, 6, "7 City"}, {2, 7, "7 Local"},
+  };
+  const enum channel_scan_pairing wanted[] = {
+    CHANNEL_SCAN_SAME_SERVICE, CHANNEL_SCAN_SAME_SERVICE, CHANNEL_SCAN_UNSURE_SERVICE,
+    CHANNEL_SCAN_DIFFERENT_SERVICE, CHANNEL_SCAN_DIFFERENT_SERVICE,
+  };
+  for (int i = 0; i < COUNT_OF(copies); i++) {
+    expect(channel_scan_pair(&listed, &copies[i]) == wanted[i] &&
+      channel_scan_pair(&copies[i], &listed) == wanted[i], test, copies[i].name);
+  }
+  const struct channel_scan_service unnumbered = {1, 0, "7 Local"};
+  expect(channel_scan_pair(&unnumbered, &copies[2]) == CHANNEL_SCAN_DIFFERENT_SERVICE, test,
+    "a network with no numbers keeps its names apart");
+}
+
+static struct channel_scan_quality measured(int strength, int rounds, int bad_rounds, int hour) {
+  return (struct channel_scan_quality){.rounds = rounds, .bad_rounds = bad_rounds,
+    .locked_rounds = rounds, .strength_total = strength * rounds, .errors = bad_rounds,
+    .errors_last_hour = hour};
 }
 
 static struct channel_scan_mux mux(uint32_t frequency, int services, int onid, int tsid,

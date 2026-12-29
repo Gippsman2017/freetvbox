@@ -1,17 +1,20 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import ssh2 from '../vendor/ssh2/ssh2.cjs'
 import {acceptHostKey, hostKeyTypes} from './known-hosts.js'
 
-const SSH_PORT = 22
+export const SSH_PORT = 22
 const CONNECT_TIMEOUT_MS = 15000
+const FIRST_COMMAND_MS = 5000
 const DOWNLOAD_TIMEOUT_MS = 600000
 const UPLOAD_TIMEOUT_MS = 180000
 const PLACED = 'FILE_PLACED'
 const KEEPALIVE_MS = 15000
 const KEEPALIVE_MISSES = 4
 export const CONNECTION_FAILED = 255
+export const COMMAND_HANGS = 'command-hangs'
 const CIPHERS = ['aes128-ctr', 'aes256-ctr', 'aes128-gcm@openssh.com', 'aes256-gcm@openssh.com']
 const HOST_KEY_ALGORITHMS = {
   'ssh-ed25519': ['ssh-ed25519'],
@@ -23,10 +26,35 @@ const HOST_KEY_ALGORITHMS = {
 
 export const knownHostsFileFor = (keyFile) => path.join(path.dirname(keyFile), 'known_hosts')
 
-export const knowsHost = ({host, keyFile, port = SSH_PORT}) =>
-  hostKeyTypes({file: knownHostsFileFor(keyFile), host, port}).length > 0
+export const knowsHost = ({host, keyFile, ports = portsFor(keyFile)}) => ports.some((port) =>
+  hostKeyTypes({file: knownHostsFileFor(keyFile), host, port}).length > 0)
 
-export const openSshShell = async ({host, keyFile, port = SSH_PORT}) => {
+export const saveSshPort = ({keyFile, port}) => fs.writeFile(portFileFor(keyFile), `${port}\n`, {mode: 0o600})
+
+export const openSshShell = async ({host, keyFile, port = null}) => {
+  const [first, ...others] = port ? [port] : portsFor(keyFile)
+  try {
+    return await openAtPort({host, keyFile, port: first})
+  } catch (error) {
+    if (!others.length || error.cause?.code !== 'ECONNREFUSED') throw error
+    return openAtPort({host, keyFile, port: others[0]})
+  }
+}
+
+const portFileFor = (keyFile) => path.join(path.dirname(keyFile), 'ssh-port')
+
+const portsFor = (keyFile) => [...new Set([savedPort(keyFile), SSH_PORT].filter(Boolean))]
+
+const savedPort = (keyFile) => {
+  try {
+    const port = Number(readFileSync(portFileFor(keyFile), 'utf8'))
+    return Number.isInteger(port) && port > 0 && port < 65536 ? port : null
+  } catch {
+    return null
+  }
+}
+
+const openAtPort = async ({host, keyFile, port}) => {
   const target = {host, port, keyFile}
   const streams = new Set()
   const shell = {
@@ -40,10 +68,12 @@ export const openSshShell = async ({host, keyFile, port = SSH_PORT}) => {
       .catch(() => null),
     close: () => streams.forEach((stream) => stream.cut()),
   }
-  const {code, error} = await shell.run('true', {timeoutMs: CONNECT_TIMEOUT_MS})
+  const {code, output, error} = await shell.run('true',
+    {timeoutMs: CONNECT_TIMEOUT_MS + FIRST_COMMAND_MS}).catch((reason) => ({code: null, error: reason}))
   if (error?.code === 'host-key') throw error
   if (code !== 0) {
-    throw Object.assign(new Error(`SSH to ${host} failed.`), {code: 'connect', cause: error})
+    throw Object.assign(new Error(`SSH to ${host} failed.`), {code: 'connect', cause: error,
+      ...(!error && {exitCode: code, output})})
   }
   return shell
 }
@@ -136,17 +166,23 @@ const execute = async ({target, command, input, timeoutMs, timeoutMessage}) => {
     const client = new ssh2.Client()
     const chunks = []
     let exitCode = CONNECTION_FAILED
+    let isLoggedIn = false
     const finish = (settle) => {
       clearTimeout(timer)
       client.destroy()
       settle()
     }
-    const timer = setTimeout(() => finish(() => reject(new Error(timeoutMessage))), timeoutMs)
+    const timer = setTimeout(() => finish(() => reject(Object.assign(
+      new Error(timeoutMessage), {code: isLoggedIn ? COMMAND_HANGS : 'timeout'}))), timeoutMs)
     const fail = (error) => finish(() => resolve(connectionFailure({chunks,
       error: settings.refusal() || error})))
     client.on('error', fail)
     client.on('close', () => fail(new Error(`The SSH connection to ${target.host} closed.`)))
-    client.on('ready', () => client.exec(command, (error, channel) => {
+    client.on('ready', () => {
+      isLoggedIn = true
+      client.exec(command, takeOutput)
+    })
+    const takeOutput = (error, channel) => {
       if (error) return fail(error)
       channel.on('data', (data) => chunks.push(data))
       channel.stderr.resume()
@@ -155,7 +191,7 @@ const execute = async ({target, command, input, timeoutMs, timeoutMessage}) => {
       channel.on('close', () => finish(() => resolve({code: exitCode,
         output: Buffer.concat(chunks)})))
       channel.end(input)
-    }))
+    }
     client.connect(settings.options)
   })
 }

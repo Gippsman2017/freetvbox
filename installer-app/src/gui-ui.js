@@ -4,6 +4,7 @@ import {phaseOfLabel, stepLine} from '../../installer/src/phases.js'
 import {finishQuestion, PUT_BACK_QUESTION} from '../../installer/src/uninstall.js'
 import {eraseQuestion} from '../../installer/src/drive-setup.js'
 import {ERASE_ANYWAY_WORD, ERASE_WORD} from '../../installer/src/drive-words.js'
+import {REMOVE_KEEPS_QUESTION, REMOVE_QUESTION, removePrompt} from '../../installer/src/ssh-words.js'
 import {CODE_AGAIN_QUESTION, CODE_QUESTION} from '../../installer/src/computer-pairing.js'
 
 const codePrompt = (title) => ({kind: 'code', title,
@@ -15,6 +16,8 @@ const finishPrompt = (recordings) => ({kind: 'confirm', title: 'Finish the unins
     'cable in.', yesLabel: 'Finish the uninstall', noLabel: 'Not now'})
 
 const PROMPTS = {
+  [REMOVE_QUESTION]: removePrompt(REMOVE_QUESTION),
+  [REMOVE_KEEPS_QUESTION]: removePrompt(REMOVE_KEEPS_QUESTION),
   'Install Freetvbox on this box?': {preanswered: true},
   'Type "uninstall" to go on: ': {preanswered: null},
   'Uninstall?': {preanswered: true},
@@ -79,6 +82,7 @@ const QUESTION_REWRITES = [
 ]
 
 export const PROGRESS_MS = 200
+export const SSH_STOP = 'ssh-stop'
 
 export const createGuiUi = ({plan, emit, prompt, answers = null, now = Date.now, later = setTimeout,
   cancelLater = clearTimeout}) => {
@@ -214,6 +218,11 @@ export const createGuiUi = ({plan, emit, prompt, answers = null, now = Date.now,
     return Number.isInteger(picked) && picked >= 0 && picked < options.length ? picked : chosen
   }
 
+  const chooseAfterStop = async (page) => {
+    record(`? ${page.title}`)
+    return prompt({kind: SSH_STOP, page})
+  }
+
   const finish = () => {
     dropProgress()
     for (let index = Math.max(state.phase, 0); index < plan.phases.length; index++) {
@@ -253,6 +262,7 @@ export const createGuiUi = ({plan, emit, prompt, answers = null, now = Date.now,
     ask,
     confirm,
     choose,
+    chooseAfterStop,
     pause: async () => {},
     interactive: () => true,
     fail,

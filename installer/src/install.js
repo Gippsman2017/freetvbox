@@ -7,6 +7,8 @@ import {installedMemconfig, stripOurTokens, validateOriginal, fallbackAddressOf,
 import {randomPassword, sha512Crypt} from './passwords.js'
 import {loadBoxState, saveBoxState, boxDirectory, knownBoxes} from './state.js'
 import {openSshShell, knownHostsFileFor} from './ssh.js'
+import {connectOverSsh} from './ssh-check.js'
+import {boxRestarted, confirmOrAsk, isDecided, noReplyStop} from './ssh-stop.js'
 import {isSavedBox, openSilentBox, waitForSilentBox} from './silent-box.js'
 import {allowRestarts, forgetOldVersionCommand, forgetTrialCommand, holdRestarts}
   from './restart-hold.js'
@@ -27,6 +29,7 @@ import {boxAdminLogin} from './admin-login.js'
 import {showLoginReport} from './login-report.js'
 import {neighbourMac, passwordForBox} from './box-login.js'
 import {pairComputer} from './computer-pairing.js'
+import {SCAN_RECORD_FILE, measureCopies, scanRecord} from './channel-copies.js'
 import {findSignals, readSignal, readTogether} from './weak-channels.js'
 import {showProgress} from './search-progress.js'
 import {ensureSshKey} from './ssh-key.js'
@@ -36,7 +39,7 @@ import {boxLogLines} from './log-lines.js'
 import {redactSecrets} from './redact.js'
 import {checkIdentity, stopReason, trialRecordingProblem, trialFailureMessage} from './compat.js'
 import {compatFiles} from './payload.js'
-import {askBoxWith, readPlayerAt, remotePart, trialTvProblem, tryTv} from './trial-tv.js'
+import {askBoxWith, didTvWork, readPlayerAt, remotePart, trialTvProblem, tryTv} from './trial-tv.js'
 import {tidyComputerCopies} from './kept.js'
 import {askSources} from './ask-sources.js'
 import {bringAcross} from './bring-across.js'
@@ -189,9 +192,9 @@ const installConfirmed = async ({host, ui, options, payload, shell, facts, asses
   await ui.step('Restart the box', () => restartBox({shell}))
   const trialRun = {}
   const {address, session, summary} = await runFirstBoot({ui, facts, secrets, payload, options,
-    host, needsCommit, trial, trialRun, tvHold}).catch(async (error) => {
+    host, needsCommit, trial, trialRun, tvHold, assessment}).catch(async (error) => {
     await showLoginReport({error, shell: trialRun.session, ui})
-    if (!trial) throw error
+    if (!trial || isDecided(error)) throw error
     await tvHold.release()
     return failTrial({error, ui, facts, assessment, trialRun})
   })
@@ -238,7 +241,7 @@ export const finishOnBox = async ({ui, session, restart}) => {
 }
 
 const runFirstBoot = async ({ui: givenUi, facts, secrets, payload, options, host, needsCommit, trial,
-  trialRun, tvHold}) => {
+  trialRun, tvHold, assessment}) => {
   const ui = noteSteps({ui: givenUi, trialRun})
   const address = await ui.step('Wait for the box to come back on the network',
     () => waitForBox({mac: facts.mac, previousHost: host, phoenix: facts.phoenix,
@@ -264,18 +267,24 @@ const runFirstBoot = async ({ui: givenUi, facts, secrets, payload, options, host
   const login = await ui.step('Read the TVHeadend login from the box',
     () => boxAdminLogin({shell: session, mac: facts.mac, seconds: ADMIN_LOGIN_SECONDS}))
   Object.assign(secrets, {tvheadendPassword: login.password, loginSource: login.loginSource})
-  const confirm = () => ui.step('Confirm the boot settings once SSH works',
-    () => confirmBootSettings({shell: session, facts, address, keyFile: secrets.keyFile}))
+  const confirm = () => confirmWithHelp({ui, facts, address, secrets, trial, trialRun, tvHold,
+    assessment})
   if (needsCommit && !trial) await confirm()
   await ui.step('Set up voice search if the box has Bluetooth (downloads about 76 MB)',
     () => installVoiceKit({shell: session, source: updateSource,
       updateKeyHex: payload.home['update-key.pub']?.toString()}))
   const tvhUrl = `http://${address}:9981`
-  const {frequencies, weakFrequencies} = await ui.step('Find TV channels on each frequency (takes 2 to 5 minutes)',
+  const {frequencies, weakFrequencies, readings} = await ui.step('Find TV channels on each frequency (takes 2 to 5 minutes)',
     () => findMultiplexes({shell: session, address, region: options.region, tuners: facts.tuners,
       ui}))
-  const summary = await ui.step('Set up TVHeadend and scan channels',
-    () => setUpTvheadend({tvhUrl, frequencies, weakFrequencies, secrets, timezone, ui}))
+  const plan = frequencyPlan(options.region)
+  const {decisions, ...summary} = await ui.step('Set up TVHeadend and scan channels',
+    () => setUpTvheadend({tvhUrl, frequencies, weakFrequencies, secrets, timezone, ui,
+      measure: (copies) => measureCopies({tuners: facts.tuners || 1,
+        tunings: plan.filter(({frequency}) => copies.includes(frequency)),
+        readAll: (tunings) => readTogether({shell: session, tunings})})}))
+  await keepScanRecord({shell: session, record: scanRecord({at: Math.floor(Date.now() / 1000), plan,
+    readings, decisions})})
   const admin = () => tvh.createClient({url: tvhUrl, username: tvh.ADMIN_USERNAME,
     password: secrets.tvheadendPassword, loginSource: secrets.loginSource})
   if (trial || !options.skipRecordingTest) {
@@ -294,8 +303,75 @@ const runFirstBoot = async ({ui: givenUi, facts, secrets, payload, options, host
     summary.tv.forEach((part) => ui.info(partLine(part)))
   }})
   if (needsCommit && trial) await confirm()
-  return {address, session, summary: {...summary, alpine}}
+  return {address, session: trialRun.session, summary: {...summary, alpine}}
 }
+
+export const confirmWithHelp = ({ui, facts, address, secrets, trial, trialRun, tvHold, assessment,
+  check = {}}) =>
+  confirmOrAsk({
+    ui,
+    keepsTv: trial,
+    tvWorked: didTvWork(trialRun.parts),
+    returnsToFreetvbox: hasOurTokens(facts.environment.MEMCONFIG || ''),
+    canDelete: isDeletable(facts),
+    confirm: () => ui.step('Confirm the boot settings once SSH works',
+      () => confirmBootSettings({shell: trialRun.session, facts, address, keyFile: secrets.keyFile, ...check,
+        renewKey: () => installSshKey({shell: trialRun.session, secrets}),
+        onSecondPort: (lines) => lines.forEach((line) => ui.note?.(line)),
+        onRepair: () => ui.note?.('SSH did not connect. The box starts its SSH program again.')})),
+    onStop: async (stop) => {
+      await reportSshStop({ui, stop, facts, assessment, trial, trialRun})
+      if (trial) await tvHold.release()
+    },
+    resume: async () => {
+      await reconnectIfNeeded({ui, address, secrets, trialRun, tvHold})
+      if (!trial) return
+      await tvHold.hold()
+      tvHold.beatAt(address)
+    },
+    remove: async () => {
+      await reconnectIfNeeded({ui, address, secrets, trialRun, tvHold})
+      return ui.step('Put the box back to Service Mode with the Fetch software',
+        () => revertTrial({shell: trialRun.session, facts}))
+    },
+  })
+
+const reportSshStop = async ({ui, stop, facts, assessment, trial, trialRun}) => {
+  const {parts} = trialRun
+  const session = stop.sshCause === 'no-reply' ? null : trialRun.session
+  stop.sshLines.forEach((line) => ui.note?.(line))
+  if (trialRun.sshCause === stop.sshCause) return
+  trialRun.sshCause = stop.sshCause
+  if (trial) {
+    await saveTrialResult({mac: facts.mac, fingerprint: assessment.fingerprint,
+      trial: {result: 'stopped', reason: stop.message, failedPart: 'SSH', parts}})
+  }
+  const file = await reportFailure({shell: session, ui, assessment, failedPart: 'SSH',
+    reason: `${stop.sshCause}: ${stop.message}`, parts, ssh: stop.sshLines})
+  if (file) ui.info(`The report is saved in ${file}.`)
+}
+
+export const reconnectIfNeeded = async ({ui, address, secrets, trialRun, tvHold,
+  connect = connectToBox}) => {
+  if (await stillRuns(trialRun.session).catch(() => false)) return
+  trialRun.session.close?.()
+  const session = await ui.step(`Reconnect at ${address}`,
+    () => connect({host: address, password: secrets.rootPassword})).catch((error) => {
+    throw noReplyStop(error)
+  })
+  trialRun.session = session
+  tvHold.useShell(session)
+  if (!await stillRuns(session).catch(() => false)) throw boxRestarted()
+}
+
+const stillRuns = async (shell) => {
+  const {output} = await shell.run(`[ -f ${BOOT_COMMITTED} ] && echo STILL_RUNNING`,
+    {timeoutMs: STILL_RUNS_MS})
+  return /STILL_RUNNING/.test(output)
+}
+
+const BOOT_COMMITTED = '/tmp/.freetvbox-boot-committed'
+const STILL_RUNS_MS = 10000
 
 const noteSteps = ({ui, trialRun}) => Object.assign(Object.create(ui), {
   step: (name, work) => {
@@ -402,9 +478,7 @@ export const revertTrial = async ({shell, facts}) => {
   if (values.MEMCONFIG !== facts.original) {
     await box.writeEnvironmentValue({shell, name: 'MEMCONFIG', value: facts.original})
   }
-  const removable = !facts.installed && !facts.legacyHome && !facts.legacyData &&
-    !facts.dataExisted && !facts.homeExisted
-  const removed = removable
+  const removed = isDeletable(facts)
     ? await shell.run(removeTrialFilesCommand({dataDir: box.DATA_DIR, installDir: box.INSTALL_DIR}),
       {timeoutMs: 120000})
     : {output: ''}
@@ -412,6 +486,9 @@ export const revertTrial = async ({shell, facts}) => {
   shell.close?.()
   return {filesRemoved: /TRIAL_FILES_REMOVED/.test(removed.output)}
 }
+
+const isDeletable = (facts) => !facts.installed && !facts.legacyHome && !facts.legacyData &&
+  !facts.dataExisted && !facts.homeExisted
 
 export const findBoxAgain = async ({mac, addresses, seconds = 60}) => {
   const deadline = Date.now() + seconds * 1000
@@ -574,10 +651,11 @@ const noLoginAccepted = ({installed, keyRefused, cause, ui}) => {
   const pairable = keyRefused || cause.code === 'auth' || !canPair({installed, ui})
   return pairable
     ? withAdvice(Object.assign(new Error('The box did not accept a login from this computer.'),
-      {code: 'auth', cause}), 'Run this command in a terminal window with the TV on to ' +
+      {code: 'auth', keyRefused, cause}), 'Run this command in a terminal window with the TV on to ' +
       'pair this computer with a code from the TV.')
     : withAdvice(Object.assign(new Error('The box runs Freetvbox, but it did not answer this ' +
-      'computer over SSH.'), {code: 'ssh', cause}), 'Wait 2 minutes, then try again.')
+      'computer over SSH.'), {code: 'ssh', cause}), 'Wait 2 minutes, then try again. If it stops here ' +
+      'again, switch the box off and on at the wall.')
 }
 
 const canPair = ({installed, ui}) => Boolean(installed?.mac && ui?.interactive?.())
@@ -623,20 +701,12 @@ export const checkBox = async ({shell, onReadingDrive, inspect = inspectDrive}) 
   const identity = await requireFetchMighty({shell, environment: environment.values,
     tuners: described.tuners})
   const storage = await box.checkStorage(shell)
+  const original = await requireMemorySetting({shell, described, environment})
   const phoenix = await findPhoenixSigns({shell, environment: environment.values})
-  if (!storage.ok) storage.drive = await driveToSetUp({shell, storage, phoenix, onReadingDrive, inspect})
+  if (!storage.ok) storage.drive = await driveToSetUp({shell, storage, phoenix, onReadingDrive, inspect,
+    isInstalled: described.installed})
   const home = await box.checkPersistentHome(shell)
   if (!home.ok) throw new Error('The box\'s settings partition (/root) is not writable.')
-  const saved = await loadBoxState(described.mac)
-  const original = saved?.originalMemconfig || await originalOnBox(shell) ||
-    stripOurTokens(environment.values.MEMCONFIG || '')
-  const isOlder = !original && areOlderCopies(environment.copies) &&
-    await canGoBackToFetch({shell, found: described})
-  if (!environment.copiesMatch && !isOlder) throw differentCopies(environment)
-  const problem = validateOriginal(original)
-  if (problem) {
-    throw await memorySettingStop({shell, problem, olderBox: isOlder ? {mac: described.mac} : null})
-  }
   const fetchTimezone = await readFetchTimezone({shell})
   const existing = await shell.run(`[ -e ${box.DATA_DIR} ] && echo DATA; ` +
     `[ -e ${box.INSTALL_DIR} ] && echo HOME; true`)
@@ -645,10 +715,23 @@ export const checkBox = async ({shell, onReadingDrive, inspect = inspectDrive}) 
     homeExisted: /HOME/.test(existing.output)}
 }
 
-export const driveToSetUp = async ({shell, storage, phoenix, onReadingDrive, inspect}) => {
+const requireMemorySetting = async ({shell, described, environment}) => {
+  const saved = await loadBoxState(described.mac)
+  const original = saved?.originalMemconfig || await originalOnBox(shell) ||
+    stripOurTokens(environment.values.MEMCONFIG || '')
+  const isOlder = !original && areOlderCopies(environment.copies) &&
+    await canGoBackToFetch({shell, found: described})
+  if (!environment.copiesMatch && !isOlder) throw differentCopies(environment)
+  const problem = validateOriginal(original)
+  if (!problem) return original
+  throw await memorySettingStop({shell, problem, olderBox: isOlder ? {mac: described.mac} : null})
+}
+
+export const driveToSetUp = async ({shell, storage, phoenix, onReadingDrive, inspect,
+  isInstalled = false}) => {
   const canPrepare = ['no-drive', 'unfinished-drive'].includes(storage.reason)
   if (canPrepare) return inspect({shell, onReading: onReadingDrive})
-  if (storage.reason !== 'mount-failed') throw storageProblem({storage, phoenix})
+  if (storage.reason !== 'mount-failed') throw storageProblem({storage, phoenix, isInstalled})
   return inspect({shell, onReading: onReadingDrive}).catch((error) => {
     throw UNCLEAR_DRIVE.includes(error.code) ? storageProblem({storage, phoenix}) : error
   })
@@ -679,11 +762,15 @@ export const olderBoxAdvice = ({host = '<address>'} = {}) => 'Nothing was change
   'Fetch may add the setting, but this is untested. To start the Fetch software again, run ' +
   `"freetvbox start-fetch ${host}". The command then lists the next steps.`
 
-const storageProblem = ({storage, phoenix}) => storage.reason === 'full'
+const storageProblem = ({storage, phoenix, isInstalled = false}) => storage.reason === 'full'
   ? withAdvice(new Error(`The hard drive has only ${storage.freeGb.toFixed(1)} GB free; at least ` +
-    `${box.MIN_FREE_GB} GB is needed.`), fullDriveAdvice({phoenix}))
+    `${box.MIN_FREE_GB} GB is needed.`),
+    isInstalled && storage.oldRecordings ? CLEAR_FETCH_ADVICE : fullDriveAdvice({phoenix}))
   : Object.assign(withAdvice(new Error('The internal hard drive could not be mounted.'),
     `The drive may be failing. Guide: ${DRIVE_GUIDE}`), {code: 'drive-mount-failed'})
+
+export const CLEAR_FETCH_ADVICE = 'To delete the old Fetch recordings, run ' +
+  '"freetvbox delete-fetch-recordings <address>". Then run install again.'
 
 export const fullDriveAdvice = ({phoenix} = {}) => phoenix?.recordings
   ? 'Old Fetch recordings live in /tmp/sda1/PVR, and PhoenixDVR recordings in ' +
@@ -921,19 +1008,9 @@ const removeOldNames = async ({shell}) => {
 }
 
 export const confirmBootSettings = async ({shell, facts, address, keyFile, openSsh = openSshShell,
-  tries = 36, pauseMs = 5000}) => {
-  if (keyFile) await waitForSsh({host: address, keyFile, openSsh, tries, pauseMs})
+  ...repair}) => {
+  if (keyFile) await connectOverSsh({shell, host: address, keyFile, openSsh, ...repair})
   await commitBootSettings({shell, facts})
-}
-
-const waitForSsh = async ({host, keyFile, openSsh, tries, pauseMs}) => {
-  for (let attempt = 1; attempt <= tries; attempt++) {
-    const ssh = await openSsh({host, keyFile}).catch(() => null)
-    if (ssh) return ssh.close()
-    if (attempt < tries) await sleep(pauseMs)
-  }
-  throw withAdvice(new Error('No SSH reply from the box, so the boot settings are not confirmed.'),
-    'Telnet stays open until the install confirms the boot settings. Run install again.')
 }
 
 const commitBootSettings = async ({shell, facts}) => {
@@ -966,10 +1043,25 @@ const startAlpine = async ({shell, address}) => {
   await tvh.waitForTvheadend({client: tvh.createClient({url: `http://${address}:9981`})})
 }
 
+const keepScanRecord = ({shell, record}) => shell.upload({path: SCAN_RECORD_FILE,
+  data: Buffer.from(JSON.stringify(record))}).catch(() => {})
+
 const findMultiplexes = async ({shell, address, region, tuners, ui}) => {
+  const readings = new Map()
+  const note = ({frequency, locked, strength, errors}) => {
+    if (locked || !readings.has(frequency)) readings.set(frequency, {locked, strength, errors})
+  }
   const {frequencies, weakFrequencies, unchecked, tunersFailed} = await findSignals({plan: frequencyPlan(region),
-    tuners, readAll: (tunings) => readTogether({shell, tunings}),
-    read: ({frequency, bandwidth}) => readSignal({shell, address, frequency, bandwidth}),
+    tuners, readAll: async (tunings) => {
+      const replies = await readTogether({shell, tunings})
+      replies.forEach(note)
+      return replies
+    },
+    read: async ({frequency, bandwidth}) => {
+      const signal = await readSignal({shell, address, frequency, bandwidth})
+      if (!signal.busy) note({frequency, ...signal})
+      return signal
+    },
     onProgress: (progress) => showProgress({ui, event: {kind: 'signal-search', ...progress}})})
   if (unchecked.length) {
     throw withAdvice(new Error('The tuners were busy, so the channel search could not finish.'),
@@ -983,22 +1075,22 @@ const findMultiplexes = async ({shell, address, region, tuners, ui}) => {
     throw withAdvice(new Error('No TV signal on any frequency.'),
       'Check the aerial cable is plugged into the box\'s RF IN socket, then run install again.')
   }
-  return {frequencies, weakFrequencies}
+  return {frequencies, weakFrequencies, readings}
 }
 
 export const setUpTvheadend = async ({tvhUrl, frequencies, weakFrequencies = [], secrets, timezone,
-  ui}) => {
+  ui, measure}) => {
   const client = tvh.createClient({url: tvhUrl, username: tvh.ADMIN_USERNAME,
     password: secrets.tvheadendPassword, loginSource: secrets.loginSource})
   await tvh.configureBasics({client, timezone})
   const network = await tvh.ensureNetwork({client, freetvboxdUrl: 'http://127.0.0.1:9990', frequencies})
   const muxes = await tvh.scanUntilDone({client, networkUuid: network.uuid, weakFrequencies,
     onProgress: (progress) => showProgress({ui, event: {kind: 'channels', ...progress}})})
-  const settled = await tvh.settleMuxes({client, muxes, weakFrequencies})
+  const settled = await tvh.settleMuxes({client, muxes, weakFrequencies, measure})
   const channels = await tvh.mapChannels({client})
   await tvh.waitForNumbers({client, networkUuid: network.uuid})
   return {multiplexes: settled.kept.length, removedDuplicates: settled.removed, channels,
-    weakGroups: settled.weakGroups}
+    weakGroups: settled.weakGroups, decisions: settled.decisions}
 }
 
 const readerShell = async ({session, address, secrets}) => secrets.keyFile

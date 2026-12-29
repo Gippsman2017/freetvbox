@@ -20,6 +20,9 @@ main() {
   test_failed_trial_goes_back_with_kids_menu_on
   test_apply_saves_the_abilities_of_the_running_release
   test_full_disk_keeps_a_complete_version
+  test_locked_file_stops_the_update_with_the_old_files
+  test_locked_file_does_not_keep_a_trial_open
+  test_go_back_to_an_own_version_name
   test_power_cuts
   [ $failures = 0 ] || { echo "update_runner_test: $failures failures"; exit 1; }
   echo "update_runner_test: all passed"
@@ -240,6 +243,70 @@ test_full_disk_keeps_a_complete_version() {
   update data-ready
   expect "$(cat $root/data/freetvboxd $root/data/freetvbox-web)" "freetvboxd bweb b" \
     "full disk: the trial goes back once there is space"
+}
+
+test_locked_file_stops_the_update_with_the_old_files() {
+  setup
+  installed freetvboxd "freetvboxd b"
+  installed start-alpine.sh "echo own"
+  installed watchdog.sh "echo b"
+  release freetvboxd "freetvboxd c"
+  release start-alpine.sh "echo c"
+  release watchdog.sh "echo c"
+  echo c > $root/data/update/next/version
+  lock_file start-alpine.sh
+  update apply c b
+  expect $? 1 "locked file: the update is refused"
+  expect "$(cat $root/data/freetvboxd $root/data/start-alpine.sh $root/data/watchdog.sh)" \
+    "freetvboxd becho ownecho b" "locked file: every old file is back"
+  expect "$(cat $root/reboots 2> /dev/null)" "" "locked file: no reboot"
+  expect "$(cat $root/home/update/failures)" "c 1" "locked file: the failure is counted"
+  expect "$(ls $root/data/*.new $root/home/update/trial* $root/home/update/attempts 2> /dev/null)" "" \
+    "locked file: no trial and no staged file is left"
+  rm $root/bin/mv
+  update apply c b
+  expect $? 0 "unlocked file: the next try installs"
+  expect "$(cat $root/data/freetvboxd $root/data/start-alpine.sh)" "freetvboxd cecho c" \
+    "unlocked file: new files"
+}
+
+test_locked_file_does_not_keep_a_trial_open() {
+  short_boot_setup
+  installed start-alpine.sh "echo own"
+  saved start-alpine.sh "echo own"
+  echo c > $root/home/update/trial
+  echo 1 > $root/home/update/attempts
+  lock_file start-alpine.sh
+  update boot
+  update data-ready
+  expect "$(cat $root/data/freetvboxd)" "freetvboxd b" "locked file, bad start: goes back"
+  expect "$(test -e $root/home/update/trial && echo open)" "" "locked file, bad start: trial ended"
+  short_boot_setup
+  installed start-alpine.sh "echo c"
+  saved start-alpine.sh "echo b"
+  echo c > $root/home/update/trial
+  echo 1 > $root/home/update/attempts
+  lock_file start-alpine.sh
+  update boot
+  update data-ready
+  expect "$(test -e $root/home/update/trial && echo open)" open \
+    "locked new file, bad start: tries again at the next boot"
+}
+
+test_go_back_to_an_own_version_name() {
+  setup
+  installed freetvboxd "freetvboxd c"
+  saved freetvboxd "own"
+  echo "custom 1.0.13" > $root/data/update/previous/version
+  update revert c
+  expect $? 0 "own version name: goes back"
+  expect "$(cat $root/data/freetvboxd)" own "own version name: own file is back"
+}
+
+lock_file() {
+  printf '#!/bin/sh\nfor to; do :; done\n[ "$to" = %s ] && exit 1\nexec %s "$@"\n' \
+    "$root/data/$1" "$(command -v mv)" > $root/bin/mv
+  chmod 755 $root/bin/mv
 }
 
 test_power_cuts() {

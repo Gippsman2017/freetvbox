@@ -27,6 +27,7 @@
 
 static struct signal_check_hooks hooks;
 static pthread_mutex_t table_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t names_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct signal_table table;
 static struct ui_signal_group groups[UI_SIGNAL_GROUPS];
 static int group_count;
@@ -38,6 +39,7 @@ static void check_every_group(void);
 static int read_moments_ago(const struct ui_signal_group *group);
 static void note_sample(uint32_t frequency_hz, unsigned errors);
 static int read_names(void);
+static int read_names_alone(void);
 static int channels_by_frequency(struct signal_channel *out, int limit);
 static uint32_t frequency_of(const cJSON *muxes, const char *uuid);
 static void name_service(const cJSON *service, const cJSON *channels, struct signal_channel *out);
@@ -71,6 +73,32 @@ void signal_check_note_errors(uint32_t frequency_hz, unsigned errors) {
   pthread_mutex_lock(&table_lock);
   signal_table_note_errors(&table, frequency_hz, errors, monotonic_ms());
   pthread_mutex_unlock(&table_lock);
+}
+
+int signal_check_errors_last_hour(uint32_t frequency_hz) {
+  struct ui_signal_group group = {.frequency_hz = frequency_hz};
+  pthread_mutex_lock(&table_lock);
+  signal_table_fill(&table, &group, monotonic_ms());
+  pthread_mutex_unlock(&table_lock);
+  return group.errors;
+}
+
+void signal_check_name_errors(char *out, size_t size) {
+  static struct ui_signal now;
+  if (read_names()) {
+    snprintf(out, size, "%s", "");
+    return;
+  }
+  signal_check_copy(&now);
+  const char *names[2] = {"", ""};
+  int count = 0;
+  for (int i = 0; i < now.count; i++) {
+    if (now.groups[i].errors < UI_SIGNAL_MANY_ERRORS) continue;
+    if (count < 2) names[count] = now.groups[i].name;
+    count++;
+  }
+  if (count > 2) snprintf(out, size, "%d channel groups", count);
+  else snprintf(out, size, "%.24s%s%.24s", names[0], count == 2 ? " and " : "", names[1]);
 }
 
 void signal_check_copy(struct ui_signal *signal) {
@@ -174,6 +202,13 @@ static void note_sample(uint32_t frequency_hz, unsigned errors) {
 }
 
 static int read_names(void) {
+  pthread_mutex_lock(&names_lock);
+  const int failed = read_names_alone();
+  pthread_mutex_unlock(&names_lock);
+  return failed;
+}
+
+static int read_names_alone(void) {
   static struct signal_channel channels[CHANNEL_LIMIT];
   static struct ui_signal_group fresh[UI_SIGNAL_GROUPS];
   const int count = channels_by_frequency(channels, CHANNEL_LIMIT);

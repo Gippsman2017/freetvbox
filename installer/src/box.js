@@ -81,12 +81,13 @@ export const describeBox = async (shell) => {
   }
 }
 
-export const checkStorage = async (shell) => {
+export const checkStorage = async (shell, {canMount = true} = {}) => {
   const {output: blocks} = await shell.run('[ -b /dev/sda1 ] && echo present || echo missing')
   const isPartition = blocks === 'present'
   if (!isPartition && !await isWholeDisk(shell)) return {ok: false, reason: 'no-drive'}
   const device = isPartition ? '/dev/sda1' : '/dev/sda'
   const {output: mounts} = await shell.run(`grep ' ${MOUNT_POINT} ' /proc/mounts | head -1 | cut -d' ' -f3`)
+  if (!mounts && !canMount) return {ok: false, reason: 'not-mounted', device}
   if (!mounts) {
     if (isPartition && await isUnfinished(shell)) return {ok: false, reason: 'unfinished-drive'}
     const {code} = await shell.run(`mkdir -p ${MOUNT_POINT} && mount -t xfs ${device} ${MOUNT_POINT}`)

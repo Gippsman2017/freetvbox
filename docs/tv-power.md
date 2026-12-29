@@ -11,17 +11,18 @@ The Power button on the Fetch remote can turn the TV on and off along with the b
 
 Every brand has its own name for HDMI-CEC. Look for it in the TV's settings, usually under system, HDMI or external devices, and turn it on.
 
-| Brand     | Look for                                                  |
-| --------- | --------------------------------------------------------- |
-| Panasonic | VIERA Link (HDAVI Control). Turn on Power on Link as well |
-| LG        | SimpLink                                                  |
-| Samsung   | Anynet+                                                   |
-| Sony      | BRAVIA Sync, and its options to turn devices on and off   |
-| Philips   | EasyLink                                                  |
-| Sharp     | AQUOS LINK                                                |
-| Toshiba   | CE-Link or Regza Link                                     |
+| Brand     | Look for                                                    |
+| --------- | ----------------------------------------------------------- |
+| Panasonic | VIERA Link (HDAVI Control). Turn on Power on Link as well   |
+| LG        | SimpLink                                                    |
+| Samsung   | Anynet+                                                     |
+| Sony      | BRAVIA Sync, and its options to turn devices on and off     |
+| Philips   | EasyLink                                                    |
+| Sharp     | AQUOS LINK                                                  |
+| Toshiba   | CE-Link or Regza Link                                       |
+| Bauhn     | HDMI CEC Control, in Settings on the TV. It was off on mine |
 
-I've only tried this on a Panasonic. The other names come from the brands themselves, and the menus change from model to model.
+I've tried this on a Panasonic and a Bauhn. The other names come from the brands themselves, and the menus change from model to model.
 
 ## Turning on and off
 
@@ -30,6 +31,8 @@ Press Power and the box goes to standby and the TV turns off. Press any button e
 You can plug the TV in after the box has started, or swap it for another one. The box picks up the new TV by itself, so there's no need to restart it.
 
 Recordings carry on in standby, so you never have to leave the TV on for them.
+
+The light on the front of my box is red in standby, and no light shows while the box is on, unless it's recording. See [Recording light](/recordings#recording-light).
 
 ## Power settings
 

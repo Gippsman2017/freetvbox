@@ -2,12 +2,15 @@ import {withoutSecrets} from '../../installer/src/safe-text.js'
 import {regionForTimeZone} from '../../installer/src/regions.js'
 import {packagesNotice} from '../../installer/src/finish-words.js'
 import {weakChannelsNotice} from '../../installer/src/weak-channels.js'
+import fs from 'node:fs/promises'
 import path from 'node:path'
+import {inCodeBlock} from '../../installer/src/report-text.js'
 import {createReach} from './reach-controller.js'
-import {createGuiUi} from './gui-ui.js'
+import {createGuiUi, SSH_STOP} from './gui-ui.js'
 import {choiceWords, NO_RUN_LOG, withRunLog} from '../../installer/src/run-log.js'
+import {describeReportFailure} from './report-words.js'
 import {BUG_REPORT, describeFailure, markExact} from './advice.js'
-import {drivePlan, erasePlan, installPlan, uninstallPlan, finishPlan, followPlan, bringInPlan, FOLLOW_LABEL,
+import {clearFetchPlan, drivePlan, erasePlan, installPlan, uninstallPlan, finishPlan, followPlan, bringInPlan, FOLLOW_LABEL,
   FETCH_LABEL}
   from '../../installer/src/phases.js'
 import {UNINSTALL_LOST, NOT_RESTARTED} from '../../installer/src/uninstall.js'
@@ -15,6 +18,8 @@ import {CHECK_AGAIN_MS, NO_REPLY_MS} from '../../installer/src/follow-uninstall.
 import {anotherBox, sameMac} from '../../installer/src/same-box.js'
 import {withAdvice} from '../../installer/src/ui.js'
 import {READING_DRIVE, TRIAL_FAILED, TRIAL_REVERTED} from '../../installer/src/install.js'
+import {BOX_RESTARTED, FREETVBOX_REMOVED, NOT_REMOVED} from '../../installer/src/ssh-stop.js'
+import {SSH_STOPPED} from '../../installer/src/ssh-check.js'
 import {NO_CODE} from '../../installer/src/computer-pairing.js'
 import {shortProblemOf} from '../../installer/src/drive-setup.js'
 import {DRIVE_GUIDE, dataLine, eraseAdvice, eraseWarning, eraseWordFor, isDoubtful} from '../../installer/src/drive-words.js'
@@ -24,7 +29,8 @@ import {plainWords} from '../../installer/src/reach-words.js'
 import {SETTINGS_CHANGED} from '../../installer/src/fetch-return.js'
 import {NO_SOURCES, fileSource} from '../../installer/src/install-choices.js'
 import {readBackupFile} from '../../installer/src/backup-file.js'
-import {answersFor, answersOf, chosenInstall, installsIn, isInstallKey} from '../../installer/src/source-choice.js'
+import {answersFor, answersOf, chosenInstall, installsIn, isInstallKey, onlyAgreed} from '../../installer/src/source-choice.js'
+import {otherFetchLine, spaceWords} from '../../installer/src/clear-fetch-words.js'
 import {cameBackOf} from '../../installer/src/came-back.js'
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
@@ -36,11 +42,12 @@ export const createController = ({core, appVersion, emit, platform = process.pla
   const prompts = new Map()
   const state = {running: false, nextPrompt: 1, last: null, backup: null, backupFile: null, backupMac: null,
     canCarryOn: false, stickAllowedOn: null, isWaitStopped: false, drive: null, sources: null,
-    check: null}
+    check: null, reading: null, reportText: null, sshPrompt: null}
 
   const prompt = (question) => new Promise((resolve) => {
     const id = state.nextPrompt++
     prompts.set(id, resolve)
+    if (question.kind === SSH_STOP) state.sshPrompt = id
     emit({type: 'prompt', id, ...question})
   })
 
@@ -48,6 +55,7 @@ export const createController = ({core, appVersion, emit, platform = process.pla
     const resolve = prompts.get(id)
     if (!resolve) return {error: 'unknown-prompt'}
     prompts.delete(id)
+    if (state.sshPrompt === id) state.sshPrompt = null
     resolve(answer ?? null)
     return {}
   }
@@ -168,6 +176,44 @@ export const createController = ({core, appVersion, emit, platform = process.pla
     }
   }
 
+  const readReport = ({host, mac}) => {
+    if (state.running) return {error: {message: 'The installer is already working on a box.'}}
+    if (state.reading?.host === host) return state.reading.reply
+    const reading = {host, reply: runLog.run({name: 'report', work: () => readReportOf({host, mac})})
+      .finally(() => {
+        if (state.reading === reading) state.reading = null
+      })}
+    state.reading = reading
+    return reading.reply
+  }
+
+  const readReportOf = async ({host, mac}) => {
+    try {
+      const {text, isShort = false} = await core.readBoxReport({mac, host: await resolveHost({core, host, mac})})
+      state.reportText = text
+      return {text, isShort}
+    } catch (error) {
+      runLog.note(`the report stopped: ${withoutSecrets(error.message)}`)
+      return {error: describeReportFailure(error)}
+    }
+  }
+
+  const copyReport = () => {
+    if (state.reportText) writeClipboard(inCodeBlock(state.reportText))
+    return {}
+  }
+
+  const saveReport = async ({file}) => {
+    if (!file || !state.reportText) return {}
+    try {
+      await fs.writeFile(file, `${state.reportText}\n`)
+      return {saved: {name: path.basename(file), folder: path.basename(path.dirname(file))}}
+    } catch (error) {
+      runLog.note(`the report file was not written: ${error.code ?? 'unknown'}`)
+      return {isNotSaved: true}
+    }
+  }
+
   const goBackToFetch = (args) => state.running
     ? {error: {message: 'The installer is already working on a box.'}}
     : runLog.run({name: BACK_TO_FETCH, work: () => startFetchAgain(args)})
@@ -250,7 +296,7 @@ export const createController = ({core, appVersion, emit, platform = process.pla
     const failed = state.last
     state.last = {host, action, ui, failure: null}
     try {
-      if (!['follow', 'bring-in', 'drive', 'erase-drive'].includes(action)) {
+      if (!['follow', 'bring-in', 'clear-fetch', 'drive', 'erase-drive'].includes(action)) {
         await noteInstall({action, mac, answers, isCarryingOn})
       }
       const target = task.staysPut ? host : await resolveHost({core, host, mac})
@@ -279,7 +325,7 @@ export const createController = ({core, appVersion, emit, platform = process.pla
       noteBoxDetails(error)
       state.last.failure = failure
       const isUntouched = INSTALLS.includes(action) && ui.phase() < 1 && !state.canCarryOn
-      if (isUntouched) await core.forgetUnfinishedInstall(mac)
+      if (isUntouched || codeOf(error) === FREETVBOX_REMOVED) await core.forgetUnfinishedInstall(mac)
       ui.fail(failure)
       return {error: failure, ...(codeOf(error) === NOT_RESTARTED && {retry: 'follow'}),
         ...(TRIALS[codeOf(error)] && {trial: TRIALS[codeOf(error)]})}
@@ -302,9 +348,10 @@ export const createController = ({core, appVersion, emit, platform = process.pla
   }
 
   return {findBoxes, connect, checkBox, goBackToFetch, readFacts, cleanUpReturned, chooseBackup,
-    deleteKept, run, stopWaiting,
+    deleteKept, readReport, copyReport, saveReport, run, stopWaiting,
     answerPrompt, details, hasNearbyBox, leftoverAddress, reach, findHidden, cancelReach,
     isRunning: () => state.running,
+    isOnSshPage: () => state.sshPrompt !== null,
     runningAction: () => (state.running ? state.last?.action ?? null : null),
     runningStep: () => state.last?.ui.phase() ?? 0}
 }
@@ -335,7 +382,7 @@ const stillThere = ({answers, sources, chosenId}) => {
   const isSame = ({id, key}) => chosenId ? id === chosenId : key === answers.source
   const install = sources.isSettled ? null : installsIn(sources).find(isSame)
   const source = isInstallKey(answers.source) ? install?.key ?? 'fresh' : answers.source
-  return answersFor({sources, source, ticks: answers})
+  return answersFor({sources, source, ticks: onlyAgreed(answers)})
 }
 
 const installWith = async ({core, ui, state, host, mac, chosen}) => {
@@ -427,6 +474,12 @@ const bringIn = async ({core, ui, state, host, mac, answers, isCarryingOn}) => {
   return {across: cameBackOf({across}), autoPicks: ui.autoPicks()}
 }
 
+const clearFetch = async ({core, ui, host, mac, typed}) => {
+  const {recordings = 0, bytes = 0, staysBytes, freeKb} = await core.clearFetchOnBox({host, mac, ui, typed: typed ?? ''})
+  return {recordings, freed: spaceWords(bytes), free: spaceWords(freeKb * 1024),
+    stays: otherFetchLine({staysBytes})}
+}
+
 const UPDATE_TASK = {plan: installPlan, work: updateBox, picksAlone: true}
 
 const TASKS = {
@@ -436,6 +489,7 @@ const TASKS = {
   update: UPDATE_TASK,
   repair: UPDATE_TASK,
   'bring-in': {plan: bringInPlan, work: bringIn, picksAlone: true},
+  'clear-fetch': {plan: clearFetchPlan, work: clearFetch},
   uninstall: {plan: uninstallPlan, work: uninstallBox},
   finish: {plan: finishPlan, work: finishUninstall, staysPut: true},
   follow: {plan: followPlan, work: followBox, staysPut: true}
@@ -444,7 +498,9 @@ const TASKS = {
 export const ACTIONS = Object.keys(TASKS)
 
 const BACK_TO_FETCH = 'back-to-fetch'
-const TRIALS = {[TRIAL_REVERTED]: 'reverted', [TRIAL_FAILED]: 'failed'}
+const TRIALS = {[TRIAL_REVERTED]: 'reverted', [TRIAL_FAILED]: 'failed', [SSH_STOPPED]: 'kept',
+  [FREETVBOX_REMOVED]: 'removed', [BOX_RESTARTED]: 'failed',
+  [NOT_REMOVED]: 'failed'}
 
 const BACK_TO_FETCH_QUESTION = {kind: 'confirm', title: 'Go back to the Fetch software?',
   detail: 'The box restarts and starts the Fetch software. Your Fetch recordings stay on it.',

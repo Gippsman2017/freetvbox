@@ -29,12 +29,18 @@ Lots of channels come in both HD and SD. If you don't want to see them twice, ch
 
 ## Scan for channels
 
-If a channel is missing, or you've moved house, or the channels in your area have changed, scan again:
+If a channel is missing or keeps breaking up, or you've moved house, or the channels in your area have changed, scan again:
 
 1. Open Settings › Channels › Add channels › Scan for channels.
 2. Choose Scan now.
 
-It takes about 5 minutes, and you can't scan while something is recording or about to start. A scan only adds channels. It never removes any, so your favourites and series recordings are safe, and a channel that has closed down stays in the list until you hide it.
+It takes 7 to 15 minutes, and you can't scan while something is recording or about to start. A scan keeps your channels, so your favourites and series recordings are safe, and a channel that has closed down stays in the list until you hide it.
+
+### Channels that break up
+
+In some places your aerial can pick up the same channels from two transmitters. If some channels break up or show "no signal" while the others are fine, choose Scan now again. The scan compares the two, and if one is clearly stronger, your channels switch to it. Their numbers, your favourites and the recordings you've planned stay as they are. If a channel was in the list twice because of the two transmitters, one of them goes, unless both have favourites or planned recordings.
+
+If it says that not all signals were compared, scan again. If the scan finds no stronger signal, it says so. [Check the aerial and its cable](/troubleshooting#channels-are-missing-or-break-up) next.
 
 ### Weak channels
 

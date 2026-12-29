@@ -73,6 +73,7 @@ static const uint8_t panasonic_capabilities[] = {
 
 static int addresses_plausible(const uint8_t addresses[2], uint8_t own_logical);
 static enum cec_tv_power tv_power_of(const struct cec_box *box, const struct cec_frame *frame);
+static int shows_tv_in_use(const struct cec_frame *frame);
 static enum cec_tv_power reported_power(uint8_t power, enum cec_tv_power before);
 static int names_box(const struct cec_box *box, const struct cec_frame *frame, unsigned at);
 static int add_reply(struct cec_reply *out, int used, struct cec_reply reply);
@@ -280,6 +281,7 @@ static enum cec_tv_power tv_power_of(const struct cec_box *box, const struct cec
   if (frame->opcode == CEC_REPORT_POWER_STATUS && frame->operand_count >= 1) {
     return reported_power(frame->operands[0], box->tv_power);
   }
+  if (box->tv_power == CEC_TV_POWER_STANDBY && shows_tv_in_use(frame)) return CEC_TV_POWER_UNKNOWN;
   if (!is_panasonic_vendor_command(frame)) return box->tv_power;
   const uint8_t command = frame->operands[3];
   const uint8_t detail = frame->operand_count >= 5 ? frame->operands[4] : 0xff;
@@ -287,6 +289,19 @@ static enum cec_tv_power tv_power_of(const struct cec_box *box, const struct cec
   if (command == VIERA_POWER_CHANGE && detail == VIERA_POWERED_DOWN) return CEC_TV_POWER_STANDBY;
   if (command == VIERA_SOURCE_CHECK) return CEC_TV_POWER_ON;
   return box->tv_power;
+}
+
+static int shows_tv_in_use(const struct cec_frame *frame) {
+  switch (frame->opcode) {
+  case CEC_ROUTING_CHANGE:
+  case CEC_SET_STREAM_PATH:
+  case CEC_ACTIVE_SOURCE:
+  case CEC_REQUEST_ACTIVE_SOURCE:
+  case CEC_USER_CONTROL_PRESSED:
+    return 1;
+  default:
+    return 0;
+  }
 }
 
 static enum cec_tv_power reported_power(uint8_t power, enum cec_tv_power before) {

@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include "sound_mix.h"
 
@@ -6,6 +7,7 @@
 
 static void render_block(struct sound_mixer *mixer, int16_t *out, uint32_t frames);
 static void mix_stream(struct sound_stream *stream, int32_t *sum, uint32_t frames);
+static void note_refused_rate(struct sound_stream *stream);
 static uint32_t mix_resampled(struct sound_stream *stream, int32_t *sum, uint32_t frames);
 static void mix_fade_tail(struct sound_stream *stream, int32_t *sum, uint32_t from, uint32_t to);
 static void start_fade(struct sound_stream *stream);
@@ -30,6 +32,7 @@ void sound_mixer_attach(struct sound_mixer *mixer, struct sound_ring *ring) {
   start_fade(stream);
   stream->ring = ring;
   stream->paused = 0;
+  stream->refused_rate = 0;
   if (ring) sound_ring_flush(ring);
 }
 
@@ -168,6 +171,7 @@ static void mix_stream(struct sound_stream *stream, int32_t *sum, uint32_t frame
   struct sound_ring *ring = stream->ring;
   const uint32_t rate = ring && !stream->paused ? sound_ring_rate(ring) : 0;
   if (!rate) {
+    note_refused_rate(stream);
     mix_fade_tail(stream, sum, 0, frames);
     return;
   }
@@ -192,6 +196,14 @@ static void mix_stream(struct sound_stream *stream, int32_t *sum, uint32_t frame
   stream->underruns++;
   start_fade(stream);
   mix_fade_tail(stream, sum, mixed, frames);
+}
+
+static void note_refused_rate(struct sound_stream *stream) {
+  const uint32_t rate = stream->ring && !stream->paused ? stream->ring->rate : 0;
+  if (!rate || rate == stream->refused_rate || sound_ring_rate(stream->ring)) return;
+  stream->refused_rate = rate;
+  printf("FREETVBOXD SOUND GAME_RATE_REFUSED RATE=%u LOWEST=%u HIGHEST=%u\n", rate,
+    SOUND_RING_RATE_LOWEST, SOUND_RING_RATE_HIGHEST);
 }
 
 static uint32_t mix_resampled(struct sound_stream *stream, int32_t *sum, uint32_t frames) {

@@ -20,6 +20,8 @@ int tv_cec_shows_box(void);
 void tv_cec_note_standby(enum standby_cause cause);
 void tv_cec_note_awake(void);
 void tv_cec_note_use(void);
+int tv_cec_off_seconds_left(void);
+int tv_cec_take_off(void);
 void tv_cec_note_screensaver(void);
 void tv_cec_note_hotplug(void);
 void tv_cec_answer_tv_wake(void);

@@ -215,6 +215,8 @@ const LEFT_FREE = 200 * 1024
 
 const prepared = async () => {
   await stopRecorder('SIGKILL')
+  fs.rmSync(process.env.FREETVBOX_HOME, {recursive: true, force: true})
+  fs.mkdirSync(process.env.FREETVBOX_HOME)
   if (!state.isTunerOn) {
     makeStreams()
     await startTuner()

@@ -28,7 +28,7 @@ The box checks the drive every hour and warns you on the TV. You can also open S
 ## Which drive to buy
 
 > [!IMPORTANT]<br>
-> Installing Freetvbox on a new drive is currently untested. The steps come from owners who changed the drive in a box with the Fetch software.
+> Two people have now installed Freetvbox on a brand new or blank drive. The steps to change the drive come from owners who did it in a box with the Fetch software.
 
 Get a new 1&nbsp;TB, 3.5-inch SATA hard drive. Either of these should suit:
 
@@ -123,7 +123,7 @@ The old drive still has your recordings and your Wi-Fi password on it. Wipe it o
 
 ### 3. Set up the drive
 
-The Freetvbox installer can set up an empty drive, or erase a used one first. This feature is currently untested, so have a capable, current AI model beside you. Give it this page and each message you see, let it help you judge each step, and stop if something doesn't match.
+The Freetvbox installer can set up an empty drive, or erase a used one first. Two people have now installed on a brand new or blank drive, but the erase of a used drive is currently untested. Have a capable, current AI model beside you. Give it this page and each message you see, let it help you judge each step, and stop if something doesn't match.
 
 1. Take every USB drive out of the box.
 2. Switch the box on and put it in [Service Mode](/service-mode).
@@ -143,6 +143,8 @@ If there's something on the drive, the installer shows its name and size and wha
 To go ahead, type `erase` and click **Erase and set up**. It takes minutes, not the hours of a full wipe on a computer, because it clears only the parts that tell a computer what's on the drive. Old files stay hidden on the rest until new recordings replace them. If you're going to sell the drive or give it away, wipe all of it instead.
 
 If the installer asks you to type `erase anyway`, take more care. Either the format of the drive isn't known, or the drive looks like it was in a Fetch box before.
+
+In the installer window, **Erase and set up** works from version `1.0.14`. In `1.0.13` it always stopped before it changed anything.
 
 On the command line, type the same word when it asks. With `--yes` it never erases a drive.
 

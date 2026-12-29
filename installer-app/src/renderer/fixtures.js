@@ -4,9 +4,14 @@ import {CONNECTING, findQuestion, LOOKING, reachFailure, secondAddressQuestion,
 import {answersFor} from '../../../installer/src/source-choice.js'
 import {cameBackOf} from '../../../installer/src/came-back.js'
 import {PACKAGES_NOT_UPDATED} from '../../../installer/src/finish-words.js'
+import {reportText} from '../../../installer/src/report-text.js'
 import {describeFailure} from '../advice.js'
+import {NO_REPLY, OTHER_COMPUTER, describeReportFailure} from '../report-words.js'
 import {DRIVE_STEPS} from './views.js'
+import {REMOVE_QUESTION, removePrompt, removedAdvice, REMOVED_MESSAGE, sshStopPage}
+  from '../../../installer/src/ssh-words.js'
 import {guiAdvice, nameButton} from '../advice.js'
+import {clearProblem, otherFetchLine} from '../../../installer/src/clear-fetch-words.js'
 import {ERASE_PHASES} from '../../../installer/src/phases.js'
 import {PROBLEMS, dataLine, driveName, eraseAdvice, eraseWarning, eraseWordFor, isDoubtful}
   from '../../../installer/src/drive-words.js'
@@ -166,6 +171,29 @@ const boxFacts = {signedIn: true, canFinish: true, recordings: 14, kept: {record
   sources: laterSources, summary: 'Still on the hard drive: 12 Freetvbox recordings, settings from ' +
     'your last install, 32 Fetch recordings and your Fetch settings.'}
 
+const fetchFiles = {recordings: 560, files: 1680, bytes: 707 * 1024 ** 3, staysBytes: 189 * 1024 ** 3, freeKb: 33 * 1024 ** 2,
+  sizeKb: 931 * 1024 ** 2}
+
+const clearFacts = {...boxFacts, kept: {recordings: 0, hasSettings: false}, fetchFiles,
+  sources: {...laterSources, lastInstall: null, fetch: {...fetchSource, ownFavourites: 12}},
+  summary: 'Still on the hard drive: 32 Fetch recordings and your Fetch settings.'}
+
+const clearScreen = {screen: 'clear-fetch', steps: installedSteps, step: 2, version, box: sameBox,
+  chosen: 'clear-fetch', boxFacts: clearFacts, typed: ''}
+
+const clearProgress = {screen: 'progress', steps: installedSteps, step: 3, version, box: sameBox,
+  chosen: 'clear-fetch', action: 'clear-fetch'}
+
+const sampleReport = {host: '192.168.1.52', collected: '2026-12-29T01:15:00.000Z', freetvbox: version,
+  box: {mac: '********', version: 'Version 1.0.1832 -- Thu May 18 10:33:43 CST 2017', tuners: 4, installed: true},
+  storage: {ok: true, device: '/dev/sda1', sizeGb: 931, usedGb: 119, freeGb: 812},
+  'boot.log': 'STAGE network uptime=3\nSTAGE data uptime=6\nBOOT_HOOK done uptime=8'}
+
+const reportScreen = {screen: 'report', steps: installedSteps, step: 4, version, box: sameBox,
+  chosen: 'report', report: {text: reportText({report: sampleReport})}}
+
+const reportError = (reportStop) => describeReportFailure({reportStop})
+
 const bringInScreen = {screen: 'bring-in', steps: installedSteps, step: 2, version, box: sameBox,
   chosen: 'bring-in', sources: laterSources, source: 'fresh', answers: {'import-favourites': false}}
 
@@ -184,6 +212,9 @@ const uninstalledScreen = ({level, loginDeleted = true, settingsKept = true, fil
   folder: '~/.config/freetvbox',
   result: {outcome: 'fetch', level, filesStay, computer: {loginDeleted, artDeleted: true, settingsKept}}
 })
+
+const sshStopped = (page) => ({...installRun, phases: phasesAt({done: 5, current: 5, status: 'running'}),
+  prompt: {id: 9, kind: 'ssh-stop'}, sshStop: {stage: 'asking', page: sshStopPage(page)}})
 
 export const fixtures = {
   start: {screen: 'start', steps: installSteps, step: 1, version},
@@ -369,6 +400,13 @@ export const fixtures = {
       error: 'The trial on factory version 1.0.1790 failed: The test recording has no TV data.',
       advice: 'The box restarts in Service Mode with the Fetch software. The installer removed its ' +
         'own files; the Fetch files are untouched.'})},
+  'ssh-stop-blocked': sshStopped({cause: 'blocked', tvWorked: true}),
+  'ssh-stop-not-running': sshStopped({cause: 'not-running', tvWorked: false}),
+  'ssh-removing': {...installRun, phases: phasesAt({done: 5, current: 5, status: 'running'}), sshStop: {stage: 'removing'}},
+  'ssh-remove': {...sshStopped({cause: 'blocked', tvWorked: true}),
+    prompt: {id: 10, ...removePrompt(REMOVE_QUESTION)}},
+  'ssh-removed': {screen: 'ssh-removed', steps: installSteps, step: 4, version, action: 'install',
+    removal: {message: REMOVED_MESSAGE, advice: removedAdvice({filesRemoved: true})}},
   'unfinished-install': {screen: 'unfinished-install', steps: installSteps, step: 3, version,
     box: {...installedBox, version, unfinished: {action: 'install', answers: {}}}},
   'unfinished-install-service-mode': {screen: 'unfinished-install', steps: installSteps, step: 3,
@@ -440,6 +478,23 @@ export const fixtures = {
     screen: 'installed', steps: installedSteps, step: 2, version, box: sameBox, chosen: 'keep',
     boxFacts: {...boxFacts, sources: null, summary: null}
   },
+  'installed-old-fetch': {screen: 'installed', steps: installedSteps, step: 2, version, box: sameBox,
+    chosen: 'clear-fetch', boxFacts: clearFacts},
+  'bring-in-old-fetch': {...bringInScreen, source: 'fresh', boxFacts: clearFacts, sources: clearFacts.sources},
+  'clear-fetch': clearScreen,
+  'clear-fetch-typed': {...clearScreen, typed: 'delete',
+    boxFacts: {...clearFacts, sources: {...clearFacts.sources, fetch: null}}},
+  'clear-fetch-progress': {...clearProgress, running: true,
+    phases: [{title: 'Check the box', status: 'done'},
+      {title: 'Delete the old Fetch recordings', status: 'running'}],
+    live: {secondsInPhase: 40, event: {kind: 'clear', index: 1, done: 212, total: 560, freed: '268 GB'}}},
+  'clear-fetch-failed': {...clearProgress, failed: true,
+    phases: [{title: 'Check the box', status: 'done'},
+      {title: 'Delete the old Fetch recordings', status: 'failed', error: clearProblem('lost')[0],
+        advice: guiAdvice(clearProblem('lost')[1])}]},
+  'clear-fetch-done': {screen: 'clear-fetch-done', steps: installedSteps, step: 4, version,
+    action: 'clear-fetch', box: sameBox, result: {recordings: 560, freed: '707 GB', free: '740 GB',
+      stays: otherFetchLine(fetchFiles)}},
   'installed-newer': {
     screen: 'installed', steps: installedSteps, step: 2, version,
     box: {...installedBox, version: '1.1.0', action: 'newer'}, chosen: 'keep', boxFacts
@@ -448,6 +503,18 @@ export const fixtures = {
     screen: 'installed', steps: installedSteps, step: 2, version,
     box: {...installedBox, version: '1.1.0', action: 'newer'}, chosen: 'uninstall', boxFacts
   },
+  'installed-report': {
+    screen: 'installed', steps: installedSteps, step: 2, version, box: sameBox, chosen: 'report', boxFacts
+  },
+  'report-reading': {...reportScreen, step: 3, report: {isReading: true}},
+  'report-ready': reportScreen,
+  'report-saved': {...reportScreen, report: {...reportScreen.report,
+    saved: {name: 'freetvbox-report.txt', folder: 'Documents'}}},
+  'report-not-saved': {...reportScreen, report: {...reportScreen.report, isNotSaved: true}},
+  'report-short': {...reportScreen, report: {...reportScreen.report, isShort: true}},
+  'report-open': {...reportScreen, isReportOpen: true},
+  'report-no-reply': {...reportScreen, step: 3, report: {error: reportError(NO_REPLY)}},
+  'report-other-computer': {...reportScreen, step: 3, report: {error: reportError(OTHER_COMPUTER)}},
   'bring-in': bringInScreen,
   'bring-in-last': {...bringInScreen, source: 'last-install'},
   'bring-in-fetch': {...bringInScreen, source: 'fetch'},

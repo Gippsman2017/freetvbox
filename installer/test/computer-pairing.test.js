@@ -123,6 +123,19 @@ test('a refused login with no terminal says that the TV shows a code', async () 
   (error) => /did not accept a login/.test(error.message) && /code from the TV/.test(error.advice))
 })
 
+test('a report from a computer with no login, or a refused one, says so and never starts to pair', async () => {
+  const {readBoxReport} = await import('../../installer-app/src/box-report.js')
+  const {doctor} = await import('../src/manage.js')
+  const refused = '00:aa:bb:cc:dd:07'
+  await savedLogin(refused)
+  for (const mac of ['00:aa:bb:cc:dd:08', refused]) {
+    const connect = ({host}) => connectToBox({host, status: async () => ({mac}), openTelnet: telnetClosed,
+      openSsh: async () => { throw refusedKey() }, pair: () => assert.fail('It started to pair.')})
+    await assert.rejects(readBoxReport({host: 'box', mac, read: (box) => doctor({...box, connect})}),
+      {code: 'auth', reportStop: 'other-computer'})
+  }
+})
+
 test('a changed host key shows its own message, and after its advice the code is offered', async () => {
   const mac = '00:aa:bb:cc:dd:03'
   const keyFile = await savedLogin(mac)

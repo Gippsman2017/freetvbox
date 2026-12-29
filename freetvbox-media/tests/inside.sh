@@ -304,10 +304,8 @@ home picture --address http://$SERVER:8200/turned.jpg --only-host $SERVER | cat 
 expect "a home photo turns" "540 720" "$(shape)"
 
 mkdir -p /tmp/stick
-losetup -D 2> /dev/null
 cp $clips/exfat.img $out/stick.img
-stick=$(losetup -f)
-losetup $stick $out/stick.img
+stick=$(losetup -f --show $out/stick.img) || exit 1
 mount.exfat-fuse $stick /tmp/stick > /dev/null
 mkdir /tmp/stick/Films
 cp $clips/h264-aac.mp4 /tmp/stick/東京.mp4
@@ -335,8 +333,7 @@ losetup -d $stick
 
 truncate -s 7G $out/large.img
 mkfs.exfat -q $out/large.img > /dev/null
-stick=$(losetup -f)
-losetup $stick $out/large.img
+stick=$(losetup -f --show $out/large.img) || exit 1
 mount.exfat-fuse $stick /tmp/stick > /dev/null
 cp $clips/front.mp4 /tmp/stick/long.mp4
 umount /tmp/stick
@@ -356,8 +353,7 @@ rm $out/large.img
 number=0
 bad_stick() {
   python3 /v/freetvbox-media/tests/bad_exfat.py $1 $out/bad.img 64000000000
-  stick=$(losetup -f)
-  losetup $stick $out/bad.img
+  stick=$(losetup -f --show $out/bad.img) || exit 1
   $media exfat $root $stick /tmp/stick > /dev/null 2>&1 &
   exfat=$!
   number=0
@@ -398,8 +394,7 @@ expect "device files" 0 $?
 
 truncate -s 64M $out/names.img
 mkfs.exfat -q $out/names.img > /dev/null
-stick=$(losetup -f)
-losetup $stick $out/names.img
+stick=$(losetup -f --show $out/names.img) || exit 1
 mount.exfat-fuse $stick /tmp/stick > /dev/null
 printf photo > "/tmp/stick/$(printf '東%.0s' $(seq 120)).jpg"
 umount /tmp/stick

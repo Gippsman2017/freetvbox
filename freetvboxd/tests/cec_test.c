@@ -470,6 +470,15 @@ static void test_tv_power_followed(void) {
   frame = frame_of(4, BOX_LOGICAL, power_on, 2);
   answer(&box, &frame, out);
   expect(box.tv_power == CEC_TV_POWER_STANDBY, test, "other devices' power ignored");
+  const uint8_t vendor[] = {CEC_DEVICE_VENDOR_ID, 0x00, 0x00, 0xf0};
+  frame = frame_of(0, CEC_ADDRESS_BROADCAST, vendor, 4);
+  answer(&box, &frame, out);
+  expect(box.tv_power == CEC_TV_POWER_STANDBY, test, "a maker number is not a sign of use");
+  const uint8_t path[] = {CEC_SET_STREAM_PATH, box.physical[0], box.physical[1]};
+  frame = frame_of(0, CEC_ADDRESS_BROADCAST, path, 3);
+  answer(&box, &frame, out);
+  expect(box.tv_power == CEC_TV_POWER_UNKNOWN && cec_tv_shows_box(&box), test,
+    "a silent TV that chooses the box again is no longer in standby");
 }
 
 static void test_viera_power_report_after_standby(void) {

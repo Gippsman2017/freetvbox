@@ -7,13 +7,15 @@ import {knownBoxes, STATE_ROOT} from '../src/state.js'
 import {describeInstalledBox} from '../src/check-command.js'
 import {install, READING_DRIVE} from '../src/install.js'
 import {dataLine} from '../src/drive-words.js'
-import {status, doctor, check, bringInOnBox, importFromFetch, collectFingerprint, laterSourcesOnBox,
+import {status, doctor, check, bringInOnBox, clearFetchOnBox, importFromFetch, collectFingerprint, laterSourcesOnBox,
   savedFingerprints, resetPin}
   from '../src/manage.js'
 import {firmwareName} from '../src/install.js'
 import {runUninstall} from '../src/uninstall-command.js'
 import {showOlderBoxSteps, startFetch} from '../src/failed-drive.js'
 import {forgetKept} from '../src/kept.js'
+import {otherFetchLine, spaceWords} from '../src/clear-fetch-words.js'
+import {countWords} from '../src/source-choice.js'
 import {readBackupFile} from '../src/backup-file.js'
 import {SCAN_AGAIN, cameBackOf, hasMissingChannels, readyTitle} from '../src/came-back.js'
 import {connectToBox} from '../src/install.js'
@@ -57,6 +59,10 @@ Usage:
                                  (--dry-run changes nothing; --service-mode)
   freetvbox bring-in <address>   Bring in recordings or settings that are still on the hard drive,
                                  from an earlier install or from Fetch
+  freetvbox delete-fetch-recordings <address>
+                                 Delete the old recordings of the Fetch software from the hard
+                                 drive, to get the space back. Asks you to type a word first
+                                 (--dry-run changes nothing)
   freetvbox forget-kept <address> [set]
                                  Delete recordings and settings kept by an earlier uninstall
                                  (all kept sets, or one set by its number)
@@ -84,7 +90,8 @@ Options:
   --timezone <zone>     Time zone for the box (default: the Fetch box's, else this computer's)
   --update-source <url> Release server for the game art and speech kit
                         (default: FREETVBOX_RELEASES, then the box's update.source)
-  --dry-run             import-fetch, uninstall, start-fetch: show what would happen and change nothing
+  --dry-run             import-fetch, delete-fetch-recordings, uninstall, start-fetch: show what
+                        would happen and change nothing
   --keep-recordings     uninstall: keep Freetvbox recordings and settings in
                         /tmp/sda1/freetvbox-kept for a reinstall (answers "Keep them")
   --delete-recordings   uninstall: delete Freetvbox recordings and settings
@@ -157,6 +164,7 @@ const main = async () => {
       ui.info('The Settings lock is off. Set a new PIN in Settings › System on the TV.')
     },
     'bring-in': () => runBringIn({ui, address: required(address)}),
+    'delete-fetch-recordings': () => runClearFetch({ui, address: required(address), values}),
     'import-fetch': () => runFetchImport({ui, address: required(address), values}),
     'import-recordings': () => runFetchImport({ui, address: required(address), values}),
   }
@@ -391,6 +399,17 @@ const runStartFetch = async ({ui, address, values}) => {
     ? 'The box restarts in Service Mode.'
     : 'The box restarts with the Fetch software.')
   ui.info('If the TV shows nothing after 5 minutes, switch the box off at the wall and on again.')
+}
+
+const runClearFetch = async ({ui, address, values}) => {
+  const host = await reachFromTerminal({host: address, ui})
+  const result = await clearFetchOnBox({host, ui, dryRun: values['dry-run']})
+  if (result.isEmpty) return ui.info('There are no old Fetch recordings on this box.')
+  if (result.dryRun) return ui.info('Dry run: nothing was changed.')
+  if (result.cancelled) return ui.info('Nothing was deleted.')
+  ui.info(`Deleted ${countWords(result.recordings, 'old Fetch recording')} (${spaceWords(result.bytes)}). ` +
+    `${spaceWords(result.freeKb * 1024)} is free now.`)
+  if (otherFetchLine(result)) ui.info(otherFetchLine(result))
 }
 
 const runForgetKept = async ({ui, address, id}) => {

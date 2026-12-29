@@ -136,7 +136,13 @@ export const withRunLog = ({ui, runLog}) => {
     answered(more?.key, `option ${picked + 1} of ${options.length}`)
     return picked
   }
-  return {...ui, step, confirm, ask, choose}
+  const note = (text) => runLog.write(withoutSecrets(text))
+  const chooseAfterStop = ui.chooseAfterStop && (async (page) => {
+    const answer = await ui.chooseAfterStop(page)
+    runLog.write(`after the SSH stop: ${ownName(answer) ?? 'no answer'}`)
+    return answer
+  })
+  return {...ui, step, confirm, ask, choose, note, ...(chooseAfterStop && {chooseAfterStop})}
 }
 
 export const finishAtExit = ({runLog, processEvents = process}) => {

@@ -6,6 +6,7 @@ import {planFetchImport} from './fetch-import.js'
 import {laterSources, laterSummary} from './install-choices.js'
 import {readInstallerComputer} from './computer-name.js'
 import {listKeptSets} from './kept.js'
+import {readFetchFiles} from './clear-fetch.js'
 import {hasSourceToOffer} from './source-choice.js'
 import {boxDirectory, isMac, loadBoxState, saveBoxState} from './state.js'
 import {anotherBox, sameMac} from './same-box.js'
@@ -14,11 +15,11 @@ import {parseSummary, UNINSTALL_SCRIPT} from './uninstall.js'
 
 const FACTS_MS = 30000
 const NOTHING_KNOWN = {signedIn: false, recordings: null, kept: null, sources: null, summary: null,
-  canFinish: false, installedFrom: null}
+  fetchFiles: null, canFinish: false, installedFrom: null}
 
 export const readBoxFacts = async ({host, mac, ui, connect = connectToBox, hasLogin = loginSaved,
   readPlan = fetchPlanOf, readSets = listKeptSets, loadState = loadBoxState,
-  saveState = saveBoxState, timeoutMs = FACTS_MS}) => {
+  saveState = saveBoxState, readFiles = readFetchFiles, timeoutMs = FACTS_MS}) => {
   if (!isMac(mac) || (!ui && !await hasLogin(mac))) return NOTHING_KNOWN
   const shell = await connect({host, ui})
   await requireOwnBox({shell, mac})
@@ -27,6 +28,7 @@ export const readBoxFacts = async ({host, mac, ui, connect = connectToBox, hasLo
   const read = async () => {
     facts.installedFrom = await readInstallerComputer({shell}).catch(() => null)
     await rememberComputer({mac, name: facts.installedFrom, loadState, saveState}).catch(() => {})
+    facts.fetchFiles = await readFiles({shell}).catch(() => null)
     const sets = await readSets({shell, mac}).catch(() => null)
     Object.assign(facts, await recordingsOn({shell}).catch(() => null))
     if (sets && facts.kept) facts.kept.hasSettings = sets.some(({onBox, summary}) => onBox && summary)

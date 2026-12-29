@@ -144,6 +144,8 @@ cd installer && npm test
 
 `installer/test/containers/drive/run.sh` tests the set-up of a hard drive on image files in a privileged Linux container: drives that must stay untouched, read errors, and a set-up that stops part way. `erase.container.mjs` tests the erase of a used drive: Windows, Mac, Linux and network drives, a power cut at each write, a drive that changes after the look, and Fetch drives, which can't be erased. It also mounts, starts from and uninstalls from Fetch drives with one partition and with no partition table. Add `linux/arm/v7` to run it as 32-bit ARM programs. This feature is currently untested on a real drive.
 
+`installer/test/containers/clear/run.sh` deletes old Fetch recordings on an XFS image that also holds Freetvbox files, with links, a lost connection, a power cut and a recording at the same time. It compares every other file before and after.
+
 `installer/test/containers/copy/run.sh` builds the small ARM program that receives the files (`installer/receiver`) and sends files to it through the telnet server of BusyBox 1.21.1: broken and silent connections, changed bytes, a full drive, a slow link, and an installer that is stopped or killed. Set `PAYLOAD` to a payload folder to compare its time with the slower way.
 
 `installer/test/windows/path-registry.ps1` tests the Path code of `install.ps1` in the registry of a real Windows PC. It uses a made-up key under `HKCU\Software`, deletes that key, and checks that the real user Path did not change:

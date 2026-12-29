@@ -348,8 +348,9 @@ static const char *const auto_delete_summaries[2] = {"Off", "After 7 days"};
 static const char auto_delete_note[] = "Deletes each recording 7 days after you finish watching "
   "it, whatever the free space. Partly watched and protected recordings stay. To protect one, "
   "press Info on it in Recordings.";
-static const char channel_scan_note[] = "Use this after a channel change or a house move. A scan "
-  "takes about 5 minutes. New channels are added. Favourites and channel order stay. Channels "
+static const char channel_scan_note[] = "Use this if channels are missing or break up, or after a "
+  "house move. A scan takes 7 to 15 minutes. New channels are added, and channels switch to a "
+  "stronger signal if there is one. Favourites and channel order stay. Channels "
   "no longer on air stay in the list. A scan can't start while a recording is in progress or "
   "due before the scan would finish.";
 static const char follow_tv_note[] = "Recordings continue in standby. Freetvbox turns back on "
@@ -485,7 +486,7 @@ static lv_obj_t *channel_scan_rows[1];
 static lv_obj_t *channel_scan_text;
 static lv_obj_t *channel_scan_help;
 static lv_obj_t *channel_scan_spinner;
-static char channel_scan_status_text[UI_LONG_TEXT];
+static char channel_scan_status_text[2 * UI_LONG_TEXT];
 static lv_obj_t *standby_after_rows[STANDBY_AFTER_CHOICE_COUNT];
 static lv_obj_t *sharing_rows[2];
 static lv_obj_t *games_rows[2];
@@ -987,6 +988,7 @@ static void add_channel_scan_hints(void);
 static int channel_scan_running(void);
 static const char *describe_channel_scan(void);
 static const char *describe_finished_scan(const struct ui_channel_scan_status *scan);
+static void describe_signals(const struct ui_channel_scan_status *scan, char *out, size_t size);
 static void build_standby_after_page(lv_obj_t *panel);
 static int standby_after_row(void);
 static void build_sharing_page(lv_obj_t *panel);
@@ -6059,8 +6061,9 @@ static void refresh_channel_scan(void) {
   style_rows(channel_scan_rows, 1, level == LEVEL_CHANNEL_SCAN ? 0 : -1);
   const char *scan_result = describe_channel_scan();
   ui_set_wrapped_text(channel_scan_text, scan_result);
+  lv_obj_update_layout(channel_scan_text);
   lv_obj_set_y(channel_scan_help, NOTE_BELOW_ROWS_Y(1) +
-    (scan_result[0] ? lv_font_get_line_height(ui_fonts.body) + UPDATES_TEXT_GAP : 0));
+    (scan_result[0] ? lv_obj_get_height(channel_scan_text) + UPDATES_TEXT_GAP : 0));
   lv_obj_set_x(channel_scan_text, running ? GUIDE_SPINNER_INDENT : ui_px(4));
   ui_spinner_show(channel_scan_spinner, running);
 }
@@ -6121,16 +6124,39 @@ static const char *describe_finished_scan(const struct ui_channel_scan_status *s
     return "A recording starts before a scan could finish. Scan again after it.";
   }
   if (scan->stage == UI_CHANNEL_SCAN_FAILED) return "The scan did not finish. Try again.";
-  char found[UI_TEXT] = "No new channels.";
-  if (added > 0) snprintf(found, sizeof found, "%d new channel%s.", added, added == 1 ? "" : "s");
+  char found[UI_TEXT] = " No new channels.";
+  if (scan->channels_moved) found[0] = 0;
+  if (added > 0) snprintf(found, sizeof found, " %d new channel%s.", added, added == 1 ? "" : "s");
+  const int moved = scan->channels_moved;
+  char switched[UI_TEXT] = "";
+  if (moved) {
+    snprintf(switched, sizeof switched, " %d channel%s switched to a stronger signal.", moved,
+      moved == 1 ? "" : "s");
+  }
   const int weak = scan->weak_count;
   char skipped[UI_TEXT] = "";
   if (weak) {
     snprintf(skipped, sizeof skipped, " %d weak channel group%s skipped.", weak,
       weak == 1 ? " was" : "s were");
   }
-  snprintf(out, size, "Scan finished. %s%s", found, skipped);
+  char signals[2 * UI_LONG_TEXT];
+  describe_signals(scan, signals, sizeof signals);
+  snprintf(out, size, "Scan finished.%s%s%s%s", found, switched, signals, skipped);
   return out;
+}
+
+static void describe_signals(const struct ui_channel_scan_status *scan, char *out, size_t size) {
+  const char *names = scan->still_break_up;
+  if (scan->not_compared && names[0]) {
+    snprintf(out, size, " Not all signals were compared. Scan again to look for a stronger signal "
+      "for %s.", names);
+  } else if (scan->not_compared) {
+    snprintf(out, size, " Not all signals were compared. Scan again.");
+  } else if (names[0]) {
+    snprintf(out, size, " No stronger signal found for %s. Check the aerial.", names);
+  } else {
+    out[0] = 0;
+  }
 }
 
 static int guide_updating(void) {

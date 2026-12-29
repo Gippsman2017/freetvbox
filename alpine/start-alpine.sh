@@ -8,12 +8,160 @@ mounted $root/dev || mount -o bind /dev $root/dev
 mounted $root/dev/pts || mount -o bind /dev/pts $root/dev/pts
 mkdir -p $root/host
 mounted $root/host || mount -o rbind / $root/host
-printf '#!/bin/sh\nexec chroot /host /bin/busybox env -i PATH=/sbin:/usr/sbin:/bin:/usr/bin:/home/hybroad/bin LD_LIBRARY_PATH=/lib:/usr/lib:/home/hybroad/lib HOME=/ TERM=${TERM:-vt100} /bin/sh -l "$@"\n' > $root/usr/bin/host-shell
-chmod 755 $root/usr/bin/host-shell
+host_shell=$root/usr/bin/host-shell
+host_path=/sbin:/usr/sbin:/bin:/usr/bin:/home/hybroad/bin
+host_libraries=/lib:/usr/lib:/home/hybroad/lib
 cp /etc/resolv.conf $root/etc/resolv.conf 2>/dev/null
 hostname > $root/etc/hostname 2>/dev/null
 in_alpine() { chroot $root /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root TZ="$(cat $root/etc/timezone 2>/dev/null || echo UTC)" "$@"; }
-in_alpine pgrep -f /usr/sbin/dropbear >/dev/null || in_alpine /usr/sbin/dropbear -R -s -g -p 22
+ssh_log=/tmp/freetvbox-ssh.log
+ssh_tries=3
+ssh_stop_seconds=5
+host_shell_seconds=10
+second_port=9922
+second_port_file=${root%/alpine}/ssh-second-port
+host_shell_works() { in_alpine timeout $host_shell_seconds host-shell -c true < /dev/null > /dev/null 2>&1; }
+use_plain_host_shell() {
+  printf '#!/bin/sh\nexec /usr/bin/env -i PATH=%s LD_LIBRARY_PATH=%s HOME=/ TERM=${TERM:-vt100} /usr/sbin/chroot /host /bin/sh "$@"\n' $host_path $host_libraries > $host_shell
+}
+write_host_shell() {
+  printf '#!/bin/sh\nexec chroot /host /bin/busybox env -i PATH=%s LD_LIBRARY_PATH=%s HOME=/ TERM=${TERM:-vt100} /bin/sh -l "$@"\n' $host_path $host_libraries > $host_shell
+  chmod 755 $host_shell
+}
+check_host_shell() {
+  write_host_shell
+  host_shell_works && return 0
+  use_plain_host_shell
+  host_shell_works && { echo "SSH commands on the box use the plain shell"; return 0; }
+  echo "SSH commands on the box do not work"
+}
+ssh_sockets() {
+  awk -v port=":$(printf '%04X' $1)" 'substr($2, length($2) - 4) == port && $4 == "0A" { print $10 }' \
+    /proc/net/tcp /proc/net/tcp6 2> /dev/null
+}
+ssh_listeners() {
+  local sockets=" $(ssh_sockets ${1:-22} | tr '\n' ' ')"
+  [ "$sockets" = " " ] && return 0
+  ls -l /proc/[0-9]*/fd 2> /dev/null | awk -v sockets="$sockets" '
+    /^\/proc\// { split($0, part, "/"); pid = part[3]; next }
+    match($0, /socket:\[[0-9]+\]/) {
+      if (index(sockets, " " substr($0, RSTART + 8, RLENGTH - 9) " ") && !seen[pid]++) print pid
+    }'
+}
+is_our_ssh() { [ -x /proc/$1/root/usr/bin/host-shell ]; }
+ssh_owner() { is_our_ssh $1 && echo freetvbox || echo box; }
+program_name() { cat /proc/$1/comm 2> /dev/null; }
+ssh_is_ready() {
+  local pid listeners="$(ssh_listeners)"
+  [ -n "$listeners" ] || return 1
+  for pid in $listeners; do is_our_ssh $pid || return 1; done
+}
+is_listening() { ssh_listeners | grep -q "^$1\$"; }
+stop_listener() {
+  local pid=$1 name="$(program_name $1)" waited=0
+  case "$name" in dropbear*) ;; *) echo "SSH port 22 is used by ${name:-an unknown program}"; return 1 ;; esac
+  kill $pid 2> /dev/null
+  while is_listening $pid; do
+    [ $waited -lt $ssh_stop_seconds ] || { kill -9 $pid 2> /dev/null; break; }
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+free_ssh_port() {
+  local pid owner
+  for pid in $(ssh_listeners); do
+    owner=$(ssh_owner $pid)
+    stop_listener $pid || return 1
+    echo "SSH stopped the $owner dropbear on port 22"
+  done
+}
+start_ssh() {
+  local tries=0
+  while ! ssh_is_ready; do
+    [ $tries -lt $ssh_tries ] || { echo "SSH not started: $(tail -n 1 $ssh_log 2> /dev/null)"; return 1; }
+    tries=$((tries + 1))
+    free_ssh_port || return 1
+    in_alpine /usr/sbin/dropbear -R -s -g -p 22 "$@" < /dev/null >> $ssh_log 2>&1
+  done
+  echo "SSH ready"
+}
+allow_our_keys() {
+  chown 0:0 $root/root $root/root/.ssh $root/root/.ssh/authorized_keys
+  chmod go-w $root/root
+  chmod 700 $root/root/.ssh
+  chmod 600 $root/root/.ssh/authorized_keys
+}
+repair_ssh() {
+  : > $ssh_log
+  allow_our_keys
+  free_ssh_port && start_ssh -E
+}
+second_ssh_is_ready() {
+  local pid
+  for pid in $(ssh_listeners $second_port); do is_our_ssh $pid && return 0; done
+  return 1
+}
+start_second_ssh() {
+  [ -f $second_port_file ] || return 0
+  second_ssh_is_ready ||
+    in_alpine /usr/sbin/dropbear -R -s -g -p $second_port < /dev/null >> $ssh_log 2>&1
+  second_ssh_is_ready && echo "SSH second port ready" || echo "SSH second port not ready"
+}
+open_second_port() {
+  : > $second_port_file
+  sync
+  start_second_ssh
+}
+close_second_port() {
+  local pid
+  rm -f $second_port_file
+  sync
+  for pid in $(ssh_listeners $second_port); do is_our_ssh $pid && kill $pid; done
+  echo "SSH second port closed"
+}
+plain_arguments() {
+  local word previous= line=
+  set -f
+  for word in $(tr '\000' ' ' < /proc/$1/cmdline 2> /dev/null); do
+    line="$line${line:+ }$(plain_argument "$word" "$previous" "$line")"
+    previous=$word
+  done
+  set +f
+  echo "$line"
+}
+plain_argument() {
+  [ -n "$3" ] || { printf '%s' "$1"; return 0; }
+  case "$2 $1" in *" "-[A-Za-z] | "-p "[0-9]*) printf '%s' "$1" ;; *) printf '...' ;; esac
+}
+ssh_processes() {
+  local folder pid
+  for folder in $(grep -l '^dropbear' /proc/[0-9]*/comm 2> /dev/null); do
+    pid=${folder#/proc/}
+    pid=${pid%/comm}
+    echo "PROCESS $(ssh_owner $pid) $(plain_arguments $pid)"
+  done
+}
+ssh_state() {
+  local pid
+  for pid in $(ssh_listeners); do echo "LISTENS $(ssh_owner $pid) $(program_name $pid)"; done
+  ssh_processes
+  ls -l /sbin/dropbear /usr/sbin/dropbear 2>&1 | sed 's/^/FILE /'
+  echo "BANNER $(in_alpine sh -c 'sleep 1 | timeout 5 nc 127.0.0.1 22 2> /dev/null' | head -n 1 | tr -cd ' -~' | cut -c 1-60)"
+  in_alpine timeout $host_shell_seconds host-shell -c true < /dev/null 2>&1 | head -n 3 | sed 's/^/HOST_SHELL /'
+  host_shell_works && echo "HOST_SHELL works" || echo "HOST_SHELL fails"
+  ls -ldn $root/root $root/root/.ssh $root/root/.ssh/authorized_keys 2>&1 | sed 's/^/KEYS /'
+  iptables -L INPUT -n 2> /dev/null | grep -E 'policy|dpt:22' | sed 's/^/RULE /'
+  tail -n 20 $ssh_log 2> /dev/null | sed -e 's/ key [^ ]*:[^ ]*/ key .../' -e 's/ fingerprint .*/ fingerprint .../' -e 's/ from .*/ from .../' -e 's/^/LOG /'
+}
+case "$1" in
+  ssh-repair) check_host_shell; repair_ssh; exit ;;
+  ssh-state) ssh_state; exit 0 ;;
+  ssh-open-second-port) open_second_port; exit 0 ;;
+  ssh-close-second-port) close_second_port; exit 0 ;;
+esac
+check_host_shell
+start_ssh
+start_second_ssh
 install_loopback_entry() {
   cat > $root/usr/sbin/tvheadend-loopback-entry <<'LOOPBACK'
 #!/bin/sh

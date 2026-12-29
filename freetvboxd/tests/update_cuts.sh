@@ -1,4 +1,4 @@
-cut_phases="apply apply_again trial_start confirm give_up roll_back go_back short_boots"
+cut_phases="apply apply_again apply_locked trial_start confirm give_up roll_back go_back short_boots"
 
 cut_every_step() {
   local phase=$1 loss=$2 step=0 code=99
@@ -31,6 +31,18 @@ before_apply_again() {
   echo z > $previous/version
 }
 cut_apply_again() { cut_apply "$@"; }
+
+before_apply_locked() {
+  printf '#!/bin/sh\nfor to; do :; done\n[ "$to" = %s ] && exit 1\nexec %s "$@"\n' \
+    "$root/disk/freetvbox/start-alpine.sh" "$(command -v mv)" > $root/bin/mv
+  chmod 755 $root/bin/mv
+}
+cut_apply_locked() {
+  cut_apply "$@"
+  local code=$?
+  rm $root/bin/mv
+  return $code
+}
 
 before_trial_start() { powered 0 keep update.sh apply b a; }
 cut_trial_start() { powered $1 $2 boot.sh; }

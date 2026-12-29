@@ -7,6 +7,7 @@ import {spawn, spawnSync} from 'node:child_process'
 import * as box from '../../../src/box.js'
 import {DRIVE_FUNCTIONS, wholeDiskCommand} from '../../../src/fetch-drive.js'
 import {forgetKept} from '../../../src/kept.js'
+import {withReportDrive} from '../../../src/report-drive.js'
 import {inspectDrive} from '../../../src/drive-setup.js'
 import {driveScript} from '../../../src/drive-script.js'
 import {openShell} from '../../../src/telnet.js'
@@ -128,6 +129,36 @@ for (const [name, {build, device}] of Object.entries(DRIVES)) {
       drive.pullOut()
     }
     assert.equal(layoutOf(image), before)
+    fs.rmSync(image)
+  })
+
+  for (const isCut of [false, true]) test(`the report reads a drive ${name} ${isCut ? 'after a power cut'
+    : 'after a clean stop'} and changes no byte of it`, {skip: isCut && EMULATED}, async () => {
+    const image = makeImage({build})
+    const drive = pluggedIn({image})
+    try {
+      if (isCut) {
+        assert.equal((await box.checkStorage(drive.shell)).ok, true)
+        cutThePower(drive)
+        assert.ok(hasDirtyLog(device === '/dev/sda' ? drive.loop : `${drive.root}/dev/sda1`))
+      }
+      const before = hashOf(image)
+      const seen = await withReportDrive({shell: drive.shell, work: async ({drive: state, shell}) => {
+        const options = tool("grep ' /tmp/freetvbox-report-' /proc/mounts || true")
+        return {state, options, recordings: (await shell.run('ls /tmp/sda1/PVR')).output}
+      }})
+      assert.equal(seen.state, 'opened read-only')
+      assert.match(seen.options, / xfs ro,.*norecovery/)
+      assert.match(seen.recordings, /record1\.mpg/)
+      assert.equal(tool("grep -c ' /tmp/freetvbox-report-' /proc/mounts || true"), '0')
+      assert.equal(hashOf(image), before)
+      assert.equal((await box.checkStorage(drive.shell)).ok, true)
+      const other = await withReportDrive({shell: drive.shell, work: async ({drive: state}) => state})
+      assert.equal(other, 'mounted')
+      assert.equal(drive.mountedFrom(), device)
+    } finally {
+      drive.pullOut()
+    }
     fs.rmSync(image)
   })
 
@@ -263,6 +294,8 @@ for (const [name, {build, ...layout}] of Object.entries(NOT_WHOLE)) {
       for (const run of [1, 2]) {
         assert.deepEqual(await box.checkStorage(drive.shell), {ok: false, reason: 'no-drive'}, `run ${run}`)
         assert.notEqual(drive.sh(box.mountDriveCommand()).code, 0)
+        assert.equal(await withReportDrive({shell: drive.shell, work: async ({drive: state}) => state}),
+          'missing, not finished or unknown')
         assert.notEqual(bootMount(drive, {tries: 20}).code, 0)
       }
       assert.deepEqual(drive.calls('mount'), [])

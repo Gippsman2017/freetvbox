@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import {askOnce} from './http-reply.js'
+import {bestCopy, copiesOf, hasServices, isPoorCopy, streamOf} from './channel-copies.js'
 import {channelNames} from './search-progress.js'
 import {muxFrequency, weakGroupOf} from './weak-channels.js'
 
@@ -118,9 +119,14 @@ export const assertChannelsComplete = async ({client}) => {
 }
 
 export const settleMuxes = async ({client, muxes, weakFrequencies = [],
-  stopMs = MUX_STOP_MS}) => {
-  const isWeak = (mux) => weakFrequencies.includes(muxFrequency(mux))
-  const {kept, copies} = splitCopies({muxes: muxes.filter(isEnabled), isWeak})
+  measure = async () => new Map(), stopMs = MUX_STOP_MS}) => {
+  const enabled = muxes.filter(isEnabled)
+  const contested = copiesOf(enabled)
+  const measured = contested.length ? await measure(contested) : new Map()
+  const copyOf = (mux) => ({mux, frequency: muxFrequency(mux), services: mux.num_svc || 0,
+    isWeak: weakFrequencies.includes(muxFrequency(mux)), quality: measured.get(muxFrequency(mux))})
+  const isWeak = (mux) => isPoorCopy(copyOf(mux))
+  const {kept, copies, winnerOf} = splitCopies({muxes: enabled, isWeak, copyOf})
   await deleteMuxes({client, muxes: copies, stopMs})
   const toSkip = kept.filter((mux) => !mux.num_chn && (isWeak(mux) || mux.scan_result !== 1))
   const someStrong = kept.some((mux) => hasServices(mux) && !toSkip.includes(mux))
@@ -130,7 +136,16 @@ export const settleMuxes = async ({client, muxes, weakFrequencies = [],
     throw new Error(`The channel search got no TV data from ${kept.map(muxName).join(', ')}.`)
   }
   const weakGroups = await skipMuxes({client, muxes: skipped, stopMs})
-  return {kept: staying.map((mux) => mux.name), removed: copies.map((mux) => mux.name), weakGroups}
+  const resultOf = (mux) => {
+    if (copies.includes(mux)) return {result: 'copy', of: muxFrequency(winnerOf(mux))}
+    if (staying.includes(mux)) return {result: 'kept'}
+    return {result: hasServices(mux) ? 'weak' : 'no_data'}
+  }
+  const decisions = enabled.map((mux) => ({frequency: muxFrequency(mux), ...resultOf(mux),
+    onid: mux.onid, tsid: mux.tsid, services: mux.num_svc || 0,
+    quality: measured.get(muxFrequency(mux))}))
+  return {kept: staying.map((mux) => mux.name), removed: copies.map((mux) => mux.name), weakGroups,
+    decisions}
 }
 
 export const mapChannels = async ({client}) => {
@@ -274,20 +289,19 @@ const waitForScan = async ({client, networkUuid, report, deadline, seconds, poll
   throw new Error(`The channel search did not finish within ${seconds / 60} minutes.`)
 }
 
-const splitCopies = ({muxes, isWeak}) => {
+const splitCopies = ({muxes, isWeak, copyOf}) => {
+  const winners = new Map()
+  for (const stream of new Set(muxes.map(streamOf).filter(Boolean))) {
+    const sharing = muxes.filter((mux) => streamOf(mux) === stream)
+    winners.set(stream, sharing.find((mux) => mux.num_chn > 0) ||
+      bestCopy(sharing.map(copyOf)).mux)
+  }
+  const winnerOf = (mux) => winners.get(streamOf(mux))
+  const isCopy = (mux) => Boolean(streamOf(mux)) && !mux.num_chn && winnerOf(mux) !== mux
   const worth = (mux) => [Number(mux.num_chn > 0), Number(!isWeak(mux)), mux.num_svc || 0]
   const better = (a, b) => worth(b).map((value, at) => value - worth(a)[at]).find(Boolean) || 0
-  const streams = new Set()
-  const kept = []
-  const copies = []
-  for (const mux of [...muxes].sort(better)) {
-    const stream = hasServices(mux) && `${mux.onid}:${mux.tsid}`
-    const isCopy = stream && streams.has(stream) && !mux.num_chn
-    if (stream) streams.add(stream)
-    if (isCopy) copies.push(mux)
-    else kept.push(mux)
-  }
-  return {kept, copies}
+  const sorted = [...muxes].sort(better)
+  return {kept: sorted.filter((mux) => !isCopy(mux)), copies: sorted.filter(isCopy), winnerOf}
 }
 
 const skipMuxes = async ({client, muxes, stopMs}) => {
@@ -304,8 +318,6 @@ const deleteMuxes = async ({client, muxes, stopMs}) => {
     await client.call('idnode/delete', {uuid})
   }
 }
-
-const hasServices = (mux) => mux.num_svc > 0 && (mux.scan_result === 1 || mux.num_chn > 0)
 
 const failedScans = (muxes) => muxes.filter((mux) => isEnabled(mux) && mux.scan_result !== 1)
 

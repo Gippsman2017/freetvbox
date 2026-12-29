@@ -104,6 +104,8 @@ The installer keeps the details and logins of your box on the computer, in `~/.c
 
 `import-fetch` has `--dry-run`, `--redact` (hides the titles in the list), `--include-deleted` (adds recordings deleted in Fetch) and `--fix-imported` (repairs the links of recordings from an older installer).
 
+`delete-fetch-recordings` has `--dry-run`. It asks you to type `delete`, so `--yes` alone deletes nothing.
+
 `freetvbox status <address>` prints the tuners and the state of TVHeadend. `freetvbox --version` prints the version of the command. `freetvbox --help` lists the commands and options.
 
 ### Uninstall options

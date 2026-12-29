@@ -32,6 +32,12 @@ main() {
   test_health_checks_leave_no_timers
   test_tvheadend_skipped_after_clock_change
   test_health_left_to_update_trial
+  test_left_over_trial_ends_when_healthy
+  test_left_over_trial_of_another_version_ends_without_install_note
+  test_left_over_trial_still_catches_a_hang
+  test_trial_written_again_in_the_same_boot_is_kept
+  test_start_forgets_an_older_trial
+  test_running_trial_is_never_ended
   test_freetvboxd_is_protected_from_the_oom_killer
   test_other_programs_get_the_default_oom_score
   [ $failures = 0 ] || { echo "watchdog_test: $failures failures"; exit 1; }
@@ -300,6 +306,82 @@ test_health_left_to_update_trial() {
   expect "$(grep -c 'missed health check' $root/data/watchdog.log)" 0 "trial: no misses"
 }
 
+test_left_over_trial_ends_when_healthy() {
+  trial_setup 3600
+  supervise
+  expect "$(cat $root/home/update/trial 2>/dev/null)" "" "left over: trial ended"
+  expect "$(cat $root/home/update/installed)" 1.0.14 "left over: version noted as installed"
+  expect "$(cat $root/home/reboots 2>/dev/null)" "" "left over: no reboot"
+  expect "$(cat $root/home/update/failed 2>/dev/null)" "" "left over: version not blocked"
+}
+
+test_left_over_trial_of_another_version_ends_without_install_note() {
+  trial_setup 3600
+  health '{"health":"ok","version":"1.0.13","ui_loop":"ok"}'
+  supervise
+  expect "$(cat $root/home/update/trial 2>/dev/null)" "" "other version: trial ended"
+  expect "$(cat $root/home/update/installed)" 1.0.13 "other version: installed version kept"
+  expect "$(cat $root/home/update/failed 2>/dev/null)" 1.0.14 "other version: not offered again"
+}
+
+test_left_over_trial_still_catches_a_hang() {
+  trial_setup 3600
+  health none
+  program hangs
+  supervise
+  expect "$(cat $root/home/reboots 2>/dev/null)" "clean-reboot watchdog-hang" "left over, hung: reboot"
+  expect "$(cat $root/home/update/trial)" 1.0.14 "left over, hung: the next boot decides"
+}
+
+test_trial_written_again_in_the_same_boot_is_kept() {
+  trial_setup 3600
+  supervise
+  echo 1.0.14 > $root/home/update/trial
+  rm $root/run/stop
+  supervise
+  expect "$(cat $root/home/update/trial 2>/dev/null)" 1.0.14 "same trial again: kept for the next boot"
+}
+
+test_start_forgets_an_older_trial() {
+  trial_setup 3600
+  rm $root/home/update/trial
+  PATH=$root/bin:$PATH sh $script start freetvboxd $root/data/freetvboxd.log $root/freetvboxd > /dev/null
+  echo 1.0.14 > $root/home/update/trial
+  supervise
+  expect "$(cat $root/home/update/trial 2>/dev/null)" 1.0.14 "older trial: forgotten at the next start"
+}
+
+test_running_trial_is_never_ended() {
+  for reason in young this_boot watched rollback starting; do
+    trial_setup 3600
+    case $reason in
+      young) echo "3599.00 1.00" > $root/uptime ;;
+      this_boot) rm $root/run/trial-at-start ;;
+      watched) mkdir $root/proc/77
+        printf 'sh\0%s\0watch\0' $root/home/update.sh > $root/proc/77/cmdline ;;
+      rollback) : > $root/home/update/rollback-pending ;;
+      starting) health '{"health":"starting","version":"1.0.14","ui_loop":"ok"}' ;;
+    esac
+    supervise
+    expect "$(cat $root/home/update/trial 2>/dev/null)" 1.0.14 "trial, $reason: kept"
+    expect "$(cat $root/home/update/installed)" 1.0.13 "trial, $reason: not confirmed"
+  done
+}
+
+trial_setup() {
+  setup
+  mkdir -p $root/home/update
+  echo 1.0.13 > $root/home/update/installed
+  echo 1.0.14 > $root/home/update/trial
+  echo "$1.00 1.00" > $root/uptime
+  health '{"health":"ok","version":"1.0.14","ui_loop":"ok"}'
+  program runs-then-stops
+  printf '#!/bin/sh\nexit 0\n' > $root/bin/setsid
+  chmod +x $root/bin/setsid
+  cp $script $root/data/watchdog.sh
+  PATH=$root/bin:$PATH sh $script start freetvboxd $root/data/freetvboxd.log $root/freetvboxd > /dev/null
+}
+
 test_freetvboxd_is_protected_from_the_oom_killer() {
   setup
   program exits-after-nexus
@@ -342,9 +424,14 @@ setup() {
 
 start_silent_server() {
   silent_server_pid=$(pgrep -f "nc -l -p $silent_port") && return 0
-  nc -l -p $silent_port -s 127.0.0.1 < /dev/null > /dev/null 2>&1 &
+  nc -l -p $silent_port < /dev/null > /dev/null 2>&1 &
   silent_server_pid=$!
-  until netstat -ltn | grep -q "127.0.0.1:$silent_port "; do sleep 1; done
+  local waited=0
+  until netstat -ltn | grep -q ":$silent_port "; do
+    [ $waited -lt 10 ] || { echo "watchdog_test: no server on port $silent_port"; exit 1; }
+    sleep 1
+    waited=$((waited + 1))
+  done
   kill -STOP $silent_server_pid
 }
 
@@ -384,10 +471,12 @@ program() {
 }
 
 supervise() { supervise_as freetvboxd; }
-supervise_as() { PATH=$root/bin:$PATH sh $script run $1 $root/data/$1.log $root/freetvboxd 2> $root/stderr; }
+supervise_as() { supervise_within_a_minute $1; }
 supervise_within_a_minute() {
-  PATH=$root/bin:$PATH timeout 60 sh $script run $1 $root/data/$1.log $root/freetvboxd 2> $root/stderr
+  PATH=$root/bin:$PATH timeout $(minute_for_timeout) \
+    sh $script run $1 $root/data/$1.log $root/freetvboxd 2> $root/stderr
 }
+minute_for_timeout() { timeout 5 true 2> /dev/null && echo 60 || echo "-t 60"; }
 runs() { wc -l < $root/runs | tr -d ' '; }
 
 expect() {

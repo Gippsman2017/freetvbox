@@ -15,19 +15,21 @@ import {isInstallKey, BRING_IN_TITLE, RESTART_NOTE, answersFor, hasSourceToOffer
 import {tvStep} from '../../../installer/src/finish-words.js'
 import {OLDER_BOX, STILL_IN_SERVICE_MODE, olderBoxSteps} from '../../../installer/src/older-box-words.js'
 import {isBackInPart, readyTitle} from '../../../installer/src/came-back.js'
+import {CLEAR_KEEPS, CLEAR_TITLE, CLEAR_WARNING, CLEAR_WORD, bringInFirst, clearSummary, freeLine,
+  isClearAgreed, otherFetchLine} from '../../../installer/src/clear-fetch-words.js'
 import {cameBackHtml, sourcesHtml} from './settings-source.js'
 
 export const INSTALL_STEPS = ['Get ready', 'Find the box', 'Confirm', 'Install', 'Done']
 export const DRIVE_STEPS = ['Get ready', 'Find the box', 'Set up the drive', 'Confirm', 'Install', 'Done']
 export const INSTALLED_STEPS = ['Find the box', 'Choose', 'Run', 'Done']
 
-const RUN_STEPS = {update: 'Update', repair: 'Repair', 'bring-in': 'Bring in', uninstall: 'Uninstall',
+const RUN_STEPS = {update: 'Update', repair: 'Repair', 'bring-in': 'Bring in', 'clear-fetch': 'Delete', uninstall: 'Uninstall',
   finish: 'Uninstall', follow: 'Uninstall'}
 
 const SCAN_PHASE = 'Find TV channels'
 
 export const renderParts = (state) => {
-  const screen = SCREENS[state.screen]
+  const screen = SSH_SCREENS[state.sshStop?.stage] ?? SCREENS[state.screen]
   return {
     steps: stepsHtml(state),
     view: screen.view(state),
@@ -38,6 +40,7 @@ export const renderParts = (state) => {
 }
 
 const overlayHtml = ({prompt, ownershipOpen, ownershipTicked}) => {
+  if (prompt?.kind === 'ssh-stop') return ''
   if (prompt) return promptHtml(prompt)
   return ownershipOpen ? ownershipHtml({ticked: Boolean(ownershipTicked)}) : ''
 }
@@ -53,7 +56,7 @@ const start = () => `
       ${pathButton({title: 'Install Freetvbox', action: 'begin', main: true,
     detail: 'On a Fetch Mighty that doesn’t have it yet.'})}
       ${pathButton({title: REPAIR_LABEL, action: 'manage',
-    detail: 'Update, repair, bring in recordings or uninstall.'})}
+    detail: 'Update, repair, bring in recordings, free up space, copy a report or uninstall.'})}
     </div>
   </section>`
 
@@ -163,7 +166,8 @@ const lockedHtml = (box) => {
         'installed Freetvbox. Only that computer can finish the uninstall.'}
     : {kind: 'error',
       title: `Freetvbox was installed on this box from ${installedFrom ?? 'another computer'}.`,
-      text: 'To update, repair or uninstall it, open the installer on that computer.'})
+      text: 'To update, repair or uninstall it, or to copy a report, open the installer on that ' +
+        'computer.'})
 }
 
 const openAddress = (checking) => `<p class="hint"><button type="button" class="link is-inline"
@@ -412,8 +416,8 @@ const overallHtml = ({phases, action, current}) => `
     </div>
     <div class="progress is-overall"><span data-live="bar"></span></div>`
 
-const usualWords = (action) => planOf(action)
-  ? `Usually about ${usualMinutes(planOf(action).seconds)} minutes` : 'Usually a few minutes'
+const usualWords = (action) => planOf(action)?.usual ?? (planOf(action)
+  ? `Usually about ${usualMinutes(planOf(action).seconds)} minutes` : 'Usually a few minutes')
 
 const leaveHtml = (current) => current < FIRST_STEP_ALONE
   ? `<p class="notice is-leave">Stay nearby for the first few minutes, until the box is back from
@@ -456,6 +460,13 @@ const WAITING_PHASES = ['Uninstall Freetvbox', 'Start the Fetch software']
 const isWaiting = ({action, phases}) => UNINSTALLS.includes(action) &&
   phases.some(({title, status}) => status === 'running' && WAITING_PHASES.includes(title))
 
+const sshRemoved = ({removal: {message, advice}}) => `
+  <section>
+    <h1>${curly(message.replace(/\.$/, ''))}</h1>
+    <p class="lead">${curly(advice)} Don’t press the number keys while the TV shows the Service Mode
+      screen.</p>
+  </section>`
+
 const progressTitle = ({failed, action}) => {
   if (UNINSTALLS.includes(action)) {
     return failed ? 'The uninstall stopped' : 'Uninstalling Freetvbox'
@@ -466,6 +477,9 @@ const progressTitle = ({failed, action}) => {
   if (action === 'drive') return failed ? 'The set-up stopped' : 'Setting up the hard drive'
   if (action === 'bring-in') {
     return failed ? 'Bringing in your recordings stopped' : 'Bringing in your recordings and settings'
+  }
+  if (action === 'clear-fetch') {
+    return failed ? 'Deleting the recordings stopped' : 'Deleting the old Fetch recordings'
   }
   if (action === 'update') return failed ? 'The update stopped' : 'Updating Freetvbox'
   if (action === 'repair') return failed ? 'The repair stopped' : 'Repairing Freetvbox'
@@ -543,13 +557,17 @@ const installed = ({box, version, chosen, boxFacts: facts, notice, checking: dis
     ${boxCard(box)}
     ${notice ? noticeHtml(notice) : ''}
     ${box.isSilent && !notice ? noticeHtml(silentNotice({box, version})) : ''}
-    ${box.action === 'newer' ? warningHtml(`This box has a newer Freetvbox. Download the newest
+    ${box.action === 'newer' && chosen !== 'report' ? warningHtml(`This box has a newer Freetvbox. Download the newest
       installer to ${chosen === 'uninstall' ? 'uninstall' : 'repair'} it.`) : ''}
     <ul class="options" role="radiogroup" aria-label="What to do">
       ${box.action === 'newer' ? '' : optionRow({id: 'keep', chosen, disabled,
     title: keepTitle({box, version}), detail: keepDetail({box, version})})}
       ${canBringIn({box, facts}) ? optionRow({id: 'bring-in', chosen, disabled, title: BRING_IN_TITLE,
     detail: escapeHtml(facts.summary ?? BRING_IN_UNKNOWN)}) : ''}
+      ${canClearFetch({box, facts}) ? optionRow({id: 'clear-fetch', chosen, disabled, title: CLEAR_TITLE,
+    danger: true, detail: `${clearSummary(facts.fetchFiles)} ${freeLine(facts.fetchFiles)}`}) : ''}
+      ${optionRow({id: 'report', chosen, disabled, title: 'Copy a report',
+    detail: 'Details of this box, to paste into a question or a bug report. The box doesn’t restart.'})}
       ${optionRow({id: 'uninstall', chosen, disabled, title: UNINSTALL_LABEL, danger: true,
     detail: 'Go back to the Fetch software. Your Fetch recordings stay on the box.'})}
     </ul>
@@ -565,17 +583,20 @@ const BRING_IN_UNKNOWN = 'Look for recordings and settings that are still on the
 const canBringIn = ({box, facts}) => Boolean(facts) && box.action !== 'newer' &&
   (!facts.sources || hasSourceToOffer(facts.sources))
 
+const canClearFetch = ({box, facts}) => box.action !== 'newer' && facts?.fetchFiles?.recordings > 0
+
 const keepTitle = ({box, version}) => box.action === 'repair' ? 'Repair' : `Update to ${version}`
 
 const keepDetail = ({box, version}) => box.action === 'repair'
   ? `Install ${version} again over the top. Recordings, channels and settings stay.`
   : 'Recordings, channels and settings stay. The box restarts during the update.'
 
-const bringIn = ({sources, source, answers = {}, notice, checking}) => `
+const bringIn = ({box, boxFacts: facts, sources, source, answers = {}, notice, checking}) => `
   <section class="confirm bring-in">
     <h1>${BRING_IN_TITLE}</h1>
     ${sourcesHtml({sources, source, answers, isOff: Boolean(checking)})}
     ${deleteOffer({sources, checking})}
+    ${clearFetchOffer({box, facts, checking})}
     ${notice ? noticeHtml(notice) : ''}
     <p class="notice">${RESTART_NOTE}</p>
   </section>`
@@ -585,12 +606,94 @@ const deleteOffer = ({sources, checking}) => sources.lastInstall
       <button type="button" class="link is-inline is-danger"
       data-action="delete-kept"${checking ? ' disabled' : ''}>Delete them</button></p>` : ''
 
+const clearFetchOffer = ({box, facts, checking}) => canClearFetch({box, facts})
+  ? `<p class="file-offer">Need the space more than the old Fetch recordings?
+      <button type="button" class="link is-inline is-danger"
+      data-action="choose-clear-fetch"${checking ? ' disabled' : ''}>Delete them</button></p>` : ''
+
+const clearFetch = ({box, boxFacts: {fetchFiles: files, sources}, typed = ''}) => `
+  <section class="clear-fetch">
+    <h1>Delete the old Fetch recordings?</h1>
+    <div class="facts">
+      <p class="facts-box">${clearSummary(files)}</p>
+      <p class="facts-detail">They’re on the box at ${withExactText(`\`${box.host}\``)}.
+        ${freeLine(files)}</p>
+    </div>
+    ${warningHtml(`<strong>${curly(CLEAR_WARNING)}</strong>`)}
+    <p>${CLEAR_KEEPS}</p>
+    ${bringInFirstHtml(sources ? sources.fetch?.recordings ?? 0 : null)}
+    ${otherFetchLine(files) ? `<p>${otherFetchLine(files)}</p>` : ''}
+    <form class="field" data-form="erase">
+      <label for="erase-word">Type ${withExactText(`\`${CLEAR_WORD}\``)} to confirm</label>
+      <input id="erase-word" name="typed" autocomplete="off" autocapitalize="off" spellcheck="false"
+        value="${escapeHtml(typed)}">
+    </form>
+  </section>`
+
+const bringInFirstHtml = (waiting) => bringInFirst(waiting)
+  ? `<p>${bringInFirst(waiting)} <button type="button" class="link is-inline"
+      data-action="bring-in-first">${BRING_IN_TITLE}</button></p>` : ''
+
+const clearFetchDone = ({result: {recordings, freed, free, stays}}) => `
+  <section>
+    <h1>${recordings ? 'The old Fetch recordings are deleted' : 'No old Fetch recordings are left'}</h1>
+    <p class="lead">${recordings ? `You got ${freed} back. ` : ''}The hard drive has ${free} free now.</p>
+    ${stays ? `<p>${stays}</p>` : ''}
+  </section>`
+
 const bringInDone = ({result}) => `
   <section>
     <h1>Finished</h1>
     ${cameBackHtml(result.across)}
     ${autoPicksHint(result)}
   </section>`
+
+export const reportTitle = ({isReading, error} = {}) => {
+  if (isReading) return 'Reading the box'
+  return error ? 'The report couldn’t be read' : 'The report is ready'
+}
+
+const report = ({box, report: found, isReportOpen}) => `
+  <section class="report">
+    <h1>${reportTitle(found)}</h1>
+    ${found.text ? readyReport({...found, isOpen: Boolean(isReportOpen)})
+    : `${boxCard(box, !found.error?.isNoReply)}${found.error ? reportStopped(found.error) : REPORT_READING}`}
+  </section>`
+
+const REPORT_READING = `<div class="searching"><div class="progress is-busy"><span></span></div>
+      <span>This can take a minute or two.</span></div>`
+
+const reportStopped = ({message, advice, isOtherComputer}) => noticeHtml({kind: 'error',
+  title: message, text: nameButton({text: advice, buttons: ['Try again']}), hasDetails: !isOtherComputer})
+
+const readyReport = ({text, isShort, saved, isNotSaved, isOpen}) => `
+    <p class="lead">Send it with your question. Say what you did and what the TV showed.</p>
+    ${isShort ? warningHtml('The hard drive couldn’t be read, so the report is short.') : ''}
+    ${noticeHtml(reportNotice({saved, isNotSaved}))}
+    ${factRows(REPORT_ROWS)}
+    <p class="hint"><button type="button" class="link is-inline" data-action="toggle-report"
+      aria-expanded="${isOpen}">${isOpen ? 'Hide the report' : 'Show the report'}</button></p>
+    ${isOpen ? `<pre class="report-text" tabindex="0" aria-label="The report">${escapeHtml(text)}</pre>` : ''}`
+
+const reportNotice = ({saved, isNotSaved}) => {
+  if (isNotSaved) {
+    return {kind: 'error', title: 'The file couldn’t be saved.',
+      text: 'Click Save as a file again and choose another folder.'}
+  }
+  return saved ? {kind: 'good', text: `Saved as \`${saved.name}\` in ${saved.folder}.`}
+    : {kind: 'good', text: 'The report is copied, so you can paste it now.'}
+}
+
+const REPORT_ROWS = [
+  {title: 'In the report', html: `Freetvbox and Fetch versions, hard drive space, your TV channels
+    and signal, your TV model, home network addresses, and the latest log lines, such as starts,
+    standby and updates. Your channels show the area you live in.`},
+  {title: 'Left out', html: `Passwords, serial numbers, MAC addresses, your Wi-Fi name and the
+    titles of your recordings.`},
+  {title: 'Where to send', html: `On GitHub, paste it into <button type="button"
+    class="link is-inline" data-action="open-discussions">your discussion</button>. In Messenger or
+    on Facebook, save it as a file and attach it.`}
+]
 
 const uninstallConfirm = ({box, keep, boxFacts: facts}) => `
   <section>
@@ -792,6 +895,7 @@ const SCREENS = {
     ? stoppedActions({action, phases, trial})
     : {quiet: isWaiting({action, phases}) ? stopWaiting(stopping) : [],
       summary: running && !INSTALLS.includes(action) ? 'Leave the box switched on.' : ''}},
+  'ssh-removed': {view: sshRemoved, actions: () => ({quiet: FIND_AGAIN, primary: QUIT})},
   'older-box': {view: olderBox, actions: ({goingBack: disabled = false, notice}) => ({
     quiet: {label: 'Back', action: 'back', disabled},
     summary: disabled ? 'Going back to Fetch…' : '',
@@ -815,6 +919,17 @@ const SCREENS = {
   'bring-in-done': {view: bringInDone, actions: () => ({
     quiet: {label: 'Copy the details', action: 'copy-details'},
     primary: {label: 'Quit', action: 'quit'}})},
+  'clear-fetch': {view: clearFetch, actions: ({boxFacts, typed}) => ({
+    quiet: {label: 'Back', action: 'back'},
+    summary: 'Usually a few minutes.',
+    primary: {label: `Delete ${countWords(boxFacts.fetchFiles.recordings, 'recording')}`,
+      action: 'clear-fetch', danger: true, disabled: !isClearAgreed(typed)}})},
+  'clear-fetch-done': {view: clearFetchDone, actions: () => ({quiet: BACK_TO_START,
+    primary: {label: 'Quit', action: 'quit'}})},
+  report: {view: report, actions: ({report: {isReading, error}}) => ({
+    quiet: [{label: 'Back', action: 'back'},
+      ...(isReading || error ? [] : [{label: 'Copy again', action: 'copy-report'}])],
+    primary: reportPrimary({isReading, error})})},
   'uninstall-confirm': {view: uninstallConfirm, actions: () => ({
     quiet: {label: 'Back', action: 'back'},
     primary: {label: UNINSTALL_LABEL, action: 'uninstall', danger: true}})},
@@ -829,6 +944,32 @@ const SCREENS = {
     return {quiet: checking ? stopWaiting(stopping) : other, primary}
   }}
 }
+
+const sshStop = ({sshStop: {page: {title, message, tvLine, cause, kept}}}) => `
+  <section class="ssh-stop">
+    <h1>${curly(title)}</h1>
+    <p class="lead">${curly([message, tvLine].filter(Boolean).join(' '))}</p>
+    ${noticeHtml({kind: 'plain', title: 'What stopped it', text: withPortTogether(cause), hasDetails: true})}
+    ${noticeHtml({kind: 'warning', title: kept[0], text: kept.slice(1).join(' ')})}
+  </section>`
+
+const withPortTogether = (text) => text.replaceAll('port 22', 'port\u00a022')
+
+const sshStopActions = ({prompt}) => {
+  const disabled = prompt?.kind !== 'ssh-stop'
+  return {quiet: [{label: 'Quit', action: 'ssh-leave', disabled},
+    {label: 'Remove Freetvbox', action: 'ssh-remove', disabled}],
+  primary: {label: 'Try again', action: 'ssh-again', disabled}}
+}
+
+const removingFreetvbox = () => `
+  <section>
+    <h1>Removing Freetvbox</h1>
+    <p class="lead">This can take a few minutes. Leave the box switched on.</p>
+  </section>`
+
+const SSH_SCREENS = {asking: {view: sshStop, actions: sshStopActions},
+  removing: {view: removingFreetvbox, actions: () => null}}
 
 const bringsAnything = ({sources, source, answers}) => isInstallKey(source) ||
   Object.values(answersFor({sources, source, ticks: answers})).some((answer) => answer === true)
@@ -853,10 +994,18 @@ const stoppedActions = ({action, phases, trial}) => {
 const stopWaiting = (stopping) => ({label: stopping ? 'Stopping…' : 'Stop waiting',
   action: 'stop-waiting', disabled: stopping})
 
+const reportPrimary = ({isReading, error}) => {
+  if (isReading) return null
+  if (!error) return {label: 'Save as a file', action: 'save-report'}
+  return error.isOtherComputer ? QUIT : {label: 'Try again', action: 'read-report'}
+}
+
 const installedPrimary = ({box, version, chosen}) => {
+  if (chosen === 'report') return {label: 'Copy the report', action: 'read-report'}
   if (box.action === 'newer') return {label: 'Get the newest installer', action: 'open-newest'}
   if (chosen === 'uninstall') return {label: 'Next', action: 'choose-uninstall'}
   if (chosen === 'bring-in') return {label: 'Next', action: 'choose-bring-in'}
+  if (chosen === 'clear-fetch') return {label: 'Next', action: 'choose-clear-fetch'}
   return {label: box.action === 'repair' ? 'Repair' : `Update to ${version}`, action: 'update'}
 }
 
@@ -904,7 +1053,8 @@ const SERVICE_MODE_KEYS = {
 }
 
 const ARROW_PATHS = {
-  up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7'
+  up: 'm5 12 7-7 7 7M12 19V5', down: 'M12 5v14m7-7-7 7-7-7',
+  left: 'm12 19-7-7 7-7M19 12H5', right: 'M5 12h14m-7-7 7 7-7 7'
 }
 
 const LINE_ICONS = {
@@ -957,10 +1107,11 @@ const SERVICE_SCREEN_SVG = `<svg viewBox="0 0 200 124" aria-hidden="true">
   <rect x="88" y="114" width="24" height="6" fill="#26323e"/>
 </svg>`
 
-const RUN_CHOICES = {keep: 'Repair', 'bring-in': 'Bring in', uninstall: 'Uninstall'}
+const RUN_CHOICES = {keep: 'Repair', 'bring-in': 'Bring in', 'clear-fetch': 'Delete', report: 'Report', uninstall: 'Uninstall'}
 
 const runStepName = ({action, chosen, box, screen}) => {
   if (UNINSTALL_SCREENS.includes(screen)) return 'Uninstall'
+  if (screen === 'report') return RUN_CHOICES.report
   if (RUN_STEPS[action] && screen !== 'installed' && screen !== 'find-the-box') return RUN_STEPS[action]
   if (chosen === 'keep' && box?.action === 'update') return 'Update'
   return RUN_CHOICES[chosen] ?? 'Repair or uninstall'
@@ -993,11 +1144,12 @@ const buttonHtml = ({label, action, kind, disabled}) =>
   `<button type="button" class="btn ${kind}"
     data-action="${action}"${disabled ? ' disabled' : ''}>${label}</button>`
 
-const noticeHtml = ({kind, title, text, hasGuide, hasLog, hasDiscussion}) => `<div class="notice is-${kind}" role="status">
+const noticeHtml = ({kind, title, text, hasGuide, hasLog, hasDetails, hasDiscussion}) => `<div class="notice is-${kind}" role="status">
   ${title ? `<p class="notice-title">${withExactText(curlyQuotes(title))}</p>` : ''}
   ${text ? `<p class="notice-text">${withExactText(curlyQuotes(text))}</p>` : ''}
   ${hasGuide || hasDiscussion ? `<p class="notice-text log-links">${helpLinks({hasGuide, hasDiscussion})}</p>` : ''}
-  ${hasLog ? `<p class="notice-text log-links">${logLinks()}</p>` : ''}</div>`
+  ${hasLog ? `<p class="notice-text log-links">${logLinks()}</p>` : ''}
+  ${hasDetails ? `<p class="notice-text log-links">${detailsLink()}</p>` : ''}</div>`
 
 const helpLinks = ({hasGuide, hasDiscussion}) => [
   hasGuide && ['open-drive-guide', 'Open the hard drive guide'],
@@ -1005,9 +1157,14 @@ const helpLinks = ({hasGuide, hasDiscussion}) => [
   .map(([action, label]) => `<button type="button" class="link is-inline"
     data-action="${action}">${label}</button>`).join('')
 
-const logLinks = (isOff = false) => [['copy-details', 'Copy the details for a bug report'],
-  ['post-on-github', 'Post it on GitHub']].map(([action, label]) => `<button type="button"
-    class="link is-inline" data-action="${action}"${isOff ? ' disabled' : ''}>${label}</button>`).join('')
+const linkButton = ({action, label, isOff}) => `<button type="button"
+    class="link is-inline" data-action="${action}"${isOff ? ' disabled' : ''}>${label}</button>`
+
+const detailsLink = (isOff = false) =>
+  linkButton({action: 'copy-details', label: 'Copy the details for a bug report', isOff})
+
+const logLinks = (isOff = false) => detailsLink(isOff) +
+  linkButton({action: 'post-on-github', label: 'Post it on GitHub', isOff})
 
 const warningHtml = (html, kind = 'warning') => `<p class="notice is-${kind} has-icon">${lineIcon('warning')}
   <span>${html}</span></p>`
@@ -1063,8 +1220,8 @@ const boxChoice = ({box, flow, checked, disabled}) => {
   </button></li>`
 }
 
-const boxCard = (box) => `<div class="box-card">
-  <span class="box-dot"></span>
+const boxCard = (box, isAnswering = true) => `<div class="box-card">
+  <span class="box-dot${isAnswering ? '' : ' is-silent'}"></span>
   <span class="row-text">
     <span class="row-title number">${escapeHtml(box.host)}</span>
     <span class="row-detail">${box.network}${box.mac ? ` · MAC ${escapeHtml(box.mac)}` : ''}</span>

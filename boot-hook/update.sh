@@ -217,7 +217,7 @@ place_previous() {
   local failed=0
   for name in $data_files; do
     if [ -f $previous/$name ]; then
-      mv $data/$name.new $data/$name || failed=1
+      mv $data/$name.new $data/$name || cmp -s $previous/$name $data/$name || failed=1
     elif grep -qxF "$name" $previous/absent 2>/dev/null; then
       rm -f $data/$name
     fi
@@ -279,12 +279,27 @@ apply() {
   echo 0 > $attempts
   echo "$version" > $trial
   sync
-  for name in $data_files; do
-    [ -f $data/$name.new ] && mv $data/$name.new $data/$name
-  done
-  sync
+  place_new_files || undo_apply "$version"
   note "$version applied"
   clean_reboot "update to $version"
+}
+
+place_new_files() {
+  local failed=0
+  for name in $data_files; do
+    [ -f $data/$name.new ] || continue
+    mv $data/$name.new $data/$name || failed=1
+  done
+  sync
+  return $failed
+}
+
+undo_apply() {
+  restore_previous || { note "restore failed; the next boot rolls back"; return 0; }
+  rm -f $trial
+  sync
+  rm -rf $attempts $previous
+  stop_apply "$1" "could not replace the installed files"
 }
 
 check_scripts() {
@@ -354,7 +369,7 @@ revert() {
   [ -f $trial ] && { note "go back stopped: a trial is running"; exit 1; }
   [ -f $home/uninstall/requested ] && { note "go back stopped: an uninstall is waiting"; exit 1; }
   [ -f $previous/version ] || { note "go back stopped: no previous version"; exit 1; }
-  local to=$(cat $previous/version)
+  local to="$(cat $previous/version)"
   note "going back from ${1:-the running version} to $to"
   stage_previous || { note "go back stopped: could not copy the previous files"; exit 1; }
   [ -n "$1" ] && echo "$1" > $state/failed

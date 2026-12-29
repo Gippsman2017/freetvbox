@@ -99,6 +99,18 @@ export const answersFor = ({sources, source, ticks = {}}) => {
   return {source, ...Object.fromEntries(rows.map(({key}) => [key, ticks[key] !== false]))}
 }
 
+export const onlyAgreed = (answers) =>
+  Object.fromEntries(TICK_KEYS.map((key) => [key, answers[key] === true]))
+
+export const choicesOfLastTime = ({sources, unfinished}) => {
+  const answers = answersOf(unfinished?.answers)
+  if (!answers) return {ticks: {}, source: null}
+  const {source, ...ticks} = answers
+  const isThere = hasSourceChoice(sources) && sourceRows(sources).some(({id}) => id === source) &&
+    !isFileMissing({sources, source})
+  return {ticks, source: isThere ? source : null}
+}
+
 export const answersOf = (answers) => {
   const isGood = SOURCE_KEYS.includes(answers?.source) || EARLIER.test(answers?.source)
   if (!isGood) return null

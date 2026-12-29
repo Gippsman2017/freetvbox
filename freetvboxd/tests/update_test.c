@@ -258,6 +258,15 @@ static void test_versions(void) {
   expect(update_version_compare("0.26.0", "0.26.0") == 0, test, "equal");
   expect(update_version_compare("0.25.5", "0.26.0") < 0, test, "older");
   expect(update_version_compare("bad", "0.26.0") == 0, test, "invalid is never newer");
+  expect(update_version_newer("1.0.14", "1.0.13"), test, "newer release");
+  expect(!update_version_newer("1.0.13", "1.0.13"), test, "same release");
+  expect(!update_version_newer("1.0.12", "1.0.13"), test, "never a downgrade");
+  expect(update_version_newer("1.0.14", "1.0.13-custom"), test, "own suffix counts as older");
+  expect(update_version_newer("1.0.14", "custom 1.0.13"), test, "own name counts as older");
+  expect(update_version_newer("1.0.14", ""), test, "no version counts as older");
+  expect(!update_version_newer("1.0.14-rc1", "1.0.13"), test, "invalid release refused");
+  expect(!update_version_newer("bad", "custom"), test, "invalid release refused for an own build");
+  expect(!update_version_newer("", "custom"), test, "no failed version is not newer");
   expect(!update_version_valid("0.26"), test, "two parts");
   expect(!update_version_valid("0.26.0-rc1"), test, "suffix");
   expect(!update_version_valid("0.26.0 "), test, "trailing space");

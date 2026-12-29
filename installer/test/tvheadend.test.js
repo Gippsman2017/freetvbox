@@ -96,15 +96,21 @@ const muxAt = ({mhz, tsid, services = 8, channels = 0, result = 1}) => ({uuid: `
   name: `${mhz} MHz`, iptv_url: `http://127.0.0.1:9990/mux/${mhz * MHZ}`, onid: 1, tsid,
   num_svc: services, num_chn: channels, scan_result: result, scan_state: 0, enabled: 1})
 
-const settle = async ({muxes, weak = [], services = []}) => {
+const settle = async ({muxes, weak = [], services = [], measured = {}}) => {
   const deleted = []
   const client = {call: async (path, fields) => {
     if (path === 'idnode/delete') deleted.push(fields.uuid)
     return {entries: services}
   }}
+  const asked = []
+  const measure = async (frequencies) => {
+    asked.push(...frequencies.map((frequency) => frequency / MHZ))
+    return new Map(Object.entries(measured).map(([mhz, [strength, badRounds = 0]]) =>
+      [mhz * MHZ, {rounds: 3, badRounds, errors: badRounds, strength}]))
+  }
   const settled = await settleMuxes({client, muxes, weakFrequencies: weak.map((mhz) => mhz * MHZ),
-    stopMs: 0})
-  return {...settled, deleted}
+    measure, stopMs: 0})
+  return {...settled, deleted, asked}
 }
 
 const sbsServices = [
@@ -136,6 +142,40 @@ test('a strong copy wins over a weak one with more services', async () => {
   assert.deepEqual(settled.kept, ['184.5 MHz'])
   assert.deepEqual(settled.removed, ['536.5 MHz'])
   assert.deepEqual(settled.weakGroups, [])
+})
+
+const SOUTH_EAST_QUEENSLAND = [muxAt({mhz: 578.5, tsid: 330}), muxAt({mhz: 571.5, tsid: 504}),
+  muxAt({mhz: 226.5, tsid: 545}), muxAt({mhz: 219.5, tsid: 1569}), muxAt({mhz: 191.5, tsid: 1056}),
+  muxAt({mhz: 184.5, tsid: 330}), muxAt({mhz: 177.5, tsid: 504})]
+
+test('7 and SBS come from the strong transmitter when both are clean and list the same channels',
+  async () => {
+    const settled = await settle({muxes: SOUTH_EAST_QUEENSLAND,
+      measured: {177.5: [90], 184.5: [88], 571.5: [56], 578.5: [56]}})
+    assert.deepEqual(settled.removed.sort(), ['571.5 MHz', '578.5 MHz'])
+    assert.deepEqual(settled.asked.sort(), [177.5, 184.5, 571.5, 578.5])
+    assert.deepEqual(settled.weakGroups, [])
+  })
+
+test('a strong copy that had errors in the first look still wins, and is not skipped', async () => {
+  const settled = await settle({muxes: SOUTH_EAST_QUEENSLAND, weak: [177.5],
+    measured: {177.5: [90, 1], 184.5: [88], 571.5: [56], 578.5: [56]}})
+  assert.ok(settled.kept.includes('177.5 MHz'))
+  assert.deepEqual(settled.removed.sort(), ['571.5 MHz', '578.5 MHz'])
+})
+
+test('with no measurement, a tie goes to the lower frequency and not to the last one added',
+  async () => {
+    const settled = await settle({muxes: SOUTH_EAST_QUEENSLAND})
+    assert.deepEqual(settled.removed.sort(), ['571.5 MHz', '578.5 MHz'])
+  })
+
+test('the decisions name the copy that each dropped frequency lost to', async () => {
+  const {decisions} = await settle({muxes: SOUTH_EAST_QUEENSLAND,
+    measured: {177.5: [90], 184.5: [88], 571.5: [56], 578.5: [56]}})
+  const seven = decisions.find(({frequency}) => frequency === 571.5 * MHZ)
+  assert.deepEqual([seven.result, seven.of], ['copy', 177.5 * MHZ])
+  assert.equal(decisions.find(({frequency}) => frequency === 177.5 * MHZ).result, 'kept')
 })
 
 test('a second install in bad weather keeps every group that has channels', async () => {

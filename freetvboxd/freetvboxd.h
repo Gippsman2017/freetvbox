@@ -32,6 +32,9 @@ struct freetvboxd_signal {
 
 struct freetvboxd_signal freetvboxd_check_signal(uint32_t frequency_hz, uint32_t bandwidth_mhz);
 
+int freetvboxd_frequency_in_use(uint32_t frequency_hz);
+int freetvboxd_frequency_streams(uint32_t frequency_hz);
+
 struct freetvboxd_tap;
 
 struct freetvboxd_tap *freetvboxd_tap_open(int tag, const uint16_t *pids, unsigned count);

@@ -47,6 +47,10 @@ You need it for the install. After that, TV, the guide and recordings all come t
 
 They stay on the hard drive. The installer can bring them into Freetvbox, and an uninstall moves them back. See [Fetch recordings](/install#fetch-recordings).
 
+## How do I get the space back from old Fetch recordings?
+
+Open the installer, click **Freetvbox is already on my box** and choose **Delete old Fetch recordings**. It works for recordings that a previous owner left on the box too. See [Old Fetch recordings](/recordings#old-fetch-recordings).
+
 ## Can I go back to Fetch?
 
 Yes. The Fetch software stays on the box, and an [uninstall](/uninstall) starts it again. To use the Fetch service you need a subscription, and a box that Fetch has cancelled may stay cancelled, so [read this first](/uninstall#before-you-start).

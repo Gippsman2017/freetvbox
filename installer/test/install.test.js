@@ -20,7 +20,8 @@ test('boot settings stay unconfirmed while SSH does not answer', async () => {
   const shell = recordingShell()
   const openSsh = async () => { throw new Error('refused') }
   await assert.rejects(confirmBootSettings({shell, facts, address: '192.168.1.51',
-    keyFile: '/key', openSsh, tries: 2, pauseMs: 1}), /No SSH reply from the box/)
+    keyFile: '/key', openSsh, renewKey: async () => {}, readStage: async () => 'no-connection', pauseMs: 1}),
+  {code: 'ssh-stopped', message: 'SSH did not connect: no-connection: refused'})
   assert.equal(confirms(shell), false)
 })
 
@@ -33,7 +34,7 @@ test('boot settings are confirmed once SSH answers', async () => {
     return {close: () => {}}
   }
   await confirmBootSettings({shell, facts, address: '192.168.1.51', keyFile: '/key', openSsh,
-    tries: 3, pauseMs: 1}).catch(() => {})
+    pauseMs: 1}).catch(() => {})
   assert.equal(attempts, 2)
   assert.equal(confirms(shell), true)
 })

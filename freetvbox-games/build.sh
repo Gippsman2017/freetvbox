@@ -18,7 +18,7 @@ arm-linux-gnueabihf-gcc -std=gnu11 -Wall -Wextra -Werror -O2 -U_FORTIFY_SOURCE -
   -Wl,--dynamic-linker=/lib/ld-linux-armhf.so.3 -Wl,--build-id=none -Wl,--no-as-needed -Wl,--hash-style=both \
   -Wl,-rpath-link,$l -Wl,--gc-sections \
   -o /v/freetvbox-games/freetvbox-games $S/crt1.o $S/crti.o $B /v/freetvbox-games/freetvbox-games.c \
-  /v/freetvboxd/game_files.c /v/freetvboxd/game_place.c /v/freetvboxd/sound_ring.c /v/freetvbox-games/board_play.c \
+  /v/freetvboxd/game_files.c /v/freetvboxd/game_place.c /v/freetvboxd/sound_ring.c /v/freetvbox-games/sound_decimator.c /v/freetvbox-games/board_play.c \
   /v/freetvbox-games/board_text.c /v/build/generated/fonts.c \
   /v/freetvbox-games/board_games.c /v/freetvbox-games/runner_board.c \
   /v/freetvbox-games/racer_board.c /v/freetvbox-games/racer_objects.c \
