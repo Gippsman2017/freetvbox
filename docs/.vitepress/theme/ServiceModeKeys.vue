@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { withBase } from 'vitepress'
 import FetchRemotePicture from './FetchRemotePicture.vue'
-import { REMOTES, WINDOW_MS, stateAt, stillFor, timelineFor } from './serviceModeKeys.js'
+import { PRINTED_ORDER, REMOTES, WINDOW_MS, stateAt, stillFor, timelineFor } from './serviceModeKeys.js'
 
 const SIDE_BY_SIDE_PX = 560
 
@@ -70,47 +71,53 @@ onBeforeUnmount(() => {
 
 <template>
   <figure ref="figure" class="service-keys" aria-label="The Service Mode keys on two Fetch remotes">
-    <div class="for-screen-readers">
-      <p>Press the keys in this order within 14 seconds. The arrows are on the ring around OK.</p>
-      <ul>
-        <li v-for="{ id, title, order } in REMOTES" :key="id">{{ title }}: {{ order }}.</li>
-      </ul>
-    </div>
-    <fieldset class="switch">
-      <legend class="for-screen-readers">Your remote</legend>
-      <label v-for="{ id, title } in REMOTES" :key="id">
-        <input v-model="chosen" type="radio" :name="switchName" :value="id" />
-        <span>{{ title }}</span>
-      </label>
-    </fieldset>
-    <div class="remotes">
-      <div v-for="{ id, title } in REMOTES" :key="id" class="remote-side" :class="{ 'is-chosen': chosen === id }">
-        <span class="remote-title" aria-hidden="true">{{ title }}</span>
-        <FetchRemotePicture :remote="id" :state="state.remotes[id]" />
+    <div class="screen-only">
+      <div class="for-screen-readers">
+        <p>Press the keys in this order within 14 seconds. The arrows are on the ring around OK.</p>
+        <ul>
+          <li v-for="{ id, title, order } in REMOTES" :key="id">{{ title }}: {{ order }}.</li>
+        </ul>
+      </div>
+      <fieldset class="switch">
+        <legend class="for-screen-readers">Your remote</legend>
+        <label v-for="{ id, title } in REMOTES" :key="id">
+          <input v-model="chosen" type="radio" :name="switchName" :value="id" />
+          <span>{{ title }}</span>
+        </label>
+      </fieldset>
+      <div class="remotes">
+        <div v-for="{ id, title } in REMOTES" :key="id" class="remote-side" :class="{ 'is-chosen': chosen === id }">
+          <span class="remote-title" aria-hidden="true">{{ title }}</span>
+          <FetchRemotePicture :remote="id" :state="state.remotes[id]" />
+        </div>
+      </div>
+      <div class="caption" aria-hidden="true">
+        <p class="caption-title">
+          {{ state.caption.title }}<span v-if="state.caption.title === 'Red'" class="red-dot">&nbsp;●</span>
+        </p>
+        <p class="caption-note">{{ state.caption.note }}</p>
+      </div>
+      <div class="controls">
+        <button type="button" class="play" @click="isPlaying = !isPlaying">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path :d="isPlaying ? 'M4 2.500h3v11H4zM9 2.500h3v11H9z' : 'M4 2l10 6l-10 6z'" /></svg>
+          <span>{{ isPlaying ? 'Pause' : 'Play' }}</span>
+        </button>
+        <div class="window" aria-hidden="true">
+          <span class="window-fill" :style="{ transform: `scaleX(${state.windowShare})` }"></span>
+          <span
+            v-for="{ key, cover, left } in presses"
+            :key="left"
+            class="press"
+            :class="{ 'is-cover': cover, 'is-red': key === 'red' }"
+            :style="{ left }"
+          ></span>
+        </div>
+        <span class="window-end" aria-hidden="true">14 seconds</span>
       </div>
     </div>
-    <div class="caption" aria-hidden="true">
-      <p class="caption-title">
-        {{ state.caption.title }}<span v-if="state.caption.title === 'Red'" class="red-dot">&nbsp;●</span>
-      </p>
-      <p class="caption-note">{{ state.caption.note }}</p>
-    </div>
-    <div class="controls">
-      <button type="button" class="play" @click="isPlaying = !isPlaying">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path :d="isPlaying ? 'M4 2.500h3v11H4zM9 2.500h3v11H9z' : 'M4 2l10 6l-10 6z'" /></svg>
-        <span>{{ isPlaying ? 'Pause' : 'Play' }}</span>
-      </button>
-      <div class="window" aria-hidden="true">
-        <span class="window-fill" :style="{ transform: `scaleX(${state.windowShare})` }"></span>
-        <span
-          v-for="{ key, cover, left } in presses"
-          :key="left"
-          class="press"
-          :class="{ 'is-cover': cover, 'is-red': key === 'red' }"
-          :style="{ left }"
-        ></span>
-      </div>
-      <span class="window-end" aria-hidden="true">14 seconds</span>
+    <div class="print-only">
+      <img :src="withBase('/diagrams/service-mode-keys-print.png')" alt="Both Fetch remotes, with the keys to press in order" />
+      <figcaption>{{ PRINTED_ORDER }}</figcaption>
     </div>
   </figure>
 </template>
@@ -330,9 +337,16 @@ onBeforeUnmount(() => {
 }
 
 @media print {
-  .switch,
-  .controls {
-    display: none;
+  .service-keys {
+    max-width: none;
+    padding: 0;
+    background: none;
+    break-inside: avoid;
+  }
+
+  figcaption {
+    text-align: center;
+    text-wrap: balance;
   }
 }
 </style>

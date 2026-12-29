@@ -26,6 +26,7 @@ p { margin: 0 0 2.6mm; }
 ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
 li { margin-bottom: 1mm; }
 li > p { margin-bottom: 1.2mm; }
+.lead-in { break-after: avoid; }
 
 .chapter { break-before: page; }
 .chapter h1 { string-set: chapter content(); bookmark-level: 1; }
@@ -42,6 +43,8 @@ a.inside::after { content: " (p.\a0" target-counter(attr(href), page) ")"; font-
 
 img { max-width: 100%; }
 p > img, .film img, .diagram img { display: block; max-height: 78mm; max-width: 122mm; margin: 3mm auto; border-radius: 1.5mm; }
+p.print-only > img { max-height: 48mm; }
+.service-keys img { display: block; width: 100%; margin: 0 auto 2.5mm; }
 .phone-frames { text-align: center; break-inside: avoid; margin: 4mm 0; }
 .screen-pair { display: flex; gap: 5mm; break-inside: avoid; margin: 4mm 0; }
 .screen-pair > div { flex: 1; text-align: center; font-size: 8.5pt; }
@@ -76,7 +79,7 @@ div[class*="language-"] { margin: 2.5mm 0 4mm; }
 .source-card__picture { float: left; width: 42mm; margin-right: 6mm; }
 .source-card__picture p { margin: 0; }
 .source-card__picture img { width: 42mm; max-height: none; margin: 0; }
-.source-card__intro h4, .source-card__intro p { margin: 0 0 1mm; }
+.source-card__intro h3, .source-card__intro h4, .source-card__intro p { margin: 0 0 1mm; }
 .source-card__credit { font-size: 7.5pt; color: #3c4854; }
 .source-card__credit p { margin: 0 0 1mm; }
 .source-card__facts { font-size: 9pt; }

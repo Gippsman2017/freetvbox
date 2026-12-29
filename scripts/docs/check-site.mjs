@@ -1,80 +1,23 @@
-import { spawn } from 'node:child_process'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { delay, withChromePage } from './chrome-page.mjs'
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const baseUrl = process.argv[2] ?? 'http://localhost:4173/freetvbox/'
 const shotDir = process.env.SHOT_DIR
 const widths = (process.env.WIDTHS ?? '390,768,1280').split(',').map(Number)
 const shotWidths = { 1280: 'desktop', 390: 'phone' }
-const debugPort = 9333 + Math.floor(Math.random() * 500)
 const settleMs = 900
 const selector = 'p, li, td, th, h1, h2, h3, h4, h5, h6, .VPFeature .details, .VPHero .tagline'
 
-const main = async () => {
-  const profile = mkdtempSync(join(tmpdir(), 'freetvbox-docs-chrome-'))
-  const chrome = launchChrome(profile)
-  try {
-    const page = await openPage()
-    const paths = await listPagePaths()
-    const failures = []
-    for (const width of widths) {
-      for (const path of paths) failures.push(...await checkPage({ page, path, width }))
-    }
-    report(failures)
-    process.exitCode = failures.length ? 1 : 0
-  } finally {
-    const exited = new Promise((resolve) => chrome.once('exit', resolve))
-    chrome.kill()
-    await exited
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+const main = () => withChromePage(async (page) => {
+  const paths = await listPagePaths()
+  const failures = []
+  for (const width of widths) {
+    for (const path of paths) failures.push(...await checkPage({ page, path, width }))
   }
-}
-
-const launchChrome = (profile) => spawn(CHROME, [
-  '--headless=new', '--use-mock-keychain', '--password-store=basic', '--no-first-run',
-  '--hide-scrollbars', '--mute-audio', `--user-data-dir=${profile}`,
-  `--remote-debugging-port=${debugPort}`, 'about:blank'
-], { stdio: 'ignore' })
-
-const openPage = async () => {
-  const target = await waitForTarget()
-  const socket = new WebSocket(target.webSocketDebuggerUrl)
-  await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }))
-  return cdpClient(socket)
-}
-
-const waitForTarget = async () => {
-  for (let attempt = 0; attempt < 50; attempt++) {
-    const targets = await fetch(`http://127.0.0.1:${debugPort}/json`).then((r) => r.json()).catch(() => [])
-    const page = targets.find((target) => target.type === 'page')
-    if (page) return page
-    await delay(200)
-  }
-  throw new Error('Chrome did not start')
-}
-
-const cdpClient = (socket) => {
-  let nextId = 1
-  const pending = new Map()
-  socket.addEventListener('message', ({ data }) => {
-    const message = JSON.parse(data)
-    if (!pending.has(message.id)) return
-    pending.get(message.id)(message)
-    pending.delete(message.id)
-  })
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = nextId++
-    pending.set(id, (message) => message.error ? reject(new Error(message.error.message)) : resolve(message.result))
-    socket.send(JSON.stringify({ id, method, params }))
-  })
-  const evaluate = async (expression) => {
-    const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
-    return result.value
-  }
-  return { send, evaluate }
-}
+  report(failures)
+  process.exitCode = failures.length ? 1 : 0
+})
 
 const listPagePaths = async () => {
   const xml = await (await fetch(new URL('sitemap.xml', baseUrl))).text()
@@ -162,7 +105,5 @@ const report = (failures) => {
   }
   console.log(`\n${failures.length} problems on ${groups.size} page widths`)
 }
-
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 await main()

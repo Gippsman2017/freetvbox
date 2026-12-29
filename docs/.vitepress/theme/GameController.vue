@@ -1,4 +1,6 @@
 <script setup>
+import { withBase } from 'vitepress'
+
 defineProps({
   href: { type: String, required: true },
   alt: { type: String, required: true }
@@ -25,7 +27,7 @@ const crossPoints = (y) => [
 </script>
 
 <template>
-  <a class="controller" :href="href" target="_blank" rel="noreferrer">
+  <a class="controller screen-only" :href="href" target="_blank" rel="noreferrer">
     <svg viewBox="0 0 680 340" role="img" :aria-label="alt">
       <defs>
         <linearGradient id="controller-shade" x1="0" y1="0" x2="0" y2="1">
@@ -95,6 +97,7 @@ const crossPoints = (y) => [
       </g>
     </svg>
   </a>
+  <p class="print-only"><img :src="withBase('/diagrams/game-pad-print.png')" :alt="alt" /></p>
 </template>
 
 <style scoped>

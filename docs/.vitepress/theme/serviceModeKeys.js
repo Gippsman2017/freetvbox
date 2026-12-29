@@ -11,6 +11,10 @@ export const REMOTES = [
   }
 ]
 
+export const PRINTED_ORDER = 'Within 14 seconds, press Up, Down, Left, Right, 6, 9, 1, 5, then Red, and if '
+  + 'your remote has a 123 button, also press 123 before 6 and before Red, with your hand cupped over '
+  + 'the top end of the remote.'
+
 export const timelineFor = (view) => {
   const steps = STEPS.filter(({ cover }) => !cover || view !== 'numbers')
   let start = 0

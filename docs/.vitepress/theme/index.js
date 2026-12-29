@@ -19,6 +19,22 @@ const syncThemeColour = (isDark) => {
   if (meta) meta.setAttribute('content', isDark ? themeColours.dark : themeColours.light)
 }
 
+const preparePageForPrint = () => {
+  const { classList } = document.documentElement
+  let wasDark = false
+  let closedDetails = []
+  addEventListener('beforeprint', () => {
+    wasDark = classList.contains('dark')
+    classList.remove('dark')
+    closedDetails = [...document.querySelectorAll('.vp-doc details:not([open])')]
+    closedDetails.forEach((details) => { details.open = true })
+  })
+  addEventListener('afterprint', () => {
+    classList.toggle('dark', wasDark)
+    closedDetails.forEach((details) => { details.open = false })
+  })
+}
+
 export default {
   extends: DefaultTheme,
   enhanceApp: ({ app }) => {
@@ -33,6 +49,7 @@ export default {
     const { isDark } = useData()
     const route = useRoute()
     onMounted(() => {
+      preparePageForPrint()
       watch(isDark, syncThemeColour, { immediate: true })
       watch(() => route.path, () => realignHashAfterReflow(location.hash))
       realignHashAfterReflow(location.hash)

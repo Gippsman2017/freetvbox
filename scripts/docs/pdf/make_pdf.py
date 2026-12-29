@@ -15,7 +15,8 @@ SITE = 'https://furey.github.io'
 BASE = '/freetvbox/'
 LEFT_OUT = {'For developers'}
 DROPPED_CLASSES = {'dark', 'narrow', 'header-anchor', 'copy', 'lang', 'source-card__choice',
-                   'source-card__copy', 'source-card__status', 'visually-hidden'}
+                   'source-card__copy', 'source-card__status', 'visually-hidden',
+                   'screen-only', 'browser-print'}
 DROPPED_TAGS = {'button', 'script', 'style', 'select', 'label', 'wbr'}
 
 
@@ -51,6 +52,8 @@ def read_chapter(dist, link):
 
 def prepare(body, link, chapters, dist):
     drop_screen_parts(body)
+    refuse_live_drawings(body, link)
+    keep_lead_ins_with_next(body)
     for node in list(body.iter()):
         if not isinstance(node.tag, str):
             continue
@@ -67,6 +70,32 @@ def prepare(body, link, chapters, dist):
             show_picture(node, dist)
         if node.tag == 'a':
             point_link(node, link, chapters)
+
+
+def refuse_live_drawings(body, link):
+    for drawing in (node for node in body.iter() if local_name(node) == 'svg'):
+        labels = ''.join(drawing.itertext()).strip()
+        if labels:
+            raise SystemExit(f'A drawing on /{link} would print as the text "{labels[:60]}". '
+                             'Give it the class screen-only, and add a print-only picture')
+
+
+def local_name(node):
+    return node.tag.rpartition('}')[2] if isinstance(node.tag, str) else ''
+
+
+def keep_lead_ins_with_next(body):
+    for parent in body.iter():
+        for node, following in zip(parent, list(parent)[1:]):
+            if node.tag == 'p' and leads_into(node, following):
+                node.set('class', f'{node.get("class", "")} lead-in'.strip())
+
+
+def leads_into(node, following):
+    has_picture = any(next(following.iter(tag), None) is not None for tag in ('img', 'video'))
+    is_code = any(name.startswith('language-') for name in classes(following))
+    ends_with_colon = ''.join(node.itertext()).rstrip().endswith(':')
+    return ends_with_colon and (has_picture or is_code or following.tag in {'ul', 'ol'})
 
 
 def drop_screen_parts(parent):

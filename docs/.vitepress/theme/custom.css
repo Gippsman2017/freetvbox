@@ -1526,3 +1526,36 @@ html:not(.dark) .vp-doc .vp-code span[style*="--shiki-light:#D73A49"] {
   gap: 16px;
   margin: 24px 0;
 }
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .print-only {
+    display: block;
+  }
+
+  .screen-only.screen-only,
+  .VPNav,
+  .VPLocalNav,
+  .VPDocFooter {
+    display: none;
+  }
+
+  .vp-doc :is(h1, h2, h3, h4) {
+    break-after: avoid;
+  }
+
+  .vp-doc :is(img, figure, p:has(> img), .custom-block, tr) {
+    break-inside: avoid;
+  }
+
+  .vp-doc p > img[src] {
+    width: auto;
+    max-height: 120mm;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+}

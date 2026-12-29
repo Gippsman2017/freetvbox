@@ -63,6 +63,7 @@ const arrowMove = computed(() => {
   width: 100%;
   height: auto;
   overflow: visible;
+  user-select: none;
 }
 
 .remote.is-waiting {
